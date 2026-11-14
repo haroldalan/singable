@@ -1,0 +1,115 @@
+# Translation server
+
+AI translations for Spotify Karaoke: a Cloudflare Worker and one Durable Object. Each song is
+translated once with DeepSeek V4.1 Flash and kept for everyone. The extension shows Google's
+translation first and swaps in this one when it's ready; when it isn't, Google's stays.
+
+```
+extension (song on screen, translations shown)
+  POST /v1/translate {v, target, language, lines}
+        |
+Worker (src/http.ts)   translated already? -> 200 from the data centre's cache, else D1   (nothing written)
+        |  not yet
+Durable Object (src/translator.ts, src/backlog.ts)
+        worker free and nothing waiting ahead -> translated now -> 200
+              (not ready within 25 s -> 202; the translation carries on and is kept)
+        otherwise -> joins the backlog -> 202 {queued, position}
+        alarm: works through the backlog, most listeners first, 2 at a time -> D1
+```
+
+- **The backlog** keeps every song asked for that has no translation yet, with its lyrics,
+  ordered by listeners (each counted once a day) then age. One Durable Object owns it, so
+  it never asks the AI for more than `CONCURRENCY` songs at a time. A song's lyrics are deleted
+  as soon as it's translated; a song nobody asked for in 30 days leaves with its lyrics; a song
+  the AI fails three times is dropped.
+- **Translated songs cost nothing to serve.** They're answered from Cloudflare's cache in the
+  data centre (about 90 ms), else the database, with no writes. Only new songs reach the
+  Durable Object and write anything, so the free plan's limits are spent on new songs.
+- **Nothing about the listener is kept.** Songs are found by a SHA-256 hash of their lines.
+  Listener counts and the per-listener limits use a salted hash of the address that changes
+  every day, deleted the next day. An IPv6 address is counted by its /64 (`visitorAddress` in
+  `src/core.ts`), since one connection can use any address in it; IPv4 as it is.
+- **Bounded spending.** `DAILY_OUTPUT_TOKENS` caps the AI's output per UTC day; at the limit
+  the backlog waits until midnight UTC. One address can add `DAILY_SONGS_PER_VISITOR` new
+  songs per day (100) and `DAILY_CHARS_PER_VISITOR` characters of new songs (150,000, counting
+  each song's distinct worded lines; a usual song has one or two thousand, the largest allowed
+  15,000). Past either, 429 with `Retry-After` until midnight UTC. Only a song with no
+  translation and not yet in the backlog counts: translated songs, and songs someone else
+  already queued, are free. Leaving `DAILY_CHARS_PER_VISITOR` out, or "0", means no size limit.
+- **Not too fast.** The `ratelimits` binding in `wrangler.jsonc` (`RATE_LIMITER`) allows each
+  listener about 30 requests a minute to `/v1/translate`, cached songs included; beyond that,
+  429 with `Retry-After: 60`. Cloudflare counts it per location and approximately, so the daily
+  limits remain the exact ones. Remove the block and nothing is rate-limited; the code doesn't
+  need it.
+- **Answers within 25 seconds.** The extension stops waiting after 40 s and the AI can take
+  longer (45 s a try, and it retries), so a request waits at most `ANSWER_WITHIN_MS`
+  (`src/backlog.ts`) for its translation, then gets 202. The translation carries on and is
+  stored as usual; an alarm 30 s later picks the song up again should the Durable Object have
+  been evicted meanwhile.
+- **Requests over 64 KB are refused** (413): by `Content-Length` before the body is read, then
+  by the bytes actually received.
+- **Only the extension, from a browser.** Requests from a website's origin are refused before
+  any work. Tools outside a browser can still call it; the daily limits bound them.
+- **Kind to the AI.** Repeated lines are asked once, a busy AI is waited for (1.5 s, then 4 s),
+  and a few empty lines in an answer just fall back to Google's on the device.
+
+## Set up (once)
+
+```bash
+cd server
+npm install
+npx wrangler login                                   # opens Cloudflare in your browser
+npx wrangler d1 create spotify-karaoke-translate     # put the database_id it prints in wrangler.jsonc
+                                                     # (the Durable Object needs no setup: deploying creates it)
+npm run db:remote                                    # creates the tables
+npx wrangler secret put API_KEY                      # the AI service's key
+npx wrangler secret put IP_SALT                      # any long random string
+npm run deploy                                       # prints the server's address
+```
+
+Then put that address in `src/shared/ai.ts` (`DEPLOYED`) and release the extension. It is
+deployed at `https://spotify-karaoke-translate.uno-worker.workers.dev` (2026-11-11). To swap the
+AI key later, run `npx wrangler secret put API_KEY` again: no redeploy or extension release needed.
+
+## Develop
+
+```bash
+cp .dev.vars.example .dev.vars    # your key and a salt; never committed
+npm run db:local
+npm run dev                       # http://localhost:8787
+npm test                          # needs Node 22.13 or later
+```
+
+The tests run the server's SQL on a real SQLite engine: Node's built-in `node:sqlite`, behind
+two small stand-ins in `test/sqlite.ts` for the Durable Object's `SqlStorage` and for D1
+(`test/sql.test.ts`; D1's tables come from `schema.sql`). Node prints an `ExperimentalWarning`
+about SQLite when they run; that is expected. `test/backlog.test.ts` keeps its faster
+in-memory store for the backlog's own logic.
+
+**Changing the Durable Object's tables.** Its SQLite already exists in production, and
+`CREATE TABLE IF NOT EXISTS` leaves an existing table as it is. Change `SCHEMA` in
+`src/sqlstore.ts` for new databases, add a guarded step to `migrate` there for the existing
+one (as for `seen.chars`), and a test that starts from the old tables. It runs each time the
+Durable Object starts; nothing needs running by hand. (D1's `schema.sql` is separate:
+`npm run db:remote` applies it.)
+
+A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 npm run build:devkit`
+(`WXT_AI_SERVER=off` builds without AI translations).
+
+## Look after it
+
+- **What happened:** `npm run stats` (the last week's backlog events: queued, translated,
+  busy, failed, dropped; usage; songs translated). `GET /v1/backlog` shows how many songs are
+  waiting and being translated now. `npm run tail` streams the live log, where failures are
+  explained. Songs served from the cache aren't counted (nothing is written for them):
+  Cloudflare's dashboard shows request totals.
+- **Remove a song's translation** (a takedown request): compute its key with `cacheKey` in
+  `src/core.ts` from its lines, then `DELETE FROM translations WHERE key = '…'`. Copies in
+  Cloudflare's data-centre caches expire within a day. A song still waiting in the backlog
+  leaves it within 30 days unless someone asks for it again.
+- **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
+  the change should retranslate songs already cached.
+- **Change the model or the AI service:** `MODEL` and `API_BASE` in `wrangler.jsonc` (any
+  OpenAI-compatible API). Cached translations are kept.
+- **More target languages:** `TARGETS` here and `AI_TARGETS` in the extension's
+  `src/shared/ai.ts`, once translations into them have been checked.

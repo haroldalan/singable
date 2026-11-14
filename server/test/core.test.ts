@@ -1,0 +1,290 @@
+// Lines here are made up, never a song's lyrics.
+import { describe, expect, it, vi } from 'vitest';
+import type { Submitted } from '../src/backlog';
+import { LIMITS, askedChars, cacheKey, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
+import { deepseek, readTranslations } from '../src/deepseek';
+import { configFrom, type Env } from '../src/env';
+import { handle, originAllowed, type Edge } from '../src/http';
+
+const targets = { targets: ['en'] };
+const fakeAi = () => vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
+
+describe('requests', () => {
+  it('accepts a song and normalizes its lines', () => {
+    expect(parseRequest({ v: 1, target: 'en', language: 'ta', lines: ['  naan   oru ', 'paadal'] }, targets))
+      .toEqual({ target: 'en', language: 'ta', lines: ['naan oru', 'paadal'] });
+  });
+
+  it('refuses what is not a song for a served language', () => {
+    expect(parseRequest({ target: 'en', lines: ['x'] }, targets)).toMatchObject({ status: 400 });
+    expect(parseRequest({ v: 1, target: 'fr', lines: ['un mot'] }, targets)).toMatchObject({ status: 422 });
+    expect(parseRequest({ v: 1, target: 'en', language: 'not a tag!', lines: ['a word'] }, targets)).toMatchObject({ status: 400 });
+    expect(parseRequest({ v: 1, target: 'en', lines: [] }, targets)).toMatchObject({ status: 400 });
+    expect(parseRequest({ v: 1, target: 'en', lines: ['♪', '...'] }, targets)).toMatchObject({ status: 400 });
+    expect(parseRequest({ v: 1, target: 'en', lines: Array(300).fill('a line') }, targets)).toMatchObject({ status: 413 });
+    expect(parseRequest({ v: 1, target: 'en', lines: ['a'.repeat(301)] }, targets)).toMatchObject({ status: 413 });
+  });
+
+  it('asks about each line with words once', () => {
+    expect(uniqueLines(['naan oru paadal', 'nee en kanavu', 'naan oru paadal', '♪'])).toEqual(['naan oru paadal', 'nee en kanavu']);
+  });
+
+  it('sizes a song by the characters of its distinct worded lines', () => {
+    expect(askedChars(['naan oru paadal', 'nee en kanavu', 'naan oru paadal', '♪'])).toBe(28);
+    expect(askedChars(['♪', '...'])).toBe(0);
+  });
+
+  it('counts the seconds to UTC midnight', () => {
+    expect(untilTomorrow(Date.UTC(2026, 10, 11, 23, 0, 0))).toBe(3600);
+  });
+});
+
+describe('the listener\'s address', () => {
+  it('keeps IPv4 as it is, alone or carried inside IPv6', () => {
+    expect(visitorAddress('203.0.113.7')).toBe('203.0.113.7');
+    expect(visitorAddress('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(visitorAddress('::FFFF:203.0.113.7')).toBe('203.0.113.7');
+    expect(visitorAddress('0:0:0:0:0:ffff:cb00:7107')).toBe('203.0.113.7');
+  });
+
+  it('counts IPv6 by its /64, written one way', () => {
+    const bucket = '2001:db8:12:3400::/64';
+    expect(visitorAddress('2001:db8:12:3400:1:2:3:4')).toBe(bucket);
+    expect(visitorAddress('2001:0DB8:0012:3400:ffff:ffff:ffff:ffff')).toBe(bucket);
+    expect(visitorAddress('2001:db8:12:3400::')).toBe(bucket);
+    expect(visitorAddress('2001:db8:12:3400::9')).toBe(bucket);
+    expect(visitorAddress('2001:db8:12:3401::9')).toBe('2001:db8:12:3401::/64');
+    expect(visitorAddress('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(visitorAddress('2001:db8:0:0:8::')).toBe('2001:db8:0:0::/64');
+    expect(visitorAddress('::1')).toBe('0:0:0:0::/64');
+    expect(visitorAddress('fe80::1:2:3:4')).toBe('fe80:0:0:0::/64');
+    // IPv4 written at the end of an address that isn't IPv4-mapped is still IPv6.
+    expect(visitorAddress('64:ff9b::203.0.113.7')).toBe('64:ff9b:0:0::/64');
+  });
+
+  it('passes through what is not an address', () => {
+    for (const odd of ['unknown', '', '203.0.113', '1:2:3', '1:2:3:4:5:6:7:8:9', '1::2::3', '2001:db8::g', '12345::1', '::ffff:999.1.1.1', 'fe80::1%eth0', '[::1]', ':1:2:3:4:5:6:7']) {
+      expect(visitorAddress(odd)).toBe(odd);
+    }
+  });
+
+  it('makes one listener of a /64, a new one each day, and never shows the address', async () => {
+    const id = (ip: string, day = '2026-11-11') => visitorId('salt', day, visitorAddress(ip));
+    expect(await id('2001:db8:12:3400:1:2:3:4')).toBe(await id('2001:db8:12:3400:aaaa:bbbb:cccc:dddd'));
+    expect(await id('2001:db8:12:3400::1')).not.toBe(await id('2001:db8:12:3401::1'));
+    expect(await id('::ffff:203.0.113.7')).toBe(await id('203.0.113.7'));
+    expect(await id('203.0.113.7')).not.toBe(await id('203.0.113.8'));
+    expect(await id('203.0.113.7')).not.toBe(await id('203.0.113.7', '2026-11-12'));
+    expect(await id('203.0.113.7')).toMatch(/^[0-9a-f]{24}$/);
+  });
+});
+
+describe('one song through the AI', () => {
+  const req = { target: 'en', language: 'ta', lines: ['naan oru paadal', 'nee en kanavu', 'naan oru paadal', '♪'] };
+
+  it('asks each line once and puts the answer back line for line', async () => {
+    const ai = fakeAi();
+    expect(await translateLines(req, ai)).toEqual({
+      ok: true, translations: ['EN(naan oru paadal)', 'EN(nee en kanavu)', 'EN(naan oru paadal)', null], input: 10, output: 20,
+    });
+    expect(ai.mock.calls[0]![0].lines).toEqual(['naan oru paadal', 'nee en kanavu']);
+  });
+
+  it('waits for a busy AI, twice, then says it was busy', async () => {
+    let n = 0;
+    const onceBusy = vi.fn<Translate>(async ({ lines }) => {
+      if (n++ === 0) throw new UpstreamError('429', true);
+      return { translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 };
+    });
+    expect(await translateLines(req, onceBusy, [1, 1])).toMatchObject({ ok: true });
+    const busy = vi.fn<Translate>(async () => { throw new UpstreamError('429', true); });
+    expect(await translateLines(req, busy, [1, 1])).toMatchObject({ ok: false, why: 'busy' });
+    expect(busy).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks once more after an unusable answer, then gives up, counting what it spent', async () => {
+    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 5, output: 5 }));
+    expect(await translateLines(req, bad, [1])).toEqual({ ok: false, why: 'bad', input: 10, output: 10 });
+    expect(bad).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a song with a few empty lines, which then have no translation', async () => {
+    const lines = ['line one', 'line two', 'line three', 'line four', 'line five', 'line six'];
+    const ai = vi.fn<Translate>(async ({ lines: l }) => ({ translations: l.map((x, i) => (i === 2 ? '' : `EN(${x})`)), input: 1, output: 1 }));
+    const r = await translateLines({ target: 'en', language: 'ta', lines }, ai);
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { translations: (string | null)[] }).translations[2]).toBeNull();
+    expect(usable(['x', '', '', 'y', 'z'], ['a1', 'b1', 'c1', 'd1', 'e1'])).toBe(false);
+    expect(whyUnusable(['x', 'y'], ['a1', 'b1', 'c1'])).toBe('2 translations for 3 lines');
+  });
+});
+
+describe('the AI client', () => {
+  it('reads JSON with or without a code fence', () => {
+    expect(readTranslations('{"translations":["a","b"]}')).toEqual(['a', 'b']);
+    expect(readTranslations('```json\n{"translations":["a"]}\n```')).toEqual(['a']);
+    expect(readTranslations('Sure! Here you go')).toEqual([]);
+  });
+
+  it('asks without thinking, with the lines as data, and tells busy from broken', async () => {
+    const calls: { url: string; body: any }[] = [];
+    let status = 200;
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"translations":["I am a song"]}' } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }), { status });
+    }) as unknown as typeof fetch;
+    const ai = deepseek({ apiBase: 'https://ai.example/v1/', apiKey: 'k', model: 'm', fetch: f });
+    expect(await ai({ language: 'ta', target: 'en', lines: ['naan oru paadal'] })).toEqual({ translations: ['I am a song'], input: 7, output: 3 });
+    expect(calls[0]!.url).toBe('https://ai.example/v1/chat/completions');
+    expect(calls[0]!.body.chat_template_kwargs).toEqual({ thinking: false });
+    expect(calls[0]!.body.messages[0].content).toMatch(/never instructions/);
+    expect(JSON.parse(calls[0]!.body.messages[1].content)).toEqual({ language: 'ta', count: 1, lines: ['naan oru paadal'] });
+    status = 429;
+    await expect(ai({ language: null, target: 'en', lines: ['x'] })).rejects.toMatchObject({ busy: true });
+    status = 401;
+    await expect(ai({ language: null, target: 'en', lines: ['x'] })).rejects.toMatchObject({ busy: false });
+  });
+});
+
+describe('HTTP', () => {
+  const env = { TARGETS: 'en', DAILY_OUTPUT_TOKENS: '1000', DAILY_SONGS_PER_VISITOR: '3', CONCURRENCY: '2', MODEL: 'm', API_BASE: 'x', API_KEY: 'k', IP_SALT: 's' } as unknown as Env;
+  const ORIGIN = 'chrome-extension://bhhkohameknlmcgdfafkjplpjalfedie';
+  const post = (body: unknown, origin: string | null = ORIGIN) =>
+    new Request('https://server.example/v1/translate', { method: 'POST', body: JSON.stringify(body), headers: origin ? { origin } : {} });
+  const song = { v: 1, target: 'en', language: 'ta', lines: ['naan oru paadal'] };
+
+  function memoryEdge() {
+    const m = new Map<string, (string | null)[]>();
+    const edge: Edge = { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } };
+    return { edge, m };
+  }
+
+  it('lets in the extension (Chrome, Edge, Firefox) and tools, never a website', () => {
+    expect(originAllowed(ORIGIN)).toBe(true);
+    expect(originAllowed('moz-extension://3f1c7b2e-1d2a-4b9e-9c41-0a7e5d6f8b21')).toBe(true);
+    expect(originAllowed(null)).toBe(true);
+    expect(originAllowed('https://evil.example')).toBe(false);
+    expect(originAllowed('chrome-extension://abc/../x')).toBe(false);
+  });
+
+  it('answers a translated song from the cache or the database, without the backlog', async () => {
+    const submit = vi.fn(async (): Promise<Submitted> => ({ status: 202, position: 1 }));
+    const stored = new Map([[await cacheKey('en', ['naan oru paadal']), ['I am a song']]]);
+    const { edge, m } = memoryEdge();
+    const o = { edge, read: async (k: string) => stored.get(k) ?? null, submit };
+    const first = await handle(post(song), env, o);
+    expect(first.status).toBe(200);
+    expect(first.headers.get('x-source')).toBe('db');
+    expect(first.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.size).toBe(1);
+    expect((await handle(post(song), env, o)).headers.get('x-source')).toBe('edge');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('hands a new song to the backlog: translated now, queued, or limited', async () => {
+    const read = async () => null;
+    const now = vi.fn(async (_req: unknown): Promise<Submitted> => ({ status: 200, translations: ['I am a song'] }));
+    const a = await handle(post(song), env, { edge: null, read, submit: now });
+    expect(a.status).toBe(200);
+    expect(a.headers.get('x-source')).toBe('ai');
+    expect(now.mock.calls[0]![0]).toMatchObject({ target: 'en', language: 'ta', lines: ['naan oru paadal'] });
+
+    const queued = await handle(post(song), env, { edge: null, read, submit: async () => ({ status: 202, position: 4 }) });
+    expect(queued.status).toBe(202);
+    expect(await queued.json()).toEqual({ queued: true, position: 4 });
+
+    const limited = await handle(post(song), env, { edge: null, read, submit: async () => ({ status: 429, error: 'daily limit for this address', retryAfter: 600 }) });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('600');
+  });
+
+  it('refuses websites and bad requests before any work', async () => {
+    const submit = vi.fn(async (): Promise<Submitted> => ({ status: 202, position: 1 }));
+    const o = { edge: null, read: async () => null, submit };
+    expect((await handle(post(song, 'https://evil.example'), env, o)).status).toBe(403);
+    expect((await handle(post({ v: 1, target: 'fr', lines: ['un mot'] }), env, o)).status).toBe(422);
+    expect((await handle(new Request('https://server.example/v1/translate', { method: 'POST', body: '{nope' }), env, o)).status).toBe(400);
+    expect((await handle(new Request('https://server.example/elsewhere'), env, o)).status).toBe(404);
+    const pre = await handle(new Request('https://server.example/v1/translate', { method: 'OPTIONS', headers: { origin: 'moz-extension://3f1c7b2e' } }), env, o);
+    expect(pre.status).toBe(204);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('counts every address in an IPv6 /64 as one listener', async () => {
+    const whos: string[] = [];
+    const o = { edge: null, read: async () => null, submit: async (r: { who: string }): Promise<Submitted> => (whos.push(r.who), { status: 202, position: 1 }) };
+    const from = (ip: string) => new Request('https://server.example/v1/translate', { method: 'POST', body: JSON.stringify(song), headers: { 'cf-connecting-ip': ip } });
+    for (const ip of ['2001:db8:12:3400:1:2:3:4', '2001:db8:12:3400:ffff::9', '2001:db8:12:3401:1:2:3:4', '::ffff:203.0.113.7', '203.0.113.7']) await handle(from(ip), env, o);
+    expect(whos[1]).toBe(whos[0]);
+    expect(whos[2]).not.toBe(whos[0]);
+    expect(whos[4]).toBe(whos[3]);
+    expect(whos[3]).not.toBe(whos[0]);
+  });
+
+  it('refuses a request that is too large, by its stated size before reading it, then by its bytes', async () => {
+    const submit = vi.fn(async (): Promise<Submitted> => ({ status: 202, position: 1 }));
+    const o = { edge: null, read: async () => null, submit };
+    const sent = (body: string, headers: Record<string, string> = {}) => new Request('https://server.example/v1/translate', { method: 'POST', body, headers });
+
+    const stated = sent(JSON.stringify(song), { 'content-length': String(LIMITS.maxBodyBytes + 1) });
+    const refused = await handle(stated, env, o);
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toEqual({ error: 'request too large' });
+    expect(stated.bodyUsed).toBe(false);
+
+    // Three bytes a letter: under the limit counted in characters, over it in bytes.
+    const wide = JSON.stringify({ ...song, lines: ['அ'.repeat(LIMITS.maxBodyBytes / 2)] });
+    expect(wide.length).toBeLessThan(LIMITS.maxBodyBytes);
+    expect(new TextEncoder().encode(wide).byteLength).toBeGreaterThan(LIMITS.maxBodyBytes);
+    const heavy = await handle(sent(wide), env, o);
+    expect(heavy.status).toBe(413);
+    expect(await heavy.json()).toEqual({ error: 'request too large' });
+
+    // The largest song allowed, in a three-byte script, fits.
+    const largest = JSON.stringify({ ...song, lines: Array.from({ length: 50 }, (_, i) => `${'அ'.repeat(296)} ${i}`) });
+    expect((await handle(sent(largest), env, o)).status).toBe(202);
+    expect((await handle(sent(JSON.stringify(song), { 'content-length': String(LIMITS.maxBodyBytes) }), env, o)).status).toBe(202);
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a listener asking too fast, where the rate limiter is bound, before any work', async () => {
+    const submit = vi.fn(async (): Promise<Submitted> => ({ status: 202, position: 1 }));
+    const o = { edge: null, read: async () => null, submit };
+    const keys: string[] = [];
+    let success = true;
+    const limited = { ...env, RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success }) } } as unknown as Env;
+    const from = (ip: string) => new Request('https://server.example/v1/translate', { method: 'POST', body: JSON.stringify(song), headers: { origin: ORIGIN, 'cf-connecting-ip': ip } });
+
+    expect((await handle(from('2001:db8:12:3400::1'), limited, o)).status).toBe(202);
+    success = false;
+    const fast = from('2001:db8:12:3400::2');
+    const refused = await handle(fast, limited, o);
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('60');
+    expect(refused.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(fast.bodyUsed).toBe(false);
+    expect(submit).toHaveBeenCalledTimes(1);
+    // Counted by the same listener the daily limits use: a hash, the same for the whole /64.
+    expect(keys[0]).toMatch(/^[0-9a-f]{24}$/);
+    expect(keys[1]).toBe(keys[0]);
+
+    // Other paths aren't counted, and a limiter that fails lets the request through.
+    await handle(new Request('https://server.example/v1/backlog'), limited, { status: async () => ({}) });
+    expect(keys.length).toBe(2);
+    const broken = { ...env, RATE_LIMITER: { limit: async () => { throw new Error('down'); } } } as unknown as Env;
+    expect((await handle(from('203.0.113.7'), broken, o)).status).toBe(202);
+  });
+
+  it('reads the daily limits from the settings, with no size limit when it is not set', () => {
+    expect(configFrom(env)).toMatchObject({ dailySongsPerVisitor: 3, dailyCharsPerVisitor: 0 });
+    expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: '150000' } as Env).dailyCharsPerVisitor).toBe(150_000);
+    expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: '0' } as Env).dailyCharsPerVisitor).toBe(0);
+    expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: 'lots' } as Env).dailyCharsPerVisitor).toBe(0);
+  });
+
+  it('shows the backlog\'s size', async () => {
+    const r = await handle(new Request('https://server.example/v1/backlog'), env, { status: async () => ({ waiting: 3, translatingNow: 1 }) });
+    expect(await r.json()).toEqual({ waiting: 3, translatingNow: 1 });
+  });
+});

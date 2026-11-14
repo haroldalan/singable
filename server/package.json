@@ -1,0 +1,23 @@
+{
+  "name": "spotify-karaoke-translate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Spotify Karaoke's translation server: AI translations, cached and shared (Cloudflare Workers + D1)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute spotify-karaoke-translate --local --file schema.sql",
+    "db:remote": "wrangler d1 execute spotify-karaoke-translate --remote --file schema.sql",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "stats": "wrangler d1 execute spotify-karaoke-translate --remote --command \"SELECT day, event, count FROM events WHERE day >= date('now', '-6 days') ORDER BY day DESC, count DESC; SELECT day, songs, input, output FROM usage ORDER BY day DESC LIMIT 7; SELECT count(*) AS songs_cached FROM translations\"",
+    "tail": "wrangler tail --format pretty"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261110.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.160.0"
+  }
+}

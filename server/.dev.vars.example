@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars). In production these are
+# secrets: `npx wrangler secret put API_KEY` and `npx wrangler secret put IP_SALT`.
+API_KEY=sk-gm-...
+IP_SALT=any-long-random-string

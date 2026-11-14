@@ -1,0 +1,215 @@
+// The translation service's shared pieces, apart from Cloudflare: what a request may hold, a
+// song's cache key, the daily clock, and one AI translation with its retries. The backlog
+// (backlog.ts) decides when songs are translated; index.ts serves translations already made.
+
+/** Bump when the prompt changes what translations look like: songs are translated again. */
+export const PROMPT_VERSION = 2;
+
+export const LIMITS = {
+  maxLines: 250,
+  maxLineChars: 300,
+  maxChars: 15_000,
+  maxBodyBytes: 64 * 1024,
+};
+
+export interface Config {
+  /** Target languages served, e.g. ['en']. */
+  targets: string[];
+  /** Output tokens the AI may produce per UTC day, across everyone. */
+  dailyOutputTokens: number;
+  /** New songs one listener may add to the backlog per UTC day. */
+  dailySongsPerVisitor: number;
+  /** Characters of new songs (askedChars) one listener may add per UTC day; 0: no limit. */
+  dailyCharsPerVisitor: number;
+  /** Songs translated at the same time (what the AI key allows). */
+  concurrency: number;
+  /** Recorded with each translation. */
+  model: string;
+}
+
+export interface AiAnswer {
+  /** One translation per line asked, in order. */
+  translations: string[];
+  input: number;
+  output: number;
+}
+
+/** Thrown by the AI client: `busy` means try again soon (rate-limited or overloaded). */
+export class UpstreamError extends Error {
+  constructor(message: string, readonly busy = false) {
+    super(message);
+  }
+}
+
+export type Translate = (req: { language: string | null; target: string; lines: string[] }) => Promise<AiAnswer>;
+
+export interface Request {
+  target: string;
+  language: string | null;
+  lines: string[];
+}
+
+/** The same as the extension's normalizeLine: lines compare equal however they were spaced. */
+export const normalizeLine = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
+
+const hasLetters = (s: string) => /\p{L}/u.test(s);
+
+/** A request's fields, checked. A string: what is wrong with it. */
+export function parseRequest(body: unknown, config: Pick<Config, 'targets'>): Request | { error: string; status: 400 | 413 | 422 } {
+  const b = body as Record<string, unknown> | null;
+  if (!b || typeof b !== 'object' || b.v !== 1) return { error: 'expected {v: 1, target, lines}', status: 400 };
+  if (typeof b.target !== 'string' || !config.targets.includes(b.target)) return { error: 'target language not served', status: 422 };
+  const language = b.language == null ? null : b.language;
+  if (language !== null && (typeof language !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/.test(language))) {
+    return { error: 'language must be a language tag', status: 400 };
+  }
+  if (!Array.isArray(b.lines) || !b.lines.length || !b.lines.every((l) => typeof l === 'string')) {
+    return { error: 'lines must be a list of strings', status: 400 };
+  }
+  const lines = (b.lines as string[]).map(normalizeLine);
+  if (lines.length > LIMITS.maxLines || lines.some((l) => l.length > LIMITS.maxLineChars) || lines.join('').length > LIMITS.maxChars) {
+    return { error: 'too many lines or characters for a song', status: 413 };
+  }
+  if (!lines.some(hasLetters)) return { error: 'no words to translate', status: 400 };
+  return { target: b.target, language: language as string | null, lines };
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * A song's place in the cache and the backlog: its lines and the target language, not the
+ * model, so a new model keeps the songs translated so far.
+ */
+export const cacheKey = (target: string, lines: string[]) => sha256(`${PROMPT_VERSION}\n${target}\n${lines.join('\n')}`);
+
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+function ipv4Bytes(text: string): number[] | null {
+  const bytes = IPV4.exec(text)?.slice(1).map(Number) ?? [];
+  return bytes.length === 4 && bytes.every((b) => b <= 255) ? bytes : null;
+}
+
+/** An IPv6 address's eight groups, `::` filled in and an IPv4 ending read; null when it isn't one. */
+function ipv6Groups(ip: string): number[] | null {
+  if (!ip.includes(':')) return null;
+  let text = ip;
+  const end = ip.slice(ip.lastIndexOf(':') + 1);
+  if (end.includes('.')) {
+    const b = ipv4Bytes(end);
+    if (!b) return null;
+    text = `${ip.slice(0, ip.lastIndexOf(':') + 1)}${((b[0]! << 8) | b[1]!).toString(16)}:${((b[2]! << 8) | b[3]!).toString(16)}`;
+  }
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const groups = (part: string) => (part ? part.split(':') : []);
+  const head = groups(halves[0]!);
+  const tail = groups(halves[1] ?? '');
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const all = [...head, ...Array<string>(missing).fill('0'), ...tail];
+  return all.every((g) => /^[0-9a-f]{1,4}$/i.test(g)) ? all.map((g) => parseInt(g, 16)) : null;
+}
+
+/**
+ * The address a listener is counted by. One IPv6 connection has a whole /64 to take addresses
+ * from, so an IPv6 address counts as its first four groups (written one way, so the same /64
+ * always reads the same); IPv4, alone or carried inside IPv6 (`::ffff:1.2.3.4`), counts as
+ * itself. Anything else is passed through unchanged.
+ */
+export function visitorAddress(ip: string): string {
+  const g = ipv6Groups(ip);
+  if (!g) return ip;
+  const carriesIpv4 = g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff;
+  if (carriesIpv4) return `${g[6]! >> 8}.${g[6]! & 255}.${g[7]! >> 8}.${g[7]! & 255}`;
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
+}
+
+/**
+ * A listener for the daily limits: a salted hash of their address (visitorAddress), a new one
+ * every day.
+ */
+export const visitorId = async (salt: string, day: string, ip: string) => (await sha256(`${salt}\n${day}\n${ip}`)).slice(0, 24);
+
+export const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+/** The next UTC midnight (ms), when the daily limits start over. */
+export const tomorrow = (now: number) => {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 86_400_000;
+};
+
+/** Seconds until the next UTC midnight. */
+export const untilTomorrow = (now: number) => Math.max(60, Math.ceil((tomorrow(now) - now) / 1000));
+
+/** The lines worth asking about, each once, in the song's order (choruses repeat). */
+export function uniqueLines(lines: string[]): string[] {
+  return [...new Set(lines.filter(hasLetters))];
+}
+
+/** How much a song asks of the AI, for the per-listener daily limit: the characters of its distinct worded lines. */
+export const askedChars = (lines: string[]) => uniqueLines(lines).reduce((n, l) => n + l.length, 0);
+
+/** How long to wait for a busy AI before asking again. */
+export const BUSY_WAITS_MS = [1500, 4000];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export type Translated =
+  | { ok: true; translations: (string | null)[]; input: number; output: number }
+  | { ok: false; why: 'busy' | 'failed' | 'bad'; input: number; output: number };
+
+/**
+ * One song through the AI: its distinct lines asked once, the answer put back line for line.
+ * A busy AI is waited for twice; an unusable answer is asked for once more.
+ */
+export async function translateLines(req: Request, translate: Translate, busyWaitsMs = BUSY_WAITS_MS): Promise<Translated> {
+  const unique = uniqueLines(req.lines);
+  let input = 0;
+  let output = 0;
+  let waits = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const a = await translate({ language: req.language, target: req.target, lines: unique });
+      input += a.input;
+      output += a.output;
+      if (usable(a.translations, unique)) {
+        const byLine = new Map(unique.map((l, i) => [l, lineOk(a.translations[i], l) ? a.translations[i]!.trim() : null]));
+        return { ok: true, translations: req.lines.map((l) => byLine.get(l) || null), input, output };
+      }
+      console.error(`translate: unusable answer, attempt ${attempt + 1}: ${whyUnusable(a.translations, unique)} (${req.language ?? '?'} -> ${req.target})`);
+    } catch (e) {
+      if (e instanceof UpstreamError && e.busy && waits < busyWaitsMs.length) {
+        await sleep(busyWaitsMs[waits++]!);
+        attempt--; // waiting isn't a try
+        continue;
+      }
+      console.error(`translate: ${String((e as Error)?.message || e)}`);
+      return { ok: false, why: e instanceof UpstreamError && e.busy ? 'busy' : 'failed', input, output };
+    }
+  }
+  return { ok: false, why: 'bad', input, output };
+}
+
+/** A translation for this line: a non-empty string, not far longer than its line could need. */
+const lineOk = (t: unknown, line: string): t is string => typeof t === 'string' && t.trim().length > 0 && t.length <= line.length * 6 + 80;
+
+/**
+ * An answer worth keeping: one translation per line, in order, and at most a few lines without
+ * a usable one (they show Google's translation). A wrong count means lines may have shifted:
+ * nothing is kept then.
+ */
+export function usable(out: unknown, lines: string[]): out is string[] {
+  if (!Array.isArray(out) || out.length !== lines.length) return false;
+  const bad = out.filter((t, i) => !lineOk(t, lines[i]!)).length;
+  return bad <= Math.max(1, Math.floor(lines.length / 5));
+}
+
+/** Why an answer can't be used, for the log: counts and line numbers, never the lyrics. */
+export function whyUnusable(out: unknown, lines: string[]): string {
+  if (!Array.isArray(out)) return 'not a list';
+  if (out.length !== lines.length) return `${out.length} translations for ${lines.length} lines`;
+  const bad = out.map((t, i) => (lineOk(t, lines[i]!) ? -1 : i)).filter((i) => i >= 0);
+  return `${bad.length} of ${lines.length} lines unusable (lines ${bad.slice(0, 8).join(', ')})`;
+}

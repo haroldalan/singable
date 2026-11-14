@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spotify-karaoke-translate",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "spotify-karaoke-translate",
+      // From `npx wrangler d1 create spotify-karaoke-translate`.
+      "database_id": "8e86f1f1-c5c6-4c65-a84c-f678ef037a17"
+    }
+  ],
+  // The backlog: one Durable Object with its own SQLite (src/translator.ts).
+  "durable_objects": { "bindings": [{ "name": "TRANSLATOR", "class_name": "Translator" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Translator"] }],
+  // Requests to /v1/translate per listener (a salted daily hash of the address) per minute, far
+  // above what listening takes: one per song, and a queued song asked about again after ten
+  // minutes. Counted per Cloudflare location and approximate; the daily limits below are the
+  // exact ones. namespace_id is any whole number, as a string, not used by another limiter in
+  // the account. Optional: without this block nothing is rate-limited (src/http.ts withinRate).
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  // Daily clean-up (src/index.ts scheduled).
+  "triggers": { "crons": ["15 0 * * *"] },
+  "vars": {
+    "API_BASE": "https://api.goedelmachines.com/v1",
+    "MODEL": "deepseek/deepseek-v4.1-flash",
+    // Only English has been checked so far (blind test, 2026-11-11).
+    "TARGETS": "en",
+    // Output tokens per UTC day, everyone together. A song takes about 300.
+    "DAILY_OUTPUT_TOKENS": "900000",
+    // Songs one address may ask about per UTC day before they're translated (translated ones don't count).
+    "DAILY_SONGS_PER_VISITOR": "100",
+    // Characters of new songs (each song's distinct worded lines) one address may add per UTC
+    // day: a usual song has one or two thousand, the largest allowed 15,000. Without it, 100 of
+    // the largest could take most of the day's tokens. "0" or absent: no limit.
+    "DAILY_CHARS_PER_VISITOR": "150000",
+    // Songs translated at the same time: what the AI key allows.
+    "CONCURRENCY": "2"
+  }
+}
