@@ -11,6 +11,7 @@ import { Pill, type Notice } from './pill';
 import { View, type ViewState } from './view';
 import { DEVKIT } from '../devkit/protocol';
 import { serveDevkit, toBackground } from '../devkit/content';
+import { hash } from '../shared/hash';
 
 /**
  * A reload Spotify needs before it shows a change: lyrics found by Search again, or the
@@ -508,6 +509,24 @@ export async function startContent(): Promise<void> {
         return loadSettings();
       },
       process: async (args) => toBackground('process', args),
+      /**
+       * Google's translation and the AI's for the song on screen, asked at the same moment
+       * with nothing cached on this device: how long each takes to arrive.
+       */
+      race: async () => {
+        const song = lastView.song;
+        if (!song) throw new Error('race: no lyrics on screen');
+        const forgotten = (await toBackground('uncache', { filter: hash(song.lines.join('\n')) })) as string[];
+        const t0 = performance.now();
+        const since = () => Math.round(performance.now() - t0);
+        const [google, ai] = await Promise.all([
+          call('process', { lines: song.lines, language: song.language, romanize: false, translateTo: settings.targetLang })
+            .then((p) => ({ ms: since(), got: p.translated ? 'translated' : p.translateError ?? 'nothing' }), (e) => ({ ms: since(), got: String(e) })),
+          call('aiTranslate', { lines: song.lines, language: song.language, target: settings.targetLang })
+            .then((r) => ({ ms: since(), got: 'translated' in r ? 'translated' : r.unavailable }), (e) => ({ ms: since(), got: String(e) })),
+        ]);
+        return { lines: song.lines.length, language: song.language, script: song.script ?? null, forgotten: forgotten.map((k) => k.split(':')[0]), google, ai };
+      },
       sources: async () => {
         const m = currentMeta();
         if (!m) throw new Error('sources: no track playing');

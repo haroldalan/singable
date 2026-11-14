@@ -136,6 +136,16 @@ const OPS: Record<string, Op> = {
     devLog(`dev seedNone ${meta.id}`);
     return { id: meta.id, seeded: true };
   },
+  /** Forgets every cached result whose key contains `filter` (a song's line hash, a track id). */
+  async uncache(args) {
+    const filter = String(args?.filter ?? '');
+    if (filter.length < 4) throw new Error('uncache: a filter of at least 4 characters');
+    // From storage itself, not the index: the index is saved two seconds behind, and an entry
+    // written a moment ago isn't listed yet.
+    const keys = Object.keys(await chrome.storage.local.get(null)).filter((k) => k.includes(filter));
+    for (const k of keys) await cacheDelete(k);
+    return keys;
+  },
   cacheKeys: (args) => cacheKeys(args?.filter as string | undefined),
   cacheGet: async (args) => (await chrome.storage.local.get(String(args?.key)))[String(args?.key)] ?? (await cacheGet(String(args?.key))) ?? null,
   log: (args) => devTrail(Number(args?.n) || 50),

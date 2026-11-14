@@ -45,6 +45,25 @@ describe('View', () => {
     expect(readEl(zh[0]).main).toBe('zh(永遠)');
   });
 
+  it('writes nothing to a list that already shows what it should (a pass runs every second while a song plays)', async () => {
+    const { store, view } = setup({ mode: 'translated', allLines: true });
+    store.addSong(['永遠', '我爱你'], 'zh');
+    await flush();
+    // Spotify's sidebar card: its lines carry the "main line only" marker.
+    document.body.innerHTML = '<div data-testid="lyrics-npv-section"><div class="list"><div data-testid="lyrics-line"><div>永遠</div></div><div data-testid="lyrics-line"><div>我爱你</div></div></div></div>';
+    const card = document.querySelector('.list')!;
+    view.pass();
+    expect([...card.children].every((l) => l.hasAttribute('data-sk-compact') && l.hasAttribute('data-sk-big'))).toBe(true);
+    const writes: string[] = [];
+    const seen = new MutationObserver((rs) => { for (const r of rs) writes.push(r.attributeName ?? r.type); });
+    seen.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true });
+    view.pass();
+    view.pass();
+    await flush();
+    seen.disconnect();
+    expect(writes).toEqual([]);
+  });
+
   it('reads a list it has never seen off the screen', async () => {
     const { view } = setup({ mode: 'romanized' });
     const [list] = lyricsDom(['我爱你', 'oh yeah']);

@@ -44,6 +44,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     seedNone: () => request('seedNone'),
     sources: () => request('sources'),
     process: (lines: string[], language: string | null = null, translateTo = 'en') => request('process', { lines, language, translateTo }),
+    race: () => request('race'),
     forget: (id?: string) => request('forget', { id }),
     fresh: async () => {
       const r = await request('forget', {});

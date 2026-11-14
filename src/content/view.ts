@@ -151,8 +151,10 @@ export class View {
       const changes = els.some((el, i) => (newList || this.seen.has(el)) && (el.hasAttribute('data-sk-compact') !== compact || !shows(el, next[i])));
       const settle = changes && box ? holdLine(els, box) : null;
       els.forEach((el, i) => {
-        if (compact) el.setAttribute('data-sk-compact', '');
-        else el.removeAttribute('data-sk-compact');
+        // Written only when it changes: a pass runs about once a second while a song plays
+        // (Spotify's own clock ticks), and writing the same value again is still a change to
+        // the page (seven writes a second on the sidebar's card, seen 2026-11-14).
+        if (el.hasAttribute('data-sk-compact') !== compact) el.toggleAttribute('data-sk-compact', compact);
         apply(el, next[i]);
         this.seen.add(el);
       });

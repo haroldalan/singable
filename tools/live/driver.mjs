@@ -59,6 +59,8 @@ const browser = FIREFOX
 let extId = null;
 async function install() {
   if (extId) await browser.uninstallExtension(extId).catch(() => {});
+  // SK_NO_EXT=1: Spotify alone, to tell what is Spotify's behaviour from what is ours.
+  if (process.env.SK_NO_EXT === '1') return (extId = null);
   extId = await browser.installExtension(extDir);
   return extId;
 }
