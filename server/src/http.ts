@@ -61,7 +61,11 @@ const RATE_RETRY_S = 60;
  */
 async function withinRate(env: Env, who: string): Promise<boolean> {
   if (!env.RATE_LIMITER?.limit) return true;
-  return env.RATE_LIMITER.limit({ key: who }).then((r) => r.success, () => true);
+  return env.RATE_LIMITER.limit({ key: who }).then((r) => r.success, (e) => {
+    // Let through, but never silently: a limiter that isn't limiting has to show in the log.
+    console.error(`rate limiter failed: ${String((e as Error)?.message || e)}`);
+    return true;
+  });
 }
 
 const utf8Bytes = (text: string) => new TextEncoder().encode(text).byteLength;

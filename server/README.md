@@ -40,7 +40,11 @@ Durable Object (src/translator.ts, src/backlog.ts)
   listener about 30 requests a minute to `/v1/translate`, cached songs included; beyond that,
   429 with `Retry-After: 60`. Cloudflare counts it per location and approximately, so the daily
   limits remain the exact ones. Remove the block and nothing is rate-limited; the code doesn't
-  need it.
+  need it. **Not enforced in production as of 2026-11-14**: Cloudflare accepted the binding
+  and the Worker calls it, but 45 requests in a few seconds with one key at one location (and
+  some 200 over ten minutes) were all answered `{"success": true}`; why isn't known (it limits
+  as configured under `wrangler dev`). The daily limits above don't depend on it. A limiter
+  that throws is let through and logged (`rate limiter failed: ...` in `npm run tail`).
 - **Answers within 25 seconds.** The extension stops waiting after 40 s and the AI can take
   longer (45 s a try, and it retries), so a request waits at most `ANSWER_WITHIN_MS`
   (`src/backlog.ts`) for its translation, then gets 202. The translation carries on and is
