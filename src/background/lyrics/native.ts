@@ -332,21 +332,26 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   // Both sources are asked at once (a song's first play has seconds, not minutes).
   const ytP = sources.ytm ? sources.ytm(req.meta).catch(() => { complete = false; return null; }) : Promise.resolve(null);
   const lrP = sources.lrclib(req.meta).catch(() => { complete = false; return []; });
-  const [yt, lrAll] = await Promise.all([ytP, lrP]);
+  const answer = ({ coverage: _c, scriptFit: _s, ...result }: Fitted): NativeSearch => ({ result, complete });
+  // YouTube Music's copy is licensed: when it is the song, in the language's usual script,
+  // no copy of LRCLIB's would be taken over it (better()), so LRCLIB isn't waited for.
+  // Spotify's lyrics are being held meanwhile (2.5 s for the song playing).
+  const yt = await ytP;
+  const licensed = yt ? await fit(req, yt, script, sources.romanize) : null;
+  if (licensed) return answer(licensed);
   // LRCLIB's copies need a known duration (matched to this recording); synced first; identical
   // uploads judged once.
-  const lr = lrAll.filter((c) => c.durationKnown).sort((a, b) => Number(b.synced) - Number(a.synced));
-  const copies = [...(yt ? [yt] : []), ...lr.map((c) => ({ ...c, source: 'LRCLIB' }))];
+  const lr = (await lrP).filter((c) => c.durationKnown).sort((a, b) => Number(b.synced) - Number(a.synced));
   const seen = new Set<string>();
-  const distinct = copies.filter((c) => {
+  const distinct = lr.map((c) => ({ ...c, source: 'LRCLIB' })).filter((c) => {
     const key = `${c.synced}\n${c.lines.map((l) => l.text).join('\n')}`;
     if (seen.has(key) || seen.size >= MAX_COPIES) return false;
     seen.add(key);
     return true;
   });
-  const judge = async (as: Script): Promise<Fitted | null> => {
+  const judge = async (copies: { lines: LyricLine[]; synced: boolean; source: string }[], as: Script): Promise<Fitted | null> => {
     let found: Fitted | null = null;
-    for (const c of distinct) {
+    for (const c of copies) {
       const r = await fit(req, c, as, sources.romanize);
       if (r && better(found, r)) found = r;
     }
@@ -354,11 +359,9 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   };
   // The language's usual script first; its other script (Punjabi in Shahmukhi) only when no
   // copy in the usual one is the song.
-  let best = await judge(script);
-  for (const other of otherScripts(req.meta.languages)) best ??= await judge(other);
-  if (!best) return { result: null, complete };
-  const { coverage: _c, scriptFit: _s, ...result } = best;
-  return { result, complete };
+  let best = await judge(distinct, script);
+  for (const other of otherScripts(req.meta.languages)) best ??= await judge([...(yt ? [yt] : []), ...distinct], other);
+  return best ? answer(best) : { result: null, complete };
 }
 
 async function lrclibNative(meta: TrackMeta) {
@@ -374,7 +377,8 @@ async function lrclibNative(meta: TrackMeta) {
 
 const DEFAULT_SOURCES: NativeSources = {
   lrclib: lrclibNative,
-  ytm,
+  // Spotify's lyrics are held for this lookup: both of YouTube Music's searches at once.
+  ytm: (meta) => ytm(meta, fetch, { eager: true }),
   // Scoring only (similarity of consonant skeletons): local romanizers, or a transliteration,
   // never Google; trying several copies must not cost several Google requests.
   romanize: (lines, script) => romanizeLines(lines, script, { google: async () => { throw new Error('local only'); } }),

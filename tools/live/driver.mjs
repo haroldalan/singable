@@ -38,7 +38,11 @@ const browser = FIREFOX
       // Spotify plays through Widevine, which Firefox fetches on its own; autoplay for the test player.
       // The test player is silent whatever Spotify's own volume says (its mute button doesn't
       // take before a device is active): no sound from a test run.
-      extraPrefsFirefox: { 'media.eme.enabled': true, 'media.gmp-widevinecdm.enabled': true, 'media.autoplay.default': 0, 'media.volume_scale': '0.0' },
+      extraPrefsFirefox: {
+        'media.eme.enabled': true, 'media.gmp-widevinecdm.enabled': true, 'media.autoplay.default': 0, 'media.volume_scale': '0.0',
+        // Puppeteer switches off the updater that installs Widevine: without it Firefox never
+        // registers the component, Spotify's player waits for it for ever and nothing plays.
+        'media.gmp-manager.updateEnabled': true, 'media.gmp-provider.enabled': true, 'media.gmp-widevinecdm.visible': true },
     })
   : await puppeteer.launch({
       executablePath: CHROME,

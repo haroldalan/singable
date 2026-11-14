@@ -175,22 +175,37 @@ export async function lyricsFor(videoId: string, client: Client, fetchImpl: type
   return parseLyricsBrowse(await call('browse', { browseId }, client, fetchImpl));
 }
 
+export interface YtmOptions {
+  /**
+   * Both searches at once (by ISRC and by name), for a lookup Spotify's lyrics are being held
+   * for: when the ISRC isn't known to YouTube Music (about one song in three), the search by
+   * name is already under way. One request more when the ISRC is known.
+   */
+  eager?: boolean;
+}
+
 /**
  * The song on YouTube Music: by its ISRC first (the exact recording, however its title and
  * artists are written), then by title and artist, the best candidate rather than the first.
  */
-export async function findYtmSong(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<(YtmSong & { by: 'isrc' | 'name' }) | null> {
+export async function findYtmSong(meta: TrackMeta, fetchImpl: typeof fetch = fetch, opts: YtmOptions = {}): Promise<(YtmSong & { by: 'isrc' | 'name' }) | null> {
+  const byName = () =>
+    call('search', { query: `${meta.name} ${meta.artists[0] ?? ''}`, params: SONGS_ONLY }, 'web', fetchImpl).then((r) => bestMatch(meta, parseSearch(r)));
+  let named: ReturnType<typeof byName> | null = null;
   if (isIsrc(meta.isrc)) {
+    if (opts.eager) {
+      named = byName();
+      named.catch(() => {}); // looked at only when the ISRC doesn't find the song
+    }
     const [top] = parseSearch(await call('search', { query: meta.isrc.toUpperCase(), params: SONGS_ONLY }, 'web', fetchImpl));
     if (top && isrcHit(meta, top)) return { ...top, by: 'isrc' };
   }
-  const search = await call('search', { query: `${meta.name} ${meta.artists[0] ?? ''}`, params: SONGS_ONLY }, 'web', fetchImpl);
-  const song = bestMatch(meta, parseSearch(search));
+  const song = await (named ?? byName());
   return song ? { ...song, by: 'name' } : null;
 }
 
-export async function ytm(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<YtmLyrics | null> {
-  const song = await findYtmSong(meta, fetchImpl);
+export async function ytm(meta: TrackMeta, fetchImpl: typeof fetch = fetch, opts: YtmOptions = {}): Promise<YtmLyrics | null> {
+  const song = await findYtmSong(meta, fetchImpl, opts);
   if (!song) return null;
   let failure: unknown;
   const timed = await lyricsFor(song.videoId, 'android', fetchImpl).catch((e) => { failure = e; return null; });

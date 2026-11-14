@@ -31,10 +31,17 @@ export interface HookTiming {
   configWaitMs: number;
 }
 
-// Spotify's own lyrics wait at most 1.5 s for a better copy (12 s for a song not playing
-// yet). A native-script copy that comes later and matches line for line is put on screen by
-// the content script; anything else later is used the next time the song loads (from cache).
-export const DEFAULT_TIMING: HookTiming = { lookupMs: 12_000, upgradeMs: 1_500, nativeMs: 1_500, nativeAheadMs: 12_000, metaWaitMs: 1_500, configWaitMs: 800 };
+// Spotify's own lyrics wait at most 1.5 s for a synced copy, and 2.5 s for a copy in the
+// song's own script (12 s for a song not playing yet). A native-script copy that comes later
+// and matches line for line is put on screen by the content script; anything else later is
+// used the next time the song loads (from cache).
+//
+// 2.5 s, not 1.5 s (2026-11-14): the lookup is three requests to YouTube Music one after
+// another (search, next, browse). Measured on a dozen Hindi songs it took 0.9 to 2.0 s, so
+// 1.5 s lost about one first play in three to the next load. The wait ends as soon as the
+// copy arrives, and a song already looked up answers at once: the longer wait is only ever
+// spent on a slow first lookup.
+export const DEFAULT_TIMING: HookTiming = { lookupMs: 12_000, upgradeMs: 1_500, nativeMs: 2_500, nativeAheadMs: 12_000, metaWaitMs: 1_500, configWaitMs: 800 };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

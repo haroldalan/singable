@@ -55,9 +55,10 @@ looked up again once when the judging changes (`JUDGE_VERSION`). The copy is sho
 with its own lines and timings. Same number of lines ("aligned"): it can also go over
 Spotify's lines, on Spotify's timings, when it arrives after Spotify drew them.
 
-The page script holds Spotify's response for 1.5 s for the song playing, and up to 12 s for
-a song Spotify fetches ahead of time (nobody is reading it yet; once it starts playing, at
-most 1.5 s more). An aligned copy that arrives after Spotify has drawn its romanized lines
+The page script holds Spotify's response for up to 2.5 s for the song playing (until the
+copy arrives; the lookup is three requests to YouTube Music in a row and takes 0.9 to 2 s),
+and up to 12 s for a song Spotify fetches ahead of time (nobody is reading it yet; once it
+starts playing, at most 2.5 s more). An aligned copy that arrives after Spotify has drawn its romanized lines
 still reaches the screen: the content script maps each romanized line to its
 original-script line. A copy with its own line breaks waits for the song's next load.
 

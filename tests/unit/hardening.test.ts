@@ -331,3 +331,86 @@ describe('Punjabi, written in either script', () => {
     expect(otherScripts(['en', 'pa-PK'])).toEqual(['Arab']);
   });
 });
+
+describe('a native-script lookup, while Spotify\'s lyrics are held', () => {
+  const roman = ['Dil mera tere naal', 'Sajan milan di raat', 'Kadi na jana door', 'Tere bina ki karna', 'Rab da naan le ke', 'Mele vich milange'];
+  const gurmukhi = ['ਦਿਲ ਮੇਰਾ ਤੇਰੇ ਨਾਲ', 'ਸਜਨ ਮਿਲਨ ਦੀ ਰਾਤ', 'ਕਦੀ ਨਾ ਜਾਣਾ ਦੂਰ', 'ਤੇਰੇ ਬਿਨਾ ਕੀ ਕਰਨਾ', 'ਰੱਬ ਦਾ ਨਾਂ ਲੈ ਕੇ', 'ਮੇਲੇ ਵਿਚ ਮਿਲਾਂਗੇ'];
+  const other = ['ਬਾਜ਼ਾਰ ਵਿਚ ਬਹੁਤ ਭੀੜ ਹੈ', 'ਸਾਰੇ ਲੋਕ ਤਿਆਰੀ ਕਰ ਰਹੇ ਹਨ', 'ਮਿਠਾਈ ਦੀ ਦੁਕਾਨ ਤੇ ਕਤਾਰ ਹੈ', 'ਬੱਚੇ ਪਤੰਗ ਉਡਾ ਰਹੇ ਹਨ', 'ਸ਼ਾਮ ਨੂੰ ਮੇਲਾ ਲੱਗੇਗਾ', 'ਢੋਲ ਵੱਜਣ ਲੱਗ ਪਿਆ ਹੈ'];
+  const lines = (l: string[]) => l.map((text) => ({ startMs: 0, text }));
+  const meta: TrackMeta = { id: 'q'.repeat(22), name: 'Dil', artists: ['Gayak'], album: '', durationMs: 200000, languages: ['pa'], hasLyrics: true };
+  const req = { meta, lines: roman, times: roman.map(() => 0), synced: false };
+  const romanizer = async () => {
+    const { romanizeLines } = await import('../../src/background/text/romanize');
+    return (l: string[], script: any) => romanizeLines(l, script, { google: async () => { throw new Error('local only'); } });
+  };
+
+  it('doesn\'t wait for LRCLIB when YouTube Music\'s licensed copy is the song', async () => {
+    const { searchNative } = await import('../../src/background/lyrics/native');
+    const never = new Promise<never>(() => {});
+    const out = await searchNative(req, { ytm: async () => ({ lines: lines(gurmukhi), synced: false, source: 'YouTube Music' }), lrclib: () => never, romanize: await romanizer() });
+    expect(out.result).toMatchObject({ source: 'YouTube Music' });
+  });
+
+  it('takes LRCLIB\'s copy when YouTube Music has none, or another song', async () => {
+    const { searchNative } = await import('../../src/background/lyrics/native');
+    const lrclib = async () => [{ lines: lines(gurmukhi), synced: false, durationKnown: true }];
+    const romanize = await romanizer();
+    expect((await searchNative(req, { ytm: async () => null, lrclib, romanize })).result?.source).toBe('LRCLIB');
+    expect((await searchNative(req, { ytm: async () => ({ lines: lines(other), synced: false, source: 'YouTube Music' }), lrclib, romanize })).result?.source).toBe('LRCLIB');
+  });
+
+  it('asks LRCLIB for every copy with its three requests at once', async () => {
+    installChromeStorage();
+    const { lrclibCandidates } = await import('../../src/background/lyrics/lrclib');
+    let open = 0;
+    let most = 0;
+    const f = recording(async (url) => {
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 10));
+      open--;
+      return new Response(url.includes('/get') ? '' : '[]', { status: url.includes('/get') ? 404 : 200 });
+    });
+    await lrclibCandidates(meta, f.impl, { deep: true });
+    expect(f.calls).toHaveLength(3);
+    expect(most).toBe(3);
+  });
+
+  it('asks YouTube Music by ISRC and by name at once, and never a third time', async () => {
+    installChromeStorage();
+    const { findYtmSong } = await import('../../src/background/lyrics/ytm');
+    const item = (title: string, videoId: string, artist = 'Gayak', length = '3:20') => ({ musicResponsiveListItemRenderer: {
+      flexColumns: [
+        { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: title }] } } },
+        { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: artist }, { text: ' • ' }, { text: 'Album' }, { text: ' • ' }, { text: length }] } } },
+      ],
+      playlistItemData: { videoId },
+    } });
+    const withIsrc = { ...meta, isrc: 'INABC2600001' };
+    const fake = (isrcKnown: boolean) => {
+      let open = 0;
+      let most = 0;
+      const f = recording(async (url, init) => {
+        if (!url.includes('/youtubei/')) return new Response('<script>{"INNERTUBE_CLIENT_VERSION":"1.2"}</script>');
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 10));
+        open--;
+        const query = JSON.parse(String(init?.body)).query as string;
+        const byIsrc = query === 'INABC2600001';
+        return new Response(JSON.stringify({ contents: byIsrc ? (isrcKnown ? [item('Dil', 'by-isrc')] : [item('Something Else Entirely', 'wrong', 'Nobody', '4:55')]) : [item('Dil', 'by-name')] }));
+      });
+      return { f, searches: () => f.calls.filter((c) => c.url.includes('/search')).length, most: () => most };
+    };
+    // The ISRC is known: its result, with the search by name already asked (one request more).
+    const known = fake(true);
+    expect(await findYtmSong(withIsrc, known.f.impl, { eager: true })).toMatchObject({ videoId: 'by-isrc', by: 'isrc' });
+    expect([known.searches(), known.most()]).toEqual([2, 2]);
+    // Not known: the search by name, which was under way, with no third request.
+    const unknown = fake(false);
+    expect(await findYtmSong(withIsrc, unknown.f.impl, { eager: true })).toMatchObject({ videoId: 'by-name', by: 'name' });
+    expect([unknown.searches(), unknown.most()]).toEqual([2, 2]);
+    // An ordinary lookup (nothing is held for it): one search when the ISRC finds the song.
+    const plain = fake(true);
+    expect(await findYtmSong(withIsrc, plain.f.impl)).toMatchObject({ by: 'isrc' });
+    expect([plain.searches(), plain.most()]).toEqual([1, 1]);
+  });
+});

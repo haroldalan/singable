@@ -62,14 +62,26 @@ export async function lrclibCandidates(meta: TrackMeta, fetchImpl: typeof fetch 
     duration: String(Math.round(meta.durationMs / 1000)),
   });
   const out = new Map<number, LrclibRecord>();
+  const q = new URLSearchParams({ track_name: meta.name, artist_name: artist });
+  const loose = new URLSearchParams({ q: `${meta.name} ${artist}` });
+  if (opts.deep) {
+    // Every copy is wanted: the three requests at once, not one after another (Spotify's
+    // lyrics are being held meanwhile; each takes 0.25 to 0.6 s).
+    const [one, found, more] = await Promise.all([
+      getJson<LrclibRecord>(`${BASE}/get?${exact}`, fetchImpl),
+      getJson<LrclibRecord[]>(`${BASE}/search?${q}`, fetchImpl),
+      getJson<LrclibRecord[]>(`${BASE}/search?${loose}`, fetchImpl),
+    ]);
+    if (one && durationOk(meta.durationMs, one.duration)) out.set(one.id, one);
+    for (const r of [...(found ?? []), ...(more ?? [])]) if (matches(r, meta)) out.set(r.id, r);
+    return [...out.values()];
+  }
   const rec = await getJson<LrclibRecord>(`${BASE}/get?${exact}`, fetchImpl);
   if (rec && durationOk(meta.durationMs, rec.duration)) out.set(rec.id, rec);
   const enough = !!rec?.syncedLyrics && out.size > 0 && (!opts.script || [opts.script, ...(opts.also ?? [])].some((s) => inScript(rec, s)));
-  if (!opts.deep && enough) return [...out.values()];
-  const q = new URLSearchParams({ track_name: meta.name, artist_name: artist });
+  if (enough) return [...out.values()];
   for (const r of (await getJson<LrclibRecord[]>(`${BASE}/search?${q}`, fetchImpl)) ?? []) if (matches(r, meta)) out.set(r.id, r);
-  if (!out.size || opts.deep) {
-    const loose = new URLSearchParams({ q: `${meta.name} ${artist}` });
+  if (!out.size) {
     for (const r of (await getJson<LrclibRecord[]>(`${BASE}/search?${loose}`, fetchImpl)) ?? []) if (matches(r, meta)) out.set(r.id, r);
   }
   return [...out.values()];
