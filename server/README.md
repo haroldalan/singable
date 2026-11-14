@@ -42,8 +42,10 @@ Durable Object (src/translator.ts, src/backlog.ts)
   limits remain the exact ones. Remove the block and nothing is rate-limited; the code doesn't
   need it. **Not enforced in production as of 2026-11-14**: Cloudflare accepted the binding
   and the Worker calls it, but 45 requests in a few seconds with one key at one location (and
-  some 200 over ten minutes) were all answered `{"success": true}`; why isn't known (it limits
-  as configured under `wrangler dev`). The daily limits above don't depend on it. A limiter
+  some 200 over ten minutes) were all answered `{"success": true}` (it limits as configured
+  under `wrangler dev`). A known Cloudflare bug, open and unanswered since 2026-10-06, reported
+  by several others on live workers.dev sites: github.com/cloudflare/workers-sdk/issues/16097.
+  The binding stays: it costs nothing and starts limiting when Cloudflare fixes it. The daily limits above don't depend on it. A limiter
   that throws is let through and logged (`rate limiter failed: ...` in `npm run tail`).
 - **Answers within 25 seconds.** The extension stops waiting after 40 s and the AI can take
   longer (45 s a try, and it retries), so a request waits at most `ANSWER_WITHIN_MS`
