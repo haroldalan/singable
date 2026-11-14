@@ -6,6 +6,10 @@
 import type { Processed, Settings } from '../shared/types';
 import { hash } from '../shared/hash';
 import { unswap } from '../shared/align';
+import { normalizeLine } from '../shared/fingerprint';
+import { songScript } from '../shared/scripts';
+
+export { normalizeLine };
 
 export interface LineInfo {
   romanized?: string | null;
@@ -32,6 +36,12 @@ export interface Song {
   /** The AI translation server's translations, by target language: shown over Google's. */
   ai: Record<string, (string | null)[]>;
   aiState: Record<string, State>;
+  /** Lines with words the AI gave nothing for, by target language (unknown: taken as some). */
+  aiGaps: Record<string, number>;
+  /** The server was asked whether it already has this song, by target language. */
+  aiLooked: Record<string, true>;
+  /** That question is out, and what to ask Google waits for its answer (briefly). */
+  deciding?: boolean;
   translateError?: string;
   script?: string | null;
   /** The romanization is a stopgap (Google unreachable, a kanji unread): asked for again later. */
@@ -55,7 +65,12 @@ export type Processor = (req: { lines: string[]; language: string | null; romani
  * The AI translation server, through the background. null translated: none for this song
  * (Google's stays); `retry`: none for now (the server was busy or unreachable), ask again later.
  */
-export type AiProcessor = (req: { lines: string[]; language: string | null; target: string }) => Promise<{ translated: (string | null)[] | null; retry?: boolean }>;
+export type AiProcessor = (req: { lines: string[]; language: string | null; target: string }) => Promise<{ translated: (string | null)[] | null; gaps?: number; retry?: boolean }>;
+/**
+ * Whether the AI translation server already has a song (asked by fingerprint, through the
+ * background): its translation, or null. Never starts a translation.
+ */
+export type AiLookup = (req: { lines: string[]; language: string | null; target: string }) => Promise<{ translated: (string | null)[] | null; gaps?: number }>;
 
 export const MAX_SONGS = 60;
 /** A failed translation, or a stopgap romanization, is asked for again after this, doubling each time. */
@@ -63,10 +78,19 @@ export const RETRY_MS = 90_000;
 const MAX_RETRIES = 4;
 /** A settings change brings this many of the newest songs up to date at once (the rest when they next show). */
 const SETTINGS_BATCH = 3;
-
-export function normalizeLine(s: string): string {
-  return s.normalize('NFC').replace(/\s+/g, ' ').trim();
-}
+/**
+ * How long Google's request waits for the server to say whether it has the song. Usually
+ * under 0.1 s; past this Google is asked as before, and the server's answer, when it comes,
+ * still takes over on screen.
+ */
+export const LOOKUP_WAIT_MS = 500;
+/**
+ * Scripts whose AI translations are still checked against Google's: the AI sometimes returns
+ * two neighbouring lines swapped in Korean and Japanese (shared/align.ts puts them back,
+ * judged against Google's line-by-line translation), so Google is asked for these songs
+ * even when the server has them.
+ */
+const CHECKED_AGAINST_GOOGLE = new Set(['Kore', 'Jpan']);
 
 export class LineStore {
   /** Least recently used first. */
@@ -78,7 +102,7 @@ export class LineStore {
   private retries = new Map<string, { n: number; timer: ReturnType<typeof setTimeout> }>();
   private stopped = false;
 
-  constructor(private process: Processor, settings: Settings, private ai: AiProcessor | null = null) {
+  constructor(private process: Processor, settings: Settings, private ai: AiProcessor | null = null, private lookup: AiLookup | null = null) {
     this.settings = settings;
   }
 
@@ -104,7 +128,7 @@ export class LineStore {
       this.touch(song);
       if (language && !song.language) song.language = language;
     } else {
-      song = { key, lines, language, romanized: null, translated: {}, romanizeState: 'no', translateState: {}, ai: {}, aiState: {} };
+      song = { key, lines, language, romanized: null, translated: {}, romanizeState: 'no', translateState: {}, ai: {}, aiState: {}, aiGaps: {}, aiLooked: {} };
       this.songs.set(key, song);
       this.indexSong(song);
       this.evict();
@@ -276,16 +300,65 @@ export class LineStore {
   }
 
   /**
+   * Brings a song up to date with the settings. When a translation is wanted and the AI
+   * translation server may already have the song, it is asked first (by fingerprint, as the
+   * lyrics load): a song it has needs no translation from Google at all. `retry`: also what
+   * was asked before and failed (see ask).
+   */
+  private ensure(song: Song, retry = true) {
+    if (!song.lines.some((l) => l)) return;
+    if (song.deciding) return;
+    const target = this.wants().translateTo;
+    if (!target || !this.lookup || !this.settings.aiTranslations || this.stopped || song.aiLooked[target] || song.ai[target]) {
+      this.ask(song, retry);
+      return;
+    }
+    song.aiLooked[target] = true;
+    song.deciding = true;
+    const answer = this.lookup({ lines: song.lines, language: song.language, target }).then(
+      (r) => {
+        if (r.translated && r.translated.length === song.lines.length) this.gotAi(song, target, r.translated, r.gaps);
+      },
+      () => {},
+    );
+    void Promise.race([answer, new Promise((r) => setTimeout(r, LOOKUP_WAIT_MS))]).then(() => {
+      song.deciding = false;
+      if (!this.stopped && this.songs.get(song.key) === song) this.ask(song, retry);
+    });
+  }
+
+  /** The AI's translation of a song has arrived (from a lookup, or asked for on screen). */
+  private gotAi(song: Song, target: string, translated: (string | null)[], gaps?: number) {
+    // Lines swapped with their neighbour put back, against Google's when it is here (else when it comes).
+    song.ai[target] = unswap(translated, song.translated[target], song.lines);
+    if (gaps === undefined) delete song.aiGaps[target];
+    else song.aiGaps[target] = gaps;
+    song.aiState[target] = 'done';
+    this.changed();
+  }
+
+  /**
+   * Whether the AI's translation of a song stands on its own, so Google needn't be asked: it
+   * is here, it is shown (AI translations are on), it has a translation for every line with
+   * words, and the song isn't in a script whose AI translations are checked against Google's.
+   */
+  private covered(song: Song, target: string): boolean {
+    if (!this.settings.aiTranslations || !song.ai[target] || song.aiGaps[target] !== 0) return false;
+    return !CHECKED_AGAINST_GOOGLE.has(song.script ?? songScript(song.lines, song.language));
+  }
+
+  /**
    * Asks for what the settings need and the song lacks. `retry`: also what was asked before
    * and failed (a settings change, a song seen again, the retry timer); never from `touch`,
    * which runs on every pass over the page and would ask again and again.
    */
-  private ensure(song: Song, retry = true) {
-    if (!song.lines.some((l) => l)) return;
+  private ask(song: Song, retry = true) {
     const want = this.wants();
     const romanize = want.romanize && (song.romanizeState === 'no' || (retry && (song.romanizeState === 'failed' || !!song.stopgap)));
     const had = want.translateTo ? song.translateState[want.translateTo] : undefined;
-    const translateTo = want.translateTo && (had === undefined || (retry && had === 'failed')) ? want.translateTo : null;
+    // Google's translation: not when the AI's covers the song (asked for after all if AI
+    // translations are switched off, or the song turns out to need it).
+    const translateTo = want.translateTo && !this.covered(song, want.translateTo) && (had === undefined || (retry && had === 'failed')) ? want.translateTo : null;
     if (!romanize && !translateTo) {
       this.ensureAi(song, retry);
       return;
@@ -343,8 +416,10 @@ export class LineStore {
     song.aiState[target] = 'pending';
     this.ai({ lines: song.lines, language: song.language, target }).then(
       (r) => {
-        // Lines swapped with their neighbour put back, against Google's when it is here (else when it comes).
-        if (r.translated && r.translated.length === song.lines.length) song.ai[target] = unswap(r.translated, song.translated[target], song.lines);
+        if (r.translated && r.translated.length === song.lines.length) {
+          this.gotAi(song, target, r.translated, r.gaps);
+          return;
+        }
         // No translation and nothing to wait for (the song needs none, the server refuses it): done.
         // Queued in the server's backlog, or the server busy: asked again when the song is seen again.
         song.aiState[target] = r.translated || !r.retry ? 'done' : 'failed';

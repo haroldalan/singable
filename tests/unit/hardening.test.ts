@@ -251,7 +251,7 @@ describe('the AI client\'s own time limit', () => {
     expect(local.has('pause:ai')).toBe(false);
     // Another song is asked at once; the slow one waits its ten minutes without a request.
     const ok = recording(() => new Response(JSON.stringify({ translations: ['The sun is out'] })));
-    expect(await aiTranslate({ ...req, lines: ['veyil adikkirathu'] }, { server: 'https://translate.example', fetch: ok.impl })).toEqual({ translated: ['The sun is out'] });
+    expect(await aiTranslate({ ...req, lines: ['veyil adikkirathu'] }, { server: 'https://translate.example', fetch: ok.impl })).toEqual({ translated: ['The sun is out'], gaps: 0 });
     expect(await aiTranslate(req, { server: 'https://translate.example', fetch: ok.impl })).toEqual({ unavailable: 'queued' });
     expect(ok.calls).toHaveLength(1);
     // A server that can't be reached at all is still an outage.

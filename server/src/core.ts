@@ -83,7 +83,17 @@ async function sha256(text: string): Promise<string> {
  * A song's place in the cache and the backlog: its lines and the target language, not the
  * model, so a new model keeps the songs translated so far.
  */
-export const cacheKey = (target: string, lines: string[]) => sha256(`${PROMPT_VERSION}\n${target}\n${lines.join('\n')}`);
+export const cacheKey = async (target: string, lines: string[]) => keyOf(target, await fingerprint(lines));
+
+/**
+ * A song's fingerprint: a one-way hash of its lines (normalized, joined by line breaks). The
+ * extension computes the same one (its src/shared/fingerprint.ts) to ask whether a song is
+ * translated without sending its lines.
+ */
+export const fingerprint = (lines: string[]) => sha256(lines.join('\n'));
+
+/** A translation's key, from the song's fingerprint: what the lookup by fingerprint reads. */
+export const keyOf = (target: string, fp: string) => sha256(`${PROMPT_VERSION}\n${target}\n${fp}`);
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 

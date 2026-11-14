@@ -83,10 +83,14 @@ page (MAIN world, document_start)        content (isolated world)            bac
   dictionary, translation, caches in `storage.local`.
 - `src/shared/`: types, the message protocol (one typed table), settings.
 - `server/`: the translation server, a Cloudflare Worker and one Durable Object (its own
-  package). For a song in a lyrics view (never one Spotify fetched ahead), the background
-  (`src/background/text/ai.ts`) asks at the same time as Google; the answer replaces Google's
-  line by line (`LineStore.ensureAi`, with `src/shared/align.ts` putting back lines the AI
-  swapped). A song the server hasn't translated yet is queued in its backlog: Google's stays,
+  package). As a song's lyrics load, the background (`src/background/text/ai.ts` aiLookup)
+  asks whether the server already has it, by a fingerprint of its lines
+  (`src/shared/fingerprint.ts`; never the lines, and a lookup never starts a translation).
+  A song it has, completely, gets no translation from Google at all (`LineStore.ensure`,
+  which waits at most 0.5 s for the answer); Korean and Japanese songs still do, because
+  `src/shared/align.ts` puts back lines the AI swapped by comparing with Google's. A song the
+  server doesn't have is sent, lines and all, only once it is in a lyrics view (never one
+  Spotify fetched ahead): the answer replaces Google's line by line (`LineStore.ensureAi`). A song the server hasn't translated yet is queued in its backlog: Google's stays,
   and the song is asked about again when it next plays (at most every 10 minutes). The server
   answers the extension through CORS, so the extension needs no host permission for it. See
   `server/README.md`.

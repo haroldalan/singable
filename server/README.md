@@ -1,11 +1,19 @@
 # Translation server
 
 AI translations for Spotify Karaoke: a Cloudflare Worker and one Durable Object. Each song is
-translated once with DeepSeek V4.1 Flash and kept for everyone. The extension shows Google's
-translation first and swaps in this one when it's ready; when it isn't, Google's stays.
+translated once with DeepSeek V4.1 Flash and kept for everyone. A song the server already has
+is shown straight from it, and Google isn't asked; a new song shows Google's translation first
+and this one when it's ready.
 
 ```
-extension (song on screen, translations shown)
+extension (a song's lyrics load, translations shown)
+  GET /v1/translation/<target>/<fingerprint>      fingerprint = SHA-256 of the song's lines
+        |
+Worker (src/http.ts)   {translations} from the data centre's cache, else D1; {translations: null} if none
+                       (read only: no lines, no listener, nothing queued, nothing written;
+                        "none" is remembered in the data centre for 5 minutes)
+
+extension (song on screen, no translation from the lookup)
   POST /v1/translate {v, target, language, lines}
         |
 Worker (src/http.ts)   translated already? -> 200 from the data centre's cache, else D1   (nothing written)
@@ -17,6 +25,11 @@ Durable Object (src/translator.ts, src/backlog.ts)
         alarm: works through the backlog, most listeners first, 2 at a time -> D1
 ```
 
+- **Lookups are the common request, and the cheap one.** Every song a listener loads with
+  translations on is looked up once (the extension remembers the answer: a translation for a
+  week, "none" for six hours). They never reach the Durable Object. On Cloudflare's free plan
+  the limit they count against is 100,000 Worker requests a day, cached answers included;
+  see "Look after it" for what happens at the limit.
 - **The backlog** keeps every song asked for that has no translation yet, with its lyrics,
   ordered by listeners (each counted once a day) then age. One Durable Object owns it, so
   it never asks the AI for more than `CONCURRENCY` songs at a time. A song's lyrics are deleted
@@ -109,9 +122,20 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
   waiting and being translated now. `npm run tail` streams the live log, where failures are
   explained. Songs served from the cache aren't counted (nothing is written for them):
   Cloudflare's dashboard shows request totals.
+- **The free plan's limits** (Workers & Pages > spotify-karaoke-translate > Metrics in
+  Cloudflare's dashboard; the account's plan page lists the limits). The one to watch is
+  **requests: 100,000 a day**, which lookups count against. Nothing is billed at the limit:
+  Cloudflare stops answering until midnight UTC, and the extension falls back to Google's
+  translations (it pauses asking, 1 to 30 minutes at a time). When the daily total nears the
+  limit, the levers that cost nothing are the two memories that keep lookups down: how long
+  the extension remembers "none" (`NONE_TTL` in its `src/background/text/ai.ts`, 6 hours) and
+  how long a data centre does (`MISSING_TTL_S` in `src/http.ts`, 5 minutes).
+- **Translations from before the lookup by fingerprint** are stored under keys made from the
+  lines themselves; lookups don't find them, so those songs (85 on 2026-11-14) are translated
+  again the next time someone opens their lyrics. The old rows are unused.
 - **Remove a song's translation** (a takedown request): compute its key with `cacheKey` in
   `src/core.ts` from its lines, then `DELETE FROM translations WHERE key = '…'`. Copies in
-  Cloudflare's data-centre caches expire within a day. A song still waiting in the backlog
+  Cloudflare's data-centre caches expire within a day, and on listeners' devices within a week. A song still waiting in the backlog
   leaves it within 30 days unless someone asks for it again.
 - **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
   the change should retranslate songs already cached.

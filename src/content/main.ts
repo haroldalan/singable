@@ -157,10 +157,15 @@ export async function startContent(): Promise<void> {
   let lyricsSeenAt = 0;
   const pageConfig = () => ({ spotifyOnly: [...spotifyOnly] });
 
-  const store = new LineStore((req) => call('process', req), settings, (req) =>
-    call('aiTranslate', req).then((r) => 'translated' in r
-      ? { translated: r.translated }
-      : { translated: null, retry: r.unavailable === 'paused' || r.unavailable === 'failed' || r.unavailable === 'queued' }));
+  const store = new LineStore(
+    (req) => call('process', req),
+    settings,
+    (req) => call('aiTranslate', req).then((r) => 'translated' in r
+      ? { translated: r.translated, gaps: r.gaps }
+      : { translated: null, retry: r.unavailable === 'paused' || r.unavailable === 'failed' || r.unavailable === 'queued' }),
+    // As a song's lyrics load: whether the server already has it (then Google isn't asked).
+    (req) => call('aiLookup', req).then((r) => ('translated' in r ? { translated: r.translated, gaps: r.gaps } : { translated: null })),
+  );
 
   const find = (meta: TrackMeta): Promise<FoundLyrics | null> => {
     let p = finding.get(meta.id);

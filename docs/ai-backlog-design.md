@@ -21,7 +21,9 @@ Code: `server/src/backlog.ts` (the logic), `translator.ts` (the Durable Object),
 | Someone played the song before and it's translated | AI translation at once (data-centre cache, about 90 ms; else the database) |
 | New song, worker free | Translated right away; AI translation within seconds (1 to 6 s measured) |
 | New song, worker busy | Google's translation. The song joins the backlog; its AI translation shows the next time it's played once ready (the extension asks again at most every 10 minutes) |
-| Translations not on screen (Romanized, Original), or a song Spotify only fetched ahead of time | Nothing is sent |
+| Any song whose lyrics load while translations into English are shown (2026-11-14) | Looked up by a fingerprint of its lines (`GET /v1/translation/en/<sha256>`): the server's translation at once if it has one, and then Google isn't asked at all; nothing is queued by a lookup |
+| Translations not shown (Romanized, Original) | Nothing is sent |
+| A song Spotify only fetched ahead of time, not translated yet | Only the fingerprint; its lines are sent when it is on screen |
 
 ## How it's built
 

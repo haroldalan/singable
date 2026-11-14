@@ -2,9 +2,10 @@
 // Lines here are made up, never a song's lyrics.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChromeStorage } from '../helpers/chrome';
-import { aiTranslate, resetAiPause } from '../../src/background/text/ai';
+import { aiLookup, aiTranslate, resetAiPause } from '../../src/background/text/ai';
+import { fingerprint } from '../../src/shared/fingerprint';
 import { cacheClear } from '../../src/background/cache';
-import { LineStore, type AiProcessor, type Processor } from '../../src/content/lineStore';
+import { LOOKUP_WAIT_MS, LineStore, type AiLookup, type AiProcessor, type Processor } from '../../src/content/lineStore';
 import { settingsFrom } from '../../src/shared/settings';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/shared/types';
 
@@ -30,7 +31,7 @@ describe('the AI client', () => {
   it('asks the server, keeps lines it left as they were empty, and caches the song', async () => {
     const s = server(200, { translations: ['i am a song', 'Hello my friend', 'You are my dream'], cached: false });
     const r = await aiTranslate({ lines, target: 'en', language: 'ta' }, { server: SERVER, fetch: s.fetch });
-    expect(r).toEqual({ translated: ['I am a song', null, 'You are my dream'] });
+    expect(r).toEqual({ translated: ['I am a song', null, 'You are my dream'], gaps: 0 });
     expect(s.calls[0]).toEqual({ url: `${SERVER}/v1/translate`, body: { v: 1, target: 'en', language: 'ta', lines } });
     // The second time, from this device's cache.
     expect(await aiTranslate({ lines, target: 'en', language: 'ta' }, { server: SERVER, fetch: s.fetch })).toEqual(r);
@@ -67,7 +68,7 @@ describe('the AI client', () => {
     expect(s1.f).not.toHaveBeenCalled();
     // Latin script but not English (Spanish, romanized Hindi): asked.
     const s2 = server(200, { translations: ['I want to dance with you', 'Come here'] });
-    expect(await aiTranslate({ lines: ['quiero bailar contigo', 'ven aqui'], target: 'en', language: null }, { server: SERVER, fetch: s2.fetch })).toEqual({ translated: ['I want to dance with you', 'Come here'] });
+    expect(await aiTranslate({ lines: ['quiero bailar contigo', 'ven aqui'], target: 'en', language: null }, { server: SERVER, fetch: s2.fetch })).toEqual({ translated: ['I want to dance with you', 'Come here'], gaps: 0 });
   });
 
   it('ignores an answer that isn\'t line for line', async () => {
@@ -242,7 +243,7 @@ describe('songs waiting in the server\'s backlog', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(Date.now() + QUEUED_RECHECK_MS + 1);
-      expect(await aiTranslate(req, o)).toEqual({ translated: ['It is raining'] });
+      expect(await aiTranslate(req, o)).toEqual({ translated: ['It is raining'], gaps: 0 });
     } finally {
       vi.useRealTimers();
     }
@@ -254,5 +255,206 @@ describe('songs waiting in the server\'s backlog', () => {
     expect(await aiTranslate({ lines, target: 'en', language: 'ta' }, o)).toMatchObject({ unavailable: 'paused' });
     expect(await aiTranslate({ lines: ['mazhai peykirathu'], target: 'en', language: 'ta' }, o)).toMatchObject({ unavailable: 'paused' });
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Asked when a song's lyrics load: does the server already have it? By fingerprint, never the lines.
+describe('the lookup by fingerprint', () => {
+  beforeEach(async () => {
+    installChromeStorage();
+    await cacheClear();
+    resetAiPause();
+  });
+  const song = ['naan oru paadal', 'நான் ஒரு பாடல்', 'hello my friend'];
+  const FP = '9c69693bfc6b8fabceb5a17cd1f62bc0a46ba501c122590eb77ca60f1348a1ba';
+  /** A server answering lookups with `translations`, and translation requests with `posted`. */
+  function fake(translations: unknown, opts: { status?: number; posted?: unknown } = {}) {
+    const calls: { url: string; method: string; body: unknown; credentials: unknown; cache?: unknown }[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET';
+      calls.push({ url, method, body: init.body ?? null, credentials: init.credentials, ...(init.cache ? { cache: init.cache } : {}) });
+      if (method === 'POST') return new Response(JSON.stringify({ translations: opts.posted ?? [] }));
+      return new Response(JSON.stringify({ translations }), { status: opts.status ?? 200 });
+    }) as unknown as typeof fetch;
+    return { fetch: f, calls };
+  }
+  const req = { lines: song, target: 'en', language: 'ta' };
+
+  it('is the fingerprint the server computes (server/test/core.test.ts has this vector too), however the lines are spaced', async () => {
+    expect(await fingerprint(song)).toBe(FP);
+    expect(await fingerprint(['  naan  oru paadal ', 'நான் ஒரு\tபாடல்', 'hello my friend'])).toBe(FP);
+    expect(await fingerprint([...song, 'one more'])).not.toBe(FP);
+  });
+
+  it('asks by fingerprint, sending no lines, and keeps the answer on this device', async () => {
+    const s = fake(['I am a song', 'I am a song', 'Hello my friend']);
+    const r = await aiLookup(req, { server: SERVER, fetch: s.fetch });
+    expect(r).toEqual({ translated: ['I am a song', 'I am a song', null], gaps: 0 });
+    expect(s.calls).toEqual([{ url: `${SERVER}/v1/translation/en/${FP}`, method: 'GET', body: null, credentials: 'omit', cache: 'no-store' }]);
+    // Again, and when the lyrics open: from this device, nothing asked.
+    expect(await aiLookup(req, { server: SERVER, fetch: s.fetch })).toEqual(r);
+    expect(await aiTranslate(req, { server: SERVER, fetch: s.fetch })).toEqual(r);
+    expect(s.calls).toHaveLength(1);
+  });
+
+  it('remembers "not translated yet" so replays don\'t ask again; opening the lyrics still asks for the translation', async () => {
+    const s = fake(null, { posted: ['I am a song', 'I am a song', 'Hello my friend'] });
+    expect(await aiLookup(req, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'untranslated' });
+    expect(await aiLookup(req, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'untranslated' });
+    expect(s.calls.map((c) => c.method)).toEqual(['GET']);
+    expect(await aiTranslate(req, { server: SERVER, fetch: s.fetch })).toMatchObject({ translated: ['I am a song', 'I am a song', null] });
+    expect(s.calls.map((c) => c.method)).toEqual(['GET', 'POST']);
+    // And from then on the lookup has it too.
+    expect(await aiLookup(req, { server: SERVER, fetch: s.fetch })).toMatchObject({ translated: expect.any(Array) });
+    expect(s.calls).toHaveLength(2);
+  });
+
+  it('counts the lines the AI gave nothing for: not a line it kept as it is, nor one without words', async () => {
+    const lines = ['naan oru paadal', 'hello my friend', '♪', 'nee en kanavu'];
+    const s = fake(['I am a song', 'Hello my friend', null, null]);
+    expect(await aiLookup({ lines, target: 'en', language: 'ta' }, { server: SERVER, fetch: s.fetch })).toEqual({ translated: ['I am a song', null, null, null], gaps: 1 });
+  });
+
+  it('asks nothing when the song needs no AI translation', async () => {
+    const s = fake(['x']);
+    expect(await aiLookup(req, { server: '', fetch: s.fetch })).toEqual({ unavailable: 'off' });
+    expect(await aiLookup({ ...req, target: 'fr' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'unsupported' });
+    expect(await aiLookup({ lines: ['hello my friend', 'i love you baby'], target: 'en', language: 'en' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'same' });
+    expect(s.calls).toHaveLength(0);
+  });
+
+  it('holds off while the server is failing, and doesn\'t keep asking a server that doesn\'t know the question', async () => {
+    const down = fake(null, { status: 503 });
+    expect(await aiLookup(req, { server: SERVER, fetch: down.fetch })).toMatchObject({ unavailable: 'paused' });
+    expect(await aiLookup({ ...req, lines: ['innoru paadal'] }, { server: SERVER, fetch: down.fetch })).toMatchObject({ unavailable: 'paused' });
+    expect(down.calls).toHaveLength(1);
+    resetAiPause();
+    installChromeStorage();
+    await cacheClear();
+    const old = fake(undefined, { status: 404 });
+    expect(await aiLookup(req, { server: SERVER, fetch: old.fetch })).toMatchObject({ unavailable: 'failed' });
+    expect(await aiLookup(req, { server: SERVER, fetch: old.fetch })).toMatchObject({ unavailable: 'untranslated' });
+    expect(old.calls).toHaveLength(1);
+  });
+});
+
+describe('a song the server already has', () => {
+  const settings = (p: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, mode: 'translated', ...p });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  /** Google, recording what it was asked for. */
+  function googleSpy() {
+    const asked: { romanize: boolean; translateTo: string | null }[] = [];
+    const process: Processor = async (r) => {
+      asked.push({ romanize: r.romanize, translateTo: r.translateTo });
+      return { script: 'Taml', romanized: r.romanize ? r.lines.map((l) => `r(${l})`) : null, translated: r.translateTo ? r.lines.map((l) => `g(${l})`) : null };
+    };
+    return { process, asked };
+  }
+  const has = (translated: (string | null)[], gaps = 0): AiLookup => vi.fn(async () => ({ translated, gaps }));
+  const none: AiLookup = async () => ({ translated: null });
+  const AI = ['I am a song', 'Hello there friend', 'You are my dream'];
+
+  it('needs no translation from Google: only its romanization is asked for, and nothing is sent when the lyrics open', async () => {
+    const g = googleSpy();
+    const lookup = has(AI);
+    const ai = vi.fn<AiProcessor>(async () => ({ translated: null }));
+    const store = new LineStore(g.process, settings(), ai, lookup);
+    const song = store.addSong(lines, 'ta');
+    await flush();
+    await flush();
+    expect(lookup).toHaveBeenCalledWith({ lines, language: 'ta', target: 'en' });
+    expect(g.asked).toEqual([{ romanize: true, translateTo: null }]);
+    expect(store.resolve(song, lines[0])!.info).toMatchObject({ romanized: 'r(naan oru paadal)', translated: { en: 'I am a song' } });
+    expect(store.status(song).pending).toBe(false);
+    // On screen, pass after pass: the server isn't asked again, in either way.
+    for (let i = 0; i < 5; i++) store.touch(song, true);
+    await flush();
+    expect(ai).not.toHaveBeenCalled();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(g.asked).toHaveLength(1);
+  });
+
+  it('is translated by Google as before when the server doesn\'t have it, and asked for when its lyrics open', async () => {
+    const g = googleSpy();
+    const ai = vi.fn<AiProcessor>(async () => ({ translated: AI, gaps: 0 }));
+    const store = new LineStore(g.process, settings(), ai, none);
+    const song = store.addSong(lines, 'ta');
+    await flush();
+    await flush();
+    expect(g.asked).toEqual([{ romanize: true, translateTo: 'en' }]);
+    expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('g(naan oru paadal)');
+    expect(ai).not.toHaveBeenCalled(); // fetched ahead, not on screen: its lines aren't sent
+    store.touch(song, true);
+    await flush();
+    expect(ai).toHaveBeenCalledTimes(1);
+    expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('I am a song');
+  });
+
+  it('still gets Google\'s translation when the AI left lines without one, to fill them', async () => {
+    const g = googleSpy();
+    const store = new LineStore(g.process, settings(), null, has(['I am a song', null, 'You are my dream'], 1));
+    const song = store.addSong(lines, 'ta');
+    await flush();
+    await flush();
+    expect(g.asked).toEqual([{ romanize: true, translateTo: 'en' }]);
+    expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('I am a song');
+    expect(store.resolve(song, lines[1])!.info.translated!.en).toBe('g(hello my friend)');
+  });
+
+  it('still gets Google\'s translation in Korean and Japanese, where the AI\'s is checked against it', async () => {
+    for (const [language, song] of [['ko', ['사랑해 너를', '오늘도 내일도']], ['ja', ['君を愛してる', 'ずっとそばにいて']]] as const) {
+      const g = googleSpy();
+      const store = new LineStore(g.process, settings(), null, has(['I love you', 'Today and tomorrow']));
+      store.addSong([...song], language);
+      await flush();
+      await flush();
+      expect(g.asked, language).toEqual([{ romanize: true, translateTo: 'en' }]);
+    }
+  });
+
+  it('gets Google\'s translation after all when AI translations are switched off', async () => {
+    const g = googleSpy();
+    const store = new LineStore(g.process, settings(), null, has(AI));
+    const song = store.addSong(lines, 'ta');
+    await flush();
+    await flush();
+    expect(g.asked.map((a) => a.translateTo)).toEqual([null]);
+    store.setSettings(settings({ aiTranslations: false }));
+    await flush();
+    expect(g.asked.map((a) => a.translateTo)).toEqual([null, 'en']);
+    expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('g(naan oru paadal)');
+    // And back on: the AI's again at once, nothing asked.
+    store.setSettings(settings());
+    expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('I am a song');
+    expect(g.asked).toHaveLength(2);
+  });
+
+  it('doesn\'t hold Google up for a slow server, and takes the server\'s answer when it comes', async () => {
+    vi.useFakeTimers();
+    try {
+      const g = googleSpy();
+      let answer!: (v: { translated: (string | null)[]; gaps: number }) => void;
+      const slow: AiLookup = () => new Promise((r) => { answer = r; });
+      const store = new LineStore(g.process, settings(), null, slow);
+      const song = store.addSong(lines, 'ta');
+      await vi.advanceTimersByTimeAsync(LOOKUP_WAIT_MS - 50);
+      expect(g.asked).toHaveLength(0); // waiting for the server, briefly
+      await vi.advanceTimersByTimeAsync(100);
+      expect(g.asked).toEqual([{ romanize: true, translateTo: 'en' }]);
+      expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('g(naan oru paadal)');
+      answer({ translated: AI, gaps: 0 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(store.resolve(song, lines[0])!.info.translated!.en).toBe('I am a song');
+      expect(g.asked).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('isn\'t looked up when no translation is shown, or with AI translations off', async () => {
+    const lookup = has(AI);
+    for (const st of [new LineStore(googleSpy().process, settings({ mode: 'romanized' }), null, lookup), new LineStore(googleSpy().process, settings({ aiTranslations: false }), null, lookup)]) st.addSong(lines, 'ta');
+    await flush();
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

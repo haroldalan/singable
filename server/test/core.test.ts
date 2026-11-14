@@ -1,7 +1,7 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
 import type { Submitted } from '../src/backlog';
-import { LIMITS, askedChars, cacheKey, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
+import { LIMITS, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
 import { deepseek, readTranslations } from '../src/deepseek';
 import { configFrom, type Env } from '../src/env';
 import { handle, originAllowed, type Edge } from '../src/http';
@@ -155,9 +155,75 @@ describe('HTTP', () => {
 
   function memoryEdge() {
     const m = new Map<string, (string | null)[]>();
-    const edge: Edge = { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); } };
-    return { edge, m };
+    const none = new Set<string>();
+    const edge: Edge = {
+      get: async (k) => m.get(k) ?? null,
+      put: async (k, v) => { m.set(k, v); },
+      missing: async (k) => none.has(k),
+      noteMissing: async (k) => { none.add(k); },
+      forgetMissing: async (k) => { none.delete(k); },
+    };
+    return { edge, m, none };
   }
+
+  describe('the lookup by fingerprint (asked when a song\'s lyrics load)', () => {
+    const lines = ['naan oru paadal', 'நான் ஒரு பாடல்', 'hello my friend'];
+    const get = (fp: string, target = 'en', origin: string | null = ORIGIN) =>
+      new Request(`https://server.example/v1/translation/${target}/${fp}`, { headers: origin ? { origin } : {} });
+    const never = vi.fn(async (): Promise<Submitted> => { throw new Error('a lookup must never reach the backlog'); });
+
+    it('is the same fingerprint the extension computes (tests/unit/ai.test.ts has this vector too)', async () => {
+      expect(await fingerprint(lines)).toBe('9c69693bfc6b8fabceb5a17cd1f62bc0a46ba501c122590eb77ca60f1348a1ba');
+      expect(await cacheKey('en', lines)).toBe(await keyOf('en', '9c69693bfc6b8fabceb5a17cd1f62bc0a46ba501c122590eb77ca60f1348a1ba'));
+    });
+
+    it('answers with the translation when there is one, from the database and then the data centre', async () => {
+      const fp = await fingerprint(lines);
+      const stored = new Map([[await keyOf('en', fp), ['I am a song', 'I am a song', null]]]);
+      let reads = 0;
+      const { edge } = memoryEdge();
+      const o = { edge, read: async (k: string) => (reads++, stored.get(k) ?? null), submit: never };
+      const first = await handle(get(fp), env, o);
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ translations: ['I am a song', 'I am a song', null] });
+      expect(first.headers.get('x-source')).toBe('db');
+      expect(first.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+      expect((await handle(get(fp), env, o)).headers.get('x-source')).toBe('edge');
+      expect(reads).toBe(1);
+      expect(never).not.toHaveBeenCalled();
+    });
+
+    it('answers "none" without queuing anything, and remembers it in the data centre for a few minutes', async () => {
+      const fp = await fingerprint(lines);
+      let reads = 0;
+      const { edge } = memoryEdge();
+      const o = { edge, read: async () => (reads++, null), submit: never };
+      const first = await handle(get(fp), env, o);
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ translations: null });
+      expect(first.headers.get('cache-control')).toBe('public, max-age=300');
+      expect(await (await handle(get(fp), env, o)).json()).toEqual({ translations: null });
+      expect(reads).toBe(1); // the second "none" came from the data centre, not the database
+      expect(never).not.toHaveBeenCalled();
+    });
+
+    it('finds a song the moment it is translated, not when the remembered "none" runs out', async () => {
+      const { edge } = memoryEdge();
+      const fp = await fingerprint(lines);
+      const o = { edge, read: async () => null, submit: async (): Promise<Submitted> => ({ status: 200, translations: ['a', 'b', 'c'] }) };
+      expect(await (await handle(get(fp), env, o)).json()).toEqual({ translations: null });
+      expect((await handle(post({ v: 1, target: 'en', language: 'ta', lines }), env, o)).status).toBe(200);
+      expect(await (await handle(get(fp), env, o)).json()).toEqual({ translations: ['a', 'b', 'c'] });
+    });
+
+    it('takes a fingerprint and a served language only, and never a website', async () => {
+      const o = { edge: null, read: async () => null, submit: never };
+      expect((await handle(get('abc'), env, o)).status).toBe(404);
+      expect((await handle(get('g'.repeat(64)), env, o)).status).toBe(404);
+      expect((await handle(get(await fingerprint(lines), 'fr'), env, o)).status).toBe(422);
+      expect((await handle(get(await fingerprint(lines), 'en', 'https://evil.example'), env, o)).status).toBe(403);
+    });
+  });
 
   it('lets in the extension (Chrome, Edge, Firefox) and tools, never a website', () => {
     expect(originAllowed(ORIGIN)).toBe(true);

@@ -1,16 +1,21 @@
 // AI translations, from Spotify Karaoke's translation server (server/ in this repository):
 // DeepSeek, which in a blind test (2026-11-11) read far better than Google on Tamil and Hindi
 // and better on Korean, Japanese and Spanish. Each song is translated once for everyone and
-// cached there. They take over from Google's translation, which shows first.
+// cached there.
 //
-// A song the server hasn't translated yet joins its backlog ("queued"): Google's translation
-// stays, and the song is asked about again the next time it plays (at most every 10 minutes),
-// by when it is usually ready.
+// Two questions are put to the server:
+// - when a song's lyrics load, "is this song translated?" (aiLookup): by a fingerprint of its
+//   lines, never the lines. A song the server has needs no translation from Google at all.
+// - when its lyrics are on screen and it isn't, "translate it" (aiTranslate): the lines. A song
+//   the server can't translate at once joins its backlog ("queued"): Google's translation
+//   stays, and the song is asked about again the next time it plays (at most every 10
+//   minutes), by when it is usually ready.
 //
 // The server answers the extension through CORS, so it needs no host permission.
 import { cacheGet, cacheSet } from '../cache';
 import { hash } from '../../shared/hash';
 import { sameWords } from '../../shared/lineMix';
+import { fingerprint } from '../../shared/fingerprint';
 import { recordHealth } from '../health';
 import { loadPause, nextPause, savePause, type Pause } from './pause';
 import { sentenceCase, translationNeeded } from './process';
@@ -28,7 +33,14 @@ const REFUSED_TTL = 24 * 3600_000;
 export const QUEUED_RECHECK_MS = 10 * 60_000;
 /** How long this device remembers sending a song to the backlog. */
 const SENT_TTL = 7 * 24 * 3600_000;
+/**
+ * How long this device remembers that the server has no translation for a song: replays
+ * don't ask again. (Opening its lyrics asks for the translation itself, whatever this says.)
+ */
+export const NONE_TTL = 6 * 3600_000;
 const TIMEOUT_MS = 40_000;
+/** A lookup reads a cache: an answer that takes longer than this isn't coming. */
+const LOOKUP_TIMEOUT_MS = 5_000;
 
 let pause: Pause | null = null;
 async function currentPause(): Promise<Pause> {
@@ -49,19 +61,117 @@ export interface AiOptions {
   fetch?: typeof fetch;
 }
 
-/** The AI's translation of a song's lines, line for line (null: no translation for that line). */
-export async function aiTranslate(
-  req: { lines: string[]; target: string; language?: string | null },
-  o: AiOptions = {},
-): Promise<AiResult> {
+type Song = { lines: string[]; target: string; language?: string | null };
+
+/** A song's translation as kept on this device. */
+interface Kept {
+  lines: (string | null)[];
+  gaps: number;
+}
+
+/** Whether the server is asked about this song at all, and where its answer is kept. */
+function plan(req: Song, o: AiOptions): { server: string; key: string } | AiResult {
   const server = (o.server ?? AI_SERVER).replace(/\/$/, '');
   if (!server) return { unavailable: 'off' };
   if (!AI_TARGETS.includes(req.target)) return { unavailable: 'unsupported' };
   // Already in the target language: nothing to ask (the same check Google's translation makes).
   if (!translationNeeded(req.lines, req.language, req.target)) return { unavailable: 'same' };
-  const key = `ai1:${req.target}:${hash(req.lines.join('\n'))}`;
-  const cached = await cacheGet<(string | null)[]>(key);
-  if (cached) return { translated: cached };
+  return { server, key: `ai2:${req.target}:${hash(req.lines.join('\n'))}` };
+}
+
+/** Wait before asking again: as long as the server says, at least the usual 1, 2, 4 ... minutes. */
+function backOff(p: Pause, detail: string, retryAfter?: number): AiResult {
+  const next = nextPause(p.strikes);
+  setPause({ until: Math.max(next.until, retryAfter ? Date.now() + retryAfter * 1000 : 0), strikes: next.strikes });
+  recordHealth('ai', false, detail);
+  return { unavailable: 'paused', detail };
+}
+
+function answered(p: Pause) {
+  if (p.strikes) setPause({ until: 0, strikes: 0 });
+  recordHealth('ai', true);
+}
+
+const isTimeout = (e: unknown) => (e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError';
+const retryAfter = (res: Response) => {
+  const after = Number(res.headers.get('retry-after'));
+  return Number.isFinite(after) && after > 0 ? after : undefined;
+};
+
+/**
+ * The server's answer for a song, line for line, as it is shown and kept. A line the AI kept
+ * as it is (an English line in a Korean song) has no translation. `gaps`: lines with words
+ * the AI gave nothing for; a song with gaps still needs Google's translation, to fill them.
+ */
+function keep(key: string, answer: unknown[], lines: string[]): Promise<Kept> {
+  let gaps = 0;
+  const out = answer.map((x, i) => {
+    const text = typeof x === 'string' ? x.trim() : '';
+    if (!text && /\p{L}/u.test(lines[i])) gaps++;
+    return text && !sameWords(text, lines[i]) ? sentenceCase(text) : null;
+  });
+  const kept = { lines: out, gaps };
+  return cacheSet(key, kept, TTL).then(() => kept);
+}
+
+const result = (k: Kept): AiResult => ({ translated: k.lines, gaps: k.gaps });
+
+/**
+ * Whether the server already has this song's translation, asked by fingerprint when the
+ * song's lyrics load. Never sends the lines and never starts a translation: a song the
+ * server doesn't have ('untranslated') is translated when its lyrics are opened (aiTranslate).
+ */
+export async function aiLookup(req: Song, o: AiOptions = {}): Promise<AiResult> {
+  const at = plan(req, o);
+  if (!('key' in at)) return at;
+  const { server, key } = at;
+  const cached = await cacheGet<Kept>(key);
+  if (cached) return result(cached);
+  if (await cacheGet<boolean>(`no:${key}`)) return { unavailable: 'refused' };
+  if (await cacheGet<boolean>(`none:${key}`)) return { unavailable: 'untranslated' };
+  const p = await currentPause();
+  if (Date.now() < p.until) return { unavailable: 'paused' };
+
+  let res: Response;
+  try {
+    res = await (o.fetch ?? fetch)(`${server}/v1/translation/${encodeURIComponent(req.target)}/${await fingerprint(req.lines)}`, {
+      credentials: 'omit',
+      // This device keeps the answers itself (a translation for a week, "none" for six
+      // hours, both gone with Clear cache); the browser's own cache would only replay a
+      // "none" from before the song was translated (seen live, 2026-11-14).
+      cache: 'no-store',
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+  } catch (e) {
+    // Slow this once: Google is asked meanwhile, and the song's lyrics on screen ask again.
+    if (isTimeout(e)) return { unavailable: 'failed', detail: 'no answer in time' };
+    return backOff(p, `translation server unreachable: ${String((e as Error)?.message || e)}`);
+  }
+  if (res.status === 429 || res.status >= 500) return backOff(p, `translation server HTTP ${res.status}`, retryAfter(res));
+  const j = res.ok ? ((await res.json().catch(() => undefined)) as { translations?: unknown } | undefined) : undefined;
+  const tr = j?.translations;
+  if (tr === null) {
+    answered(p);
+    await cacheSet(`none:${key}`, true, NONE_TTL);
+    return { unavailable: 'untranslated' };
+  }
+  // A translation of another length is for other lines (it can't be, by its fingerprint); a
+  // server that doesn't know this question (an older one) isn't asked it again for a while.
+  if (!Array.isArray(tr) || tr.length !== req.lines.length) {
+    await cacheSet(`none:${key}`, true, NONE_TTL);
+    return { unavailable: 'failed', detail: res.ok ? 'bad answer' : `HTTP ${res.status}` };
+  }
+  answered(p);
+  return result(await keep(key, tr, req.lines));
+}
+
+/** The AI's translation of a song's lines, line for line (null: no translation for that line). */
+export async function aiTranslate(req: Song, o: AiOptions = {}): Promise<AiResult> {
+  const at = plan(req, o);
+  if (!('key' in at)) return at;
+  const { server, key } = at;
+  const cached = await cacheGet<Kept>(key);
+  if (cached) return result(cached);
   if (await cacheGet<boolean>(`no:${key}`)) return { unavailable: 'refused' };
   // In the server's backlog: not asked about again until it has had time to be translated.
   const sentAt = await cacheGet<number>(`sent:${key}`);
@@ -69,14 +179,6 @@ export async function aiTranslate(
 
   const p = await currentPause();
   if (Date.now() < p.until) return { unavailable: 'paused' };
-
-  /** Wait before asking again: as long as the server says, at least the usual 1, 2, 4 ... minutes. */
-  const backOff = (detail: string, retryAfter?: number): AiResult => {
-    const next = nextPause(p.strikes);
-    setPause({ until: Math.max(next.until, retryAfter ? Date.now() + retryAfter * 1000 : 0), strikes: next.strikes });
-    recordHealth('ai', false, detail);
-    return { unavailable: 'paused', detail };
-  };
 
   let res: Response;
   try {
@@ -91,23 +193,19 @@ export async function aiTranslate(
     // Our own time limit, not an outage: the server is still translating this song (a slow
     // answer from the AI), and keeps the result. Asked about again later, like a queued song;
     // other songs are asked as usual.
-    if ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError') {
+    if (isTimeout(e)) {
       await cacheSet(`sent:${key}`, Date.now(), SENT_TTL);
       return { unavailable: 'queued', detail: 'no answer in time' };
     }
-    return backOff(`translation server unreachable: ${String((e as Error)?.message || e)}`);
+    return backOff(p, `translation server unreachable: ${String((e as Error)?.message || e)}`);
   }
   // Not translated yet: it waits in the server's backlog.
   if (res.status === 202) {
-    if (p.strikes) setPause({ until: 0, strikes: 0 });
-    recordHealth('ai', true);
+    answered(p);
     await cacheSet(`sent:${key}`, Date.now(), SENT_TTL);
     return { unavailable: 'queued' };
   }
-  if (res.status === 429 || res.status >= 500) {
-    const after = Number(res.headers.get('retry-after'));
-    return backOff(`translation server HTTP ${res.status}`, Number.isFinite(after) && after > 0 ? after : undefined);
-  }
+  if (res.status === 429 || res.status >= 500) return backOff(p, `translation server HTTP ${res.status}`, retryAfter(res));
   if (!res.ok) {
     // The song itself is the problem (too long, nothing to translate): this song only.
     await cacheSet(`no:${key}`, true, REFUSED_TTL);
@@ -119,10 +217,6 @@ export async function aiTranslate(
     recordHealth('ai', false, 'translation server answered badly');
     return { unavailable: 'failed', detail: 'bad answer' };
   }
-  if (p.strikes) setPause({ until: 0, strikes: 0 });
-  recordHealth('ai', true);
-  // A line the AI kept as it is (an English line in a Korean song) has no translation.
-  const out = tr.map((x, i) => (typeof x === 'string' && x.trim() && !sameWords(x, req.lines[i]) ? sentenceCase(x.trim()) : null));
-  await cacheSet(key, out, TTL);
-  return { translated: out };
+  answered(p);
+  return result(await keep(key, tr, req.lines));
 }

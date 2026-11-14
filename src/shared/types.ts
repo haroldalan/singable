@@ -71,8 +71,10 @@ export interface NativeResult {
 
 /** The AI translation server's answer for a song: its translation, line for line, or why there is none. */
 export type AiResult =
-  | { translated: (string | null)[] }
-  | { unavailable: 'off' | 'unsupported' | 'same' | 'queued' | 'refused' | 'paused' | 'failed'; detail?: string };
+  /** `gaps`: lines with words the AI gave nothing for (Google's translation fills them). */
+  | { translated: (string | null)[]; gaps: number }
+  /** 'untranslated': the server has no translation yet (a lookup; opening the lyrics asks for one). */
+  | { unavailable: 'off' | 'unsupported' | 'same' | 'queued' | 'refused' | 'paused' | 'failed' | 'untranslated'; detail?: string };
 
 /** Processed versions of a song's lines, index-aligned with the input. null: not applicable. */
 export interface Processed {

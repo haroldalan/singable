@@ -8,7 +8,7 @@ import { ensurePauseLoaded, googleBlockedUntil } from './text/google';
 import { japaneseAnalyzer } from './text/japanese';
 import { restoreNative } from './lyrics/native';
 import { processLines } from './text/process';
-import { aiTranslate } from './text/ai';
+import { aiLookup, aiTranslate } from './text/ai';
 import { installHeaderRules } from './net';
 import { DEVKIT } from '../devkit/protocol';
 import { logged, serveDevkitBackground } from '../devkit/background';
@@ -59,6 +59,7 @@ export function startBackground(): void {
     },
     restoreNative,
     process: processLines,
+    aiLookup: (req) => aiLookup(req),
     aiTranslate: (req) => aiTranslate(req),
     warm: ({ language }) => {
       if (language === 'ja') void japaneseAnalyzer().catch(() => {});

@@ -21,6 +21,8 @@ export interface Api {
   knownNoLyrics: (req: Record<string, never>) => { none: string[]; instrumental: string[] };
   /** Romanize and/or translate a song's lines. */
   process: (req: { lines: string[]; language?: string | null; romanize: boolean; translateTo: string | null }) => Processed;
+  /** Whether the AI translation server already has this song (asked by fingerprint as its lyrics load; never queues it). */
+  aiLookup: (req: { lines: string[]; language?: string | null; target: string }) => AiResult;
   /** The AI translation server's version of a song's translation (it replaces Google's). */
   aiTranslate: (req: { lines: string[]; language?: string | null; target: string }) => AiResult;
   /** Get ready for a song in this language (Japanese: load the dictionary now). */

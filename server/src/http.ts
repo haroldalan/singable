@@ -1,8 +1,14 @@
-// The Worker's front door: POST /v1/translate. A song already translated is answered from the
-// data centre's cache or the database, with nothing written; only a song without a translation
-// goes on to the backlog's Durable Object (translator.ts).
+// The Worker's front door.
+//
+// GET /v1/translation/<target>/<fingerprint>: is this song translated? Asked when a song's
+// lyrics load, by a one-way hash of its lines. Read only: it never sees the lines, never
+// starts a translation, never counts against a listener, and writes nothing.
+//
+// POST /v1/translate: the song's lines, asked when its lyrics are on screen. A song already
+// translated is answered from the data centre's cache or the database, with nothing written;
+// only a song without a translation goes on to the backlog's Durable Object (translator.ts).
 import type { Submitted } from './backlog';
-import { LIMITS, cacheKey, parseRequest, utcDay, visitorAddress, visitorId, type Request as Song } from './core';
+import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorId, type Request as Song } from './core';
 import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 
@@ -29,17 +35,35 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 export interface Edge {
   get(key: string): Promise<(string | null)[] | null>;
   put(key: string, translations: (string | null)[]): Promise<void>;
+  /** A lookup found no translation for this key a moment ago. */
+  missing(key: string): Promise<boolean>;
+  noteMissing(key: string): Promise<void>;
+  forgetMissing(key: string): Promise<void>;
 }
 
 /** How long a data centre keeps a song's translation before asking the database again. */
 const EDGE_TTL_S = 24 * 3600;
+/**
+ * How long a data centre remembers that a song has no translation, so a popular song nobody
+ * has opened the lyrics of yet doesn't reach the database on every play. Short: once someone
+ * does open them, other listeners here get the translation within minutes.
+ */
+export const MISSING_TTL_S = 5 * 60;
 
 /** Cloudflare's cache in the data centre answering the request (not shared between data centres). */
 function cloudflareEdge(): Edge | undefined {
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
   if (!cache) return undefined;
   const at = (key: string) => `https://edge.spotify-karaoke.invalid/v1/translation/${key}`;
+  const none = (key: string) => `https://edge.spotify-karaoke.invalid/v1/missing/${key}`;
   return {
+    missing: async (key) => !!(await cache.match(none(key))),
+    async noteMissing(key) {
+      await cache.put(none(key), new Response('', { headers: { 'cache-control': `public, max-age=${MISSING_TTL_S}` } }));
+    },
+    async forgetMissing(key) {
+      await cache.delete(none(key));
+    },
     async get(key) {
       const hit = await cache.match(at(key));
       return hit ? ((await hit.json()) as (string | null)[]) : null;
@@ -84,6 +108,39 @@ export interface Overrides {
 /** Runs work after the answer is sent, when the platform allows it. */
 type Later = (p: Promise<unknown>) => void;
 
+/** GET /v1/translation/<target>/<fingerprint>: the fingerprint is a SHA-256, in hex. */
+const LOOKUP = /^\/v1\/translation\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*)\/([0-9a-f]{64})$/;
+
+/**
+ * Whether a song is translated, by its fingerprint: its translation, or null. Read only, and
+ * about nobody: no address is looked at, nothing is counted, nothing is queued. A song
+ * without one is translated when a listener opens its lyrics (POST /v1/translate).
+ */
+async function lookup(
+  target: string,
+  fp: string,
+  targets: string[],
+  edge: Edge | undefined,
+  read: (key: string) => Promise<(string | null)[] | null>,
+  headers: Record<string, string>,
+  later: Later,
+): Promise<Response> {
+  if (!targets.includes(target)) return json(422, { error: 'target language not served' }, headers);
+  const key = await keyOf(target, fp);
+  const answer = (translations: (string | null)[] | null, source: 'edge' | 'db') =>
+    json(200, { translations }, { ...headers, 'x-source': source, 'cache-control': `public, max-age=${translations ? EDGE_TTL_S : MISSING_TTL_S}` });
+  const near = await edge?.get(key).catch(() => null);
+  if (near) return answer(near, 'edge');
+  if (await edge?.missing(key).catch(() => false)) return answer(null, 'edge');
+  const stored = await read(key);
+  if (stored) {
+    if (edge) later(edge.put(key, stored));
+    return answer(stored, 'db');
+  }
+  if (edge) later(edge.noteMissing(key));
+  return answer(null, 'db');
+}
+
 export async function handle(request: Request, env: Env, o: Overrides = {}, later: Later = (p) => void p.catch(() => {})): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get('origin');
@@ -98,6 +155,10 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
   if (url.pathname === '/v1/backlog' && request.method === 'GET') {
     return json(200, await (o.status ?? (() => backlogOf(env).status()))(), headers);
   }
+  const edge = o.edge === null ? undefined : o.edge ?? cloudflareEdge();
+  const read = o.read ?? ((k: string) => readTranslation(env.DB, k));
+  const asked = LOOKUP.exec(url.pathname);
+  if (asked && request.method === 'GET') return lookup(asked[1]!, asked[2]!, configFrom(env).targets, edge, read, headers, later);
   if (url.pathname !== '/v1/translate') return json(404, { error: 'not found' }, headers);
   if (request.method !== 'POST') return json(405, { error: 'POST only' }, headers);
 
@@ -126,19 +187,19 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
   const usable = (t: (string | null)[] | null): t is (string | null)[] => !!t && t.length === req.lines.length;
 
   // Translated already: from this data centre's cache, else the database. Nothing is written.
-  const edge = o.edge === null ? undefined : o.edge ?? cloudflareEdge();
   const near = await edge?.get(key).catch(() => null);
   if (usable(near ?? null)) return answer(near!, 'edge');
-  const stored = await (o.read ?? ((k: string) => readTranslation(env.DB, k)))(key);
+  const stored = await read(key);
   if (usable(stored)) {
-    if (edge) later(edge.put(key, stored));
+    if (edge) later(Promise.all([edge.put(key, stored), edge.forgetMissing(key)]));
     return answer(stored, 'db');
   }
 
   // Not yet: the backlog translates it now if it can, or keeps it in turn.
   const out = await (o.submit ?? ((r) => backlogOf(env).submit(r)))({ ...req, key, who });
   if (out.status === 200) {
-    if (edge) later(edge.put(key, out.translations));
+    // Translated now: lookups here find it at once, not after the "none" a lookup left expires.
+    if (edge) later(Promise.all([edge.put(key, out.translations), edge.forgetMissing(key)]));
     return answer(out.translations, 'ai');
   }
   if (out.status === 202) return json(202, { queued: true, position: out.position }, headers);
