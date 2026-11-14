@@ -10,6 +10,7 @@ import type { FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
 import { expectedScript, songScript } from '../shared/scripts';
 import { isLikelyRomanizedFallback } from '../shared/romanizedDetector';
 import { hasRomanizedPart, mostlyInScript } from '../shared/lineMix';
+import { sameLyrics } from '../shared/sameLyrics';
 
 export interface HookTiming {
   /** How long Spotify's lyrics request may wait for our lookup (Spotify shows its spinner). */
@@ -38,14 +39,18 @@ export const DEFAULT_TIMING: HookTiming = { lookupMs: 12_000, upgradeMs: 1_500, 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * Whether the player bar shows this song. Unknown (no player bar yet, at page load) counts as
- * playing: the short wait is the safe one.
+ * Whether the player bar shows this song: its title and, when the bar names artists, one of
+ * the song's (two songs of one name, one playing and one fetched ahead, are told apart).
+ * Unknown (no player bar yet, at page load) counts as playing: the short wait is the safe one.
  */
 export function playingNow(doc: Document | undefined, meta: TrackMeta): boolean {
   if (!doc) return true;
   const bar = doc.querySelector('[data-testid="now-playing-widget"]') ?? doc.querySelector('[data-testid="now-playing-bar"]');
   const title = bar?.querySelector('[data-testid="context-item-link"]')?.textContent?.trim();
-  return !title || title === meta.name;
+  if (!title) return true;
+  if (title !== meta.name) return false;
+  const artists = [...(bar?.querySelectorAll('a[href*="/artist/"]') ?? [])].map((a) => a.textContent?.trim() ?? '').filter(Boolean);
+  return !artists.length || !meta.artists.length || meta.artists.some((a) => artists.includes(a));
 }
 
 export function installHook(win: Window & typeof globalThis = window, timing: HookTiming = DEFAULT_TIMING): void {
@@ -225,13 +230,21 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           return json(buildColorLyrics(native, lang, raw), res);
         }
       }
-      // Unsynced lyrics: a synced copy elsewhere is better, as long as it is in the same script.
+      // Unsynced lyrics: a synced copy elsewhere is better, when it is the same words. The copy
+      // was found by title, artist and length; Spotify's own lyrics are here to check it
+      // against (sameLyrics), so a different song of that name never takes their place. In
+      // another script it can't be checked this way, and isn't taken: the restoration above
+      // is where a copy in the song's own script is checked, line by line.
       if (l.syncType === 'UNSYNCED' && ours && meta) {
         const found = (await call('findLyrics', meta, timing.upgradeMs)) as FoundLyrics | null;
-        const theirs = songScript(l.lines, l.language);
-        if (found?.synced && (theirs === 'Latn' || songScript(found.lines.map((x) => x.text)) === theirs)) {
-          emit('lyrics', { id, lines: found.lines.map((x) => x.text), language: l.language, source: found.source, kind: 'upgraded' });
-          return json(buildColorLyrics(found, l.language, raw), res);
+        if (found?.synced) {
+          const theirs = found.lines.map((x) => x.text);
+          const same = songScript(theirs) === songScript(l.lines, l.language) && sameLyrics(l.lines, theirs);
+          note(`upgrade ${id} ${same ? 'taken' : 'refused: not the same words'} ${found.source}`);
+          if (same) {
+            emit('lyrics', { id, lines: theirs, language: l.language, source: found.source, kind: 'upgraded' });
+            return json(buildColorLyrics(found, l.language, raw), res);
+          }
         }
       }
       emit('lyrics', { id, lines: l.lines, language: l.language, source: 'spotify', kind: 'spotify' });

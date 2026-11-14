@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fakePage, json, tick } from '../helpers/fakePage';
+import { playingNow } from '../../src/page/hook';
 
 const fixture = (name: string) => JSON.parse(fs.readFileSync(`tests/fixtures/${name}`, 'utf8'));
 
@@ -228,18 +229,55 @@ describe('page hook: lyrics Spotify has', () => {
     expect(page.calls.map((c) => c.type)).toEqual(['restoreNative']);
   });
 
-  it('upgrades unsynced lyrics to a synced copy in the same script only', async () => {
-    const unsynced = (words: string) => ({ lyrics: { syncType: 'UNSYNCED', lines: [{ startTimeMs: '0', words }, { startTimeMs: '0', words }], language: 'ja' } });
+  // Made-up lines (not a song's lyrics), long enough to compare two copies by.
+  const WORDS = ['あおいそらのしたできみをまっている', 'かぜがふいてはながゆれるあさ', 'とおいまちからてがみがとどいた', 'よるのうみにほしがおちていく', 'ちいさなこえでなまえをよんだ', 'あしたもきっとここであえるから'];
+  const OTHER = ['みどりのもりでことりがうたうひ', 'ゆきがつもるしずかなふゆのみち', 'ふるいとけいがじかんをきざむ', 'かわのむこうにあかりがみえた', 'ながいさかみちをのぼっていく', 'まどのそとはもうはるのにおい'];
+  const unsynced = (lines: string[]) => ({ lyrics: { syncType: 'UNSYNCED', lines: lines.map((words) => ({ startTimeMs: '0', words })), language: 'ja' } });
+  const copy = (lines: string[]) => ({ lines: lines.map((text, i) => ({ startMs: 1000 * (i + 1), text })), synced: true, source: 'LRCLIB' });
+  const upgraded = async (spotify: string[], answer: unknown) => {
     const meta = fixture('metadata-no-lyrics.json');
     meta.has_lyrics = true;
-    for (const [answer, expected] of [
-      [found, 'LINE_SYNCED'],
-      [{ ...found, lines: [{ startMs: 1000, text: 'zutto' }] }, 'UNSYNCED'],
-    ] as const) {
-      const page = fakePage({ routes: { 'metadata/4': () => json(meta), 'color-lyrics': () => json(unsynced('ずっと')) }, answer: () => answer });
-      await page.fetch(NO_LYRICS_META);
-      expect((await (await page.fetch(lyricsUrl(NO_LYRICS_ID))).json()).lyrics.syncType).toBe(expected);
-    }
+    const page = fakePage({ routes: { 'metadata/4': () => json(meta), 'color-lyrics': () => json(unsynced(spotify)) }, answer: () => answer });
+    await page.fetch(NO_LYRICS_META);
+    const lyrics = (await (await page.fetch(lyricsUrl(NO_LYRICS_ID))).json()).lyrics;
+    return { syncType: lyrics.syncType as string, kinds: page.events.filter((e) => e.type === 'lyrics').map((e) => e.data.kind), log: page.log().join('\n') };
+  };
+
+  it('upgrades unsynced lyrics to a synced copy of the same words', async () => {
+    // The copy breaks two lines differently and leaves the last one out: still the same song.
+    const theirs = [WORDS[0] + WORDS[1], ...WORDS.slice(2, 5)];
+    expect(await upgraded(WORDS, copy(theirs))).toMatchObject({ syncType: 'LINE_SYNCED', kinds: ['upgraded'] });
+  });
+
+  it('never takes a synced copy with other words: another song of that name and length', async () => {
+    const r = await upgraded(WORDS, copy(OTHER));
+    expect(r).toMatchObject({ syncType: 'UNSYNCED', kinds: ['spotify'] });
+    expect(r.log).toMatch(/upgrade .* refused/);
+  });
+
+  it('never takes a synced copy in another script, or one too short to compare', async () => {
+    expect((await upgraded(WORDS, copy(['aoi sora no shita de kimi wo matteiru', 'kaze ga fuite hana ga yureru asa', 'tooi machi kara tegami ga todoita', 'yoru no umi ni hoshi ga ochiteiku']))).syncType).toBe('UNSYNCED');
+    expect((await upgraded(['ずっと', 'そばで'], copy(['ずっと', 'そばで']))).syncType).toBe('UNSYNCED');
+    // An unsynced copy is no upgrade at all.
+    expect((await upgraded(WORDS, { ...copy(WORDS), synced: false })).syncType).toBe('UNSYNCED');
+  });
+});
+
+describe('page hook: the song playing', () => {
+  const meta = { id: 'a'.repeat(22), name: 'Home', artists: ['V'], album: '', durationMs: 1, languages: [], hasLyrics: true };
+  const doc = (title: string | undefined, artists: string[]) => ({
+    querySelector: (sel: string) => (sel.includes('now-playing') ? { querySelector: () => ({ textContent: title }), querySelectorAll: () => artists.map((textContent) => ({ textContent })) } : null),
+  }) as unknown as Document;
+
+  it('is told by title and, when the bar names artists, by artist', () => {
+    expect(playingNow(doc('Home', ['V']), meta)).toBe(true);
+    expect(playingNow(doc('Home', []), meta)).toBe(true);
+    // Another artist's song of the same name is playing: this one was fetched ahead.
+    expect(playingNow(doc('Home', ['Vince Gill']), meta)).toBe(false);
+    expect(playingNow(doc('Another song', ['V']), meta)).toBe(false);
+    // No player bar yet, or no title in it: counts as playing (the short wait).
+    expect(playingNow(undefined, meta)).toBe(true);
+    expect(playingNow(doc(undefined, []), meta)).toBe(true);
   });
 });
 

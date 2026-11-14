@@ -114,6 +114,21 @@ const LANGUAGE_SCRIPT: Record<string, Script> = {
   ar: 'Arab', fa: 'Arab', ur: 'Arab', ps: 'Arab', he: 'Hebr', iw: 'Hebr', yi: 'Hebr', el: 'Grek', ka: 'Geor', hy: 'Armn', am: 'Ethi',
 };
 
+/**
+ * Languages written in a second script as well: Punjabi is Gurmukhi in India and Shahmukhi
+ * (Arabic script) in Pakistan, and Spotify calls both "pa".
+ */
+const LANGUAGE_SCRIPT_ALSO: Record<string, Script[]> = { pa: ['Arab'] };
+
+/** The other scripts a song in these languages may be written in (after expectedScript's), or none. */
+export function otherScripts(languages: string[] | undefined): Script[] {
+  for (const l of languages ?? []) {
+    const base = l.toLowerCase().split(/[-_]/)[0];
+    if (LANGUAGE_SCRIPT[base]) return LANGUAGE_SCRIPT_ALSO[base] ?? [];
+  }
+  return [];
+}
+
 /** The expected non-Latin script of a song from its languages, or null. */
 export function expectedScript(languages: string[] | undefined): Script | null {
   for (const l of languages ?? []) {

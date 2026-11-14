@@ -1,5 +1,5 @@
 // The whole extension-internal protocol, content script -> background, in one table.
-import type { FoundLyrics, NativeResult, Processed, TrackMeta } from './types';
+import type { AiResult, FoundLyrics, NativeResult, Processed, TrackMeta } from './types';
 
 export interface Api {
   /** Lyrics for a song Spotify has none for. null: nothing usable found. */
@@ -14,13 +14,15 @@ export interface Api {
   clearCache: (req: Record<string, never>) => true;
   /** Whether each outside service is answering. */
   health: (req: Record<string, never>) => {
-    sources: Partial<Record<'lrclib' | 'ytm' | 'google', { ok: boolean; at: number; detail?: string }>>;
+    sources: Partial<Record<'lrclib' | 'ytm' | 'google' | 'ai', { ok: boolean; at: number; detail?: string }>>;
     googleBlockedUntil: number;
   };
   /** Tracks known to have no lyrics anywhere, and which of them are instrumentals. */
   knownNoLyrics: (req: Record<string, never>) => { none: string[]; instrumental: string[] };
   /** Romanize and/or translate a song's lines. */
   process: (req: { lines: string[]; language?: string | null; romanize: boolean; translateTo: string | null }) => Processed;
+  /** The AI translation server's version of a song's translation (it replaces Google's). */
+  aiTranslate: (req: { lines: string[]; language?: string | null; target: string }) => AiResult;
   /** Get ready for a song in this language (Japanese: load the dictionary now). */
   warm: (req: { language: string }) => true;
   /** Diagnostics for the popup. */

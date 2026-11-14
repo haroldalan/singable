@@ -8,11 +8,51 @@ const memory = new Map<string, unknown>();
 interface Entry<T> { v: T; t: number; ttl?: number }
 
 let index: Record<string, number> | null = null;
+let indexLoading: Promise<Record<string, number>> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function loadIndex(): Promise<Record<string, number>> {
-  if (!index) index = ((await chrome.storage.local.get(INDEX))[INDEX] as Record<string, number>) ?? {};
-  return index;
+/** Keys in storage.local that are not cache entries: never indexed, never evicted. */
+const SWEPT = 'cache-swept';
+const notCache = (k: string) => k === INDEX || k === SWEPT || k.startsWith('pause:');
+/** How often stored entries are checked against the index. */
+const SWEEP_EVERY = 24 * 3600_000;
+
+/**
+ * The index, read from storage once per worker life. Callers that arrive together (a song's
+ * lyrics, romanization and translation are asked at once as the worker wakes) share one read:
+ * each used to read its own copy, and entries written to a copy that lost were never listed,
+ * so never evicted (2026-11-14).
+ */
+function loadIndex(): Promise<Record<string, number>> {
+  if (index) return Promise.resolve(index);
+  indexLoading ??= (async () => {
+    const stored = ((await chrome.storage.local.get(INDEX))[INDEX] as Record<string, number>) ?? {};
+    // Cleared while the read was under way (cacheClear): the empty index stands.
+    index ??= stored;
+    void sweep(index).catch(() => {});
+    return index;
+  })().finally(() => { indexLoading = null; });
+  return indexLoading;
+}
+
+/**
+ * Once a day: entries in storage the index doesn't list (left by the race above, or by a
+ * worker stopped before the index was saved) are listed as the oldest, so they are the first
+ * to go when the cache is full instead of staying for ever.
+ */
+async function sweep(idx: Record<string, number>): Promise<void> {
+  const local = chrome.storage.local as chrome.storage.LocalStorageArea & { getKeys?: () => Promise<string[]> };
+  const last = Number((await local.get(SWEPT))[SWEPT]) || 0;
+  if (Date.now() - last < SWEEP_EVERY) return;
+  const keys = typeof local.getKeys === 'function' ? await local.getKeys() : Object.keys(await local.get(null));
+  let adopted = 0;
+  for (const k of keys) {
+    if (notCache(k) || k in idx) continue;
+    idx[k] = 0;
+    adopted++;
+  }
+  await local.set({ [SWEPT]: Date.now() });
+  if (adopted) scheduleIndexSave();
 }
 
 function scheduleIndexSave() {

@@ -1,0 +1,132 @@
+# AI translations: test checklist
+
+The feature: Google's translation shows first, and the translation server's (DeepSeek, cached for
+everyone) replaces it line by line when it arrives. Run in the live harness
+(`node tools/live/driver.mjs .output/chrome-mv3-devkit`) unless a row says otherwise.
+Status: ✅ pass · ❌ fail (then fixed, see the note) · ⚠️ works with a caveat · ⏳ not run.
+
+## Translation
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| A1 | Tamil song, Spotify's own lyrics, Translated mode | Google first, then AI; English as the main line | ✅ | Tamil, restored script: Google at 1.6 s, AI at 7.9 s (2026-11-11) |
+| A2 | Hindi song shown romanized by Spotify, original script restored | AI lines on the right lines | ✅ | Covered by A1 and two Hindi songs (restored copies): AI lines on the right lines |
+| A3 | Korean song with English verses | English lines left as they are; no words moved between lines | ✅ | BTS: English line left untranslated; no drift |
+| A4 | Japanese song | No words moved between lines | ❌→✅ | IU and Pretender swapped neighbouring lines. Fixed: prompt v2 ("as if shown alone") and `src/shared/align.ts` (swaps put back against Google's line-by-line translation) |
+| A5 | Spanish song (Latin script, not English) | AI asked and shown | ✅ | Despacito: 76 lines, AI in 11 s |
+| A6 | English song | No request to the server | ✅ | Ed Sheeran: settled on the device in under 1 ms, nothing sent |
+| A7 | Song Spotify has no lyrics for (ours, from LRCLIB or YouTube Music) | AI shown on our lyrics | ✅ | Give U the Universe (Song Ha Young): YouTube Music credits "Hayoung Song", which 4.0 rejected as another artist (found and fixed 2026-11-11, `match.ts`); now LyricFind via YouTube Music, synced, AI shown 2.6 s after play. Thangapoovey (synced copy from LRCLIB over Spotify's unsynced lyrics) also passes |
+| A8 | Unsynced lyrics | AI shown | ✅ | Thangapoovey (Spotify unsynced, upgraded to synced from LRCLIB); translation doesn't depend on timings |
+| A9 | Instrumental, or mostly ♪ | Nothing asked, nothing breaks | ✅ | Instrumental: no lyrics, nothing sent |
+| A10 | AI and Google asked at the same time | Both requests start together; whichever comes first shows, AI wins | ✅ | Log shows both requests starting at the same moment |
+
+## Settings
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| B1 | AI translations off, then on, mid-song | Google's at once, then the AI's at once; nothing asked | ✅ | Fingerprints flip both ways, nothing asked |
+| B2 | Romanized mode, then Translated | Nothing asked in Romanized; asked on switching | ✅ | Nothing in Romanized; AI 5.5 s after switching |
+| B3 | All three lines | The translation line is the AI's | ✅ | |
+| B4 | Translate into French, then back to English | No AI for French; AI back for English without asking again | ✅ | French: nothing sent (answered on the device), Google's French shown; English: AI lines back without asking |
+| B5 | Original mode | Nothing asked | ✅ | No translation shown |
+
+## Failures
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| C1 | Server unreachable | Google's stays; no errors on screen; held off, then asked again later | ✅ | Google stays; later asks answered on the device in 2-4 ms; popup status line unaffected |
+| C2 | Daily budget used (429 + Retry-After) | Google's stays; no more requests until then | ✅ | Local server with DAILY_OUTPUT_TOKENS=0: two requests in flight, then none |
+| C3 | Per-listener limit | Same as C2 | ✅ | Local server with DAILY_SONGS_PER_VISITOR=0 (backlog version): 429, Google stays, next song not sent |
+| C4 | Song too long for the server (413) | Remembered for that song only | ⚠️ | Unit-tested only |
+
+## Places
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| D1 | Spotify's small lyrics card | AI lines there too | ✅ | Lyrics preview card switches with the setting |
+| D2 | Mini player (picture-in-picture) | AI lines there too | ⏳ | Not testable here: Spotify shows no mini-player control in the test browser (the window can't exceed the laptop screen) |
+| D3 | Popup | Switch shown, wording right, status fine | ✅ | Switch and wording right (screenshot 2026-11-11) |
+
+## Browsers, lifecycle, load
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| E1 | Firefox build | Server accepts moz-extension; AI shown | ✅ | Firefox dev build: AI shown, server accepts moz-extension |
+| F1 | Clear cache | AI translations come back, from the server's cache | ✅ | After Clear cache and a prompt change, songs came back from the server |
+| G1 | Skipping quickly through a playlist | No burst of repeated requests; counts as expected | ✅ | 6 skips: 7 AI requests, one per song, all done, no busy errors |
+
+## Server
+
+| # | Case | Expect | Status | Notes |
+|:--|:--|:--|:--|:--|
+| S1 | Cached song, same data centre | From the edge cache (`x-source: edge`) | ✅ | 2026-11-11: about 90 ms on an open connection, SIN |
+| S2 | Stats | Every outcome counted (`npm run stats`) | ✅ | |
+
+## Found and fixed while testing (2026-11-11)
+
+- **Lines swapped between neighbours** (Korean, Japanese): see A4.
+- **One bad AI answer paused AI for every song** for a minute, and the whole song was refused
+  for one empty line. Now a few unusable lines just fall back to Google's, the reason is
+  logged (counts only, no lyrics), and a song the AI answers badly is skipped on its own for
+  six hours.
+- **Google's answer re-asked the AI at once** after the server said it was busy (a retry
+  storm in the making). The AI is now asked again only when the song is seen again.
+- **The AI service takes two requests at a time**; one listener sends three or four (Spotify
+  prefetches). The server now waits for a busy AI (1.5 s, then 4 s) before giving up.
+- **Prompt changes didn't reach songs cached on the device** for 60 days. Now 7 days.
+- **Missing lyrics for artists whose names are written another way** (not AI-specific): YouTube
+  Music's "Hayoung Song" for Spotify's "SONG HA YOUNG (fromis_9)" failed the artist check, so
+  4.0 found no lyrics where 3.1.5 (which took the first result unchecked) did. The artist
+  check now ignores spacing, word order and a bracketed group name.
+
+## Quality on less popular songs (2026-11-11)
+
+Blind comparison, judged by Claude (not a native speaker of these languages; weakest on
+Telugu and Malayalam), of 11 recent or less-known songs: what a listener sees now (prompt v2
+plus the swap check) against the extension's Google translation. The AI won all 11:
+
+| Language | Songs | AI's margin |
+|:--|:--|:--|
+| Tamil | Chikitu, Thangapoovey | huge, large |
+| Telugu | Kurchi Madathapetti, Chuttamalle | huge, huge |
+| Malayalam | Illuminati | large |
+| Hindi | Saiyaara, Kasoor | moderate, small |
+| Punjabi | With You | clear |
+| Japanese | Saikai, Tabun | moderate, moderate |
+| Korean | Welcome to the Show | small |
+
+Each song took 0.6 to 1.9 s. AI faults seen: wrong senses of single words (a Hindi word for
+"echoes" read as "forever"; a Telugu line about a breath), names glossed oddly, and once (the
+Korean song) meaning moved between two lines in a way the swap check can't catch, because
+Google's lines didn't overlap with either. Google's faults were far more frequent and worse:
+sound-alike nonsense on Tamil, Telugu and Malayalam ("squirrel" for "elder brother").
+
+## Matching songs across services (2026-11-11)
+
+Not AI-specific: how a Spotify track is matched to YouTube Music and LRCLIB, for missing
+lyrics and the original script. Now (`src/background/lyrics/match.ts`, `ytm.ts`):
+
+1. **By ISRC first** on YouTube Music: the exact recording, however its title and artists are
+   written. The top result counts only if its length is within 3 s and its title or artist
+   agrees at all: a code YouTube Music doesn't know still returns something (often junk).
+2. **By title and artist** otherwise (and always for LRCLIB): every candidate scored, the best
+   one taken; names compared across scripts once both are in Latin letters (the extension's own
+   romanizers for Indian scripts); the old strictness kept unless the lengths agree within 2 s.
+3. Fixed along the way: name cleanup dropped vowel signs from Indian scripts.
+
+Coverage, 180 songs (20 each: Tamil, Hindi, Telugu, Malayalam, Punjabi, Korean, Japanese,
+Spanish, English; from Deezer's public playlists, a stand-in for Spotify's catalogue), released
+4.0.0 matching against the new, on the same answers:
+
+| | 4.0.0 | New |
+|:--|:--|:--|
+| Lyrics found (any source) | 178 | 178 |
+| Found on YouTube Music (licensed, timed to the release) | 163 | 168 |
+| Songs lost | | 0 |
+| A different YouTube Music song picked | | 4, each the exact recording by ISRC where 4.0.0 took another version (radio edit, unofficial upload, other cut) |
+| Matched by ISRC | | 119 (Hindi 18, Punjabi 18, Telugu 17, Tamil 15, English 15, Korean 14, Malayalam 14, Japanese 8, Spanish 0) |
+
+61 ISRC top results were rejected, most of them unrelated songs: the length-and-name check
+is essential. Spanish (older catalogue) and Japanese ISRCs are rarely known to YouTube Music.
+Give U the Universe (Song Ha Young): ISRC unknown to YouTube Music, found by name; lookup 1.2
+to 1.5 s in the browser.

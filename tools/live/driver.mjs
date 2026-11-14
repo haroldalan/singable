@@ -36,7 +36,9 @@ const browser = FIREFOX
       defaultViewport: null,
       args: ['-width', '1400', '-height', '950'],
       // Spotify plays through Widevine, which Firefox fetches on its own; autoplay for the test player.
-      extraPrefsFirefox: { 'media.eme.enabled': true, 'media.gmp-widevinecdm.enabled': true, 'media.autoplay.default': 0 },
+      // The test player is silent whatever Spotify's own volume says (its mute button doesn't
+      // take before a device is active): no sound from a test run.
+      extraPrefsFirefox: { 'media.eme.enabled': true, 'media.gmp-widevinecdm.enabled': true, 'media.autoplay.default': 0, 'media.volume_scale': '0.0' },
     })
   : await puppeteer.launch({
       executablePath: CHROME,
@@ -46,7 +48,7 @@ const browser = FIREFOX
       enableExtensions: true,
       defaultViewport: null,
       args: [
-        '--no-first-run', '--no-default-browser-check', '--window-size=1400,950', '--autoplay-policy=no-user-gesture-required',
+        '--no-first-run', '--no-default-browser-check', `--window-size=${process.env.SK_WINDOW || '1400,950'}`, '--autoplay-policy=no-user-gesture-required',
       ],
     });
 
@@ -196,7 +198,9 @@ const handlers = {
     if (!target) throw new Error('extension worker not running');
     const cdp = await target.createCDPSession();
     const seen = new Map();
-    const pick = (h = {}) => Object.fromEntries(Object.entries(h).filter(([k]) => /^(origin|referer|user-agent|sec-fetch-site|sec-fetch-mode)$/i.test(k)));
+    // Cookies by name only: their values never leave the browser.
+    const pick = (h = {}) => Object.fromEntries(Object.entries(h).filter(([k]) => /^(origin|referer|user-agent|sec-fetch-site|sec-fetch-mode|cookie)$/i.test(k))
+      .map(([k, v]) => (/^cookie$/i.test(k) ? [k, String(v).split(';').map((c) => c.split('=')[0].trim()).join(', ')] : [k, v])));
     cdp.on('Network.requestWillBeSent', (e) => { if (!match || e.request.url.includes(match)) seen.set(e.requestId, { url: e.request.url.slice(0, 80), method: e.request.method, headers: pick(e.request.headers) }); });
     cdp.on('Network.requestWillBeSentExtraInfo', (e) => { const r = seen.get(e.requestId); if (r) r.sentHeaders = pick(e.headers); });
     await cdp.send('Network.enable');
@@ -230,6 +234,27 @@ const handlers = {
     } finally {
       await page.close();
     }
+  },
+  /** Sets a test cookie ({name, value, domain}), to see whether the extension's requests carry cookies. */
+  async setCookie({ name, value = '1', domain }) {
+    await browser.setCookie({ name, value, domain, path: '/', secure: true, sameSite: 'None', expires: Date.now() / 1000 + 3600 });
+    return (await browser.cookies()).filter((c) => c.name === name).map((c) => `${c.name} @ ${c.domain}`);
+  },
+  async deleteCookie({ name, domain }) {
+    await browser.deleteCookie({ name, domain, path: '/', value: '' });
+    return (await browser.cookies()).filter((c) => c.name === name).length;
+  },
+  /** Stops the extension's service worker, as Chrome does after 30 s idle: the next message wakes a fresh one. */
+  async stopWorker() {
+    const page = await spotifyPage();
+    const cdp = await page.createCDPSession();
+    try {
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.stopAllWorkers');
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
+    return 'stopped';
   },
   async quit() { setTimeout(() => browser.close().then(() => process.exit(0)), 50); return 'bye'; },
 };

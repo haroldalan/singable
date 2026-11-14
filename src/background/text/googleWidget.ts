@@ -5,7 +5,8 @@
 //
 // The widget's API key is public: Google's widget script carries it for every website that
 // embeds the widget. It is read from that script (browser-cached for a year) when first
-// needed. The endpoint answers any origin (CORS), so it needs no host permission.
+// needed; should Google move that script, its loader says where it is now. The endpoint answers
+// any origin (CORS), so it needs no host permission.
 import { RateLimited } from './googleErrors';
 import { loadPause, nextPause, savePause } from './pause';
 
@@ -55,13 +56,48 @@ function pause(): never {
   throw new RateLimited('Google Translate (website widget) is rate-limiting this network');
 }
 
-async function widgetKey(fetchImpl: typeof fetch): Promise<string> {
+/** Google's loader for the widget: it names the widget script's current address. */
+const LOADER = 'https://translate.googleapis.com/translate_a/element.js';
+const KEY = /['"]x-goog-api-key['"]\s*:\s*['"](\w{39})['"]/i;
+
+/**
+ * The widget script's current address, from the loader's text, where it is written escaped
+ * ("translate_http\/_\/js\/k\u003dtranslate_http.tr.en_GB.….O\/…\/m\u003del_main", checked
+ * 2026-11-14). null when the loader no longer names one.
+ */
+export function scriptFromLoader(loader: string): string | null {
+  const plain = loader.replace(/\\{1,2}u003d|\\x3d/gi, '=').replace(/\\\//g, '/');
+  const m = /translate_http\/_\/js\/[^"'\s\\]*?\/m=el_main(?!\w)/.exec(plain);
+  return m ? `https://translate.googleapis.com/_/${m[0]}` : null;
+}
+
+const quiet = { redirect: 'manual', credentials: 'omit' } as const;
+
+async function keyIn(url: string, fetchImpl: typeof fetch): Promise<string | null> {
+  const res = await fetchImpl(url, quiet);
+  return res.ok ? (await res.text()).match(KEY)?.[1] ?? null : null;
+}
+
+async function keyFromLoader(fetchImpl: typeof fetch): Promise<string | null> {
+  const res = await fetchImpl(LOADER, quiet);
+  const url = res.ok ? scriptFromLoader(await res.text()) : null;
+  return url ? keyIn(url, fetchImpl) : null;
+}
+
+/**
+ * The widget's key: from the script at the address kept here, or, when Google has moved the
+ * script on, from the one its loader names now. `fresh`: the key just read was refused, so
+ * the loader's script is asked first.
+ */
+async function widgetKey(fetchImpl: typeof fetch, fresh = false): Promise<string> {
   if (key) return key;
-  const res = await fetchImpl(WIDGET_SCRIPT, { redirect: 'manual' });
-  if (!res.ok) throw new Error(`Google's widget script: HTTP ${res.status || 'redirect'}`);
-  const found = (await res.text()).match(/['"]x-goog-api-key['"]\s*:\s*['"](\w{39})['"]/i);
-  if (!found) throw new Error("Google's widget script has no key");
-  return (key = found[1]);
+  const kept = () => keyIn(WIDGET_SCRIPT, fetchImpl);
+  const current = () => keyFromLoader(fetchImpl);
+  for (const way of fresh ? [current, kept] : [kept, current]) {
+    const found = await way().catch(() => null);
+    if (found) return (key = found);
+  }
+  throw new Error("Google's widget script has no key");
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -93,7 +129,8 @@ function batches(lines: string[]): string[][] {
 async function send(batch: string[], target: string, fetchImpl: typeof fetch, source = 'auto', retried = false): Promise<string[]> {
   const res = await fetchImpl(ENDPOINT, {
     method: 'POST',
-    headers: { 'content-type': 'application/json+protobuf', 'x-goog-api-key': await widgetKey(fetchImpl) },
+    credentials: 'omit',
+    headers: { 'content-type': 'application/json+protobuf', 'x-goog-api-key': await widgetKey(fetchImpl, retried) },
     body: JSON.stringify([[batch.map(escapeHtml), source, target], 'te']),
     redirect: 'manual',
   });

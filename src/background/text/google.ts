@@ -77,6 +77,8 @@ async function send(text: string, target: string, wantRomanized: boolean, fetchI
   if (wantRomanized) params.append('dt', 'rm');
   const res = await fetchImpl(`${ENDPOINT}?${params}`, {
     method: 'POST',
+    // No cookies: the request says nothing about who is asking.
+    credentials: 'omit',
     headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8' },
     body: new URLSearchParams({ q: text }).toString(),
     // Never follow Google to google.com/sorry: outside our host permissions, that ends in

@@ -1,7 +1,7 @@
 // Whether each outside service is answering, for the popup's status section.
 // Kept in memory and in storage.session (cleared when the browser closes).
 
-export type Source = 'lrclib' | 'ytm' | 'google';
+export type Source = 'lrclib' | 'ytm' | 'google' | 'ai';
 
 export interface SourceHealth {
   ok: boolean;

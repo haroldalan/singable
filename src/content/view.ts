@@ -133,7 +133,7 @@ export class View {
       const rect = box?.getBoundingClientRect();
       const compact = inCard || (!!rect && rect.width > 0 && rect.width < COMPACT_WIDTH);
       if (song && visible && !inCard) {
-        this.store.touch(song);
+        this.store.touch(song, true);
         const area = rect ? rect.width * rect.height : 0;
         if (!main || area > main.area) main = { song, line: visible, area };
       }

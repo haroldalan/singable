@@ -1,6 +1,6 @@
 # Privacy Policy: Spotify Karaoke
 
-**Last updated:** November 10, 2026
+**Last updated:** November 14, 2026
 
 Spotify Karaoke is an open-source browser extension that romanizes and translates
 lyrics in Spotify's web player, finds lyrics Spotify doesn't have, and restores lyrics to
@@ -9,13 +9,15 @@ where.
 
 These lookups are always on: they are what the extension is for, so installing it is
 the choice to use them. There is no setting to turn them off; remove the extension to stop
-them.
+them. The one exception is AI translations, which have their own switch in the popup (on
+unless you turn it off).
 
 ## What it does not do
 
-No account, no sign-in, no analytics, no telemetry, no advertising, and nothing is sent
-to the developer. The extension never reads, stores or sends your Spotify login, cookies
-or access tokens.
+No account, no sign-in, no analytics, no telemetry, no advertising, and nothing about
+you is sent to the developer: the translation server below receives a song's lyric lines,
+never who is listening. The extension never reads, stores or sends your Spotify login,
+cookies or access tokens.
 
 ## What it reads on open.spotify.com
 
@@ -38,14 +40,16 @@ removing the extension.
 ## What it sends, and to whom
 
 The extension sends requests straight from your browser. Like any web request, each one
-reveals your IP address to the service that receives it.
+reveals your IP address to the service that receives it. None of them carries cookies: a
+service you are signed in to (YouTube, Google) is not told it is you.
 
 | Service | When | What is sent |
 |:---|:---|:---|
 | **LRCLIB** (`lrclib.net`) | When a song starts (or is queued next) that Spotify has no lyrics for, has only unsynced lyrics for, or shows romanized; before you open the lyrics view, so they are ready | Title, artist, album, duration |
 | **YouTube Music** (`music.youtube.com`) | Same as LRCLIB | Title and first artist; then YouTube Music's own ids for the song it found. The extension presents these requests as YouTube Music's Android app, which is the only client YouTube Music gives timed lyrics to. Once a day it also reads YouTube Music's public home page (nothing is sent but the request) for the version number its web client uses |
-| **Google Translate** (`translate.googleapis.com`) | When you show translations, and to romanize scripts without a local romanizer (Arabic, Hebrew, Persian, Urdu and others) or Japanese lines with a word the local dictionary doesn't know. Also, in any mode, when Spotify shows a song in those scripts romanized and the extension checks a copy in the song's own script against it | The lyric lines (the whole song, in one request) and your target language. The extension presents these requests as Google Translate's Android app |
+| **Google Translate** (`translate.googleapis.com`) | When you show translations, and to romanize scripts without a local romanizer (Arabic, Hebrew, Persian, Urdu and others) or Japanese lines with a word the local dictionary doesn't know | The lyric lines (the whole song, in one request) and your target language. The extension presents these requests as Google Translate's Android app |
 | **Google Translate, website widget** (`translate-pa.googleapis.com`, and its script on `translate.googleapis.com`) | Only while Google Translate above asks the extension to slow down: the backup for translations | The lyric lines and your target language. The widget's public key is read from Google's widget script, which sends nothing about you or the song |
+| **Spotify Karaoke's translation server** (run by the developer on Cloudflare Workers; its source is in this repository's `server` folder) | When you show translations into English and AI translations are on, for the song in the lyrics view (not songs Spotify loads ahead of time). A song another listener has already had translated comes from the server's cache | The lyric lines (the whole song, in one request), your target language and the song's language. The server keeps each song's translations, found by a one-way hash of its lines, so the next listener gets them at once. A song not translated yet waits in a queue with its lines, which are deleted as soon as it is translated, or after 30 days if nobody asks for it again. It keeps no IP address: for the per-listener limits (songs a day, requests a minute) and to count how many listeners asked for a song, it uses a salted hash of the address (of its network, for an IPv6 address) that changes every day, deleted the next day. To translate a song, it sends the lines (and nothing about you) to **Gödel Machines** (India), which runs the DeepSeek V4.1 Flash model and, with the key the server uses, keeps neither the lines nor the translation |
 | **LRCLIB uploader** (`lrclibup.boidu.dev`, a community tool for adding lyrics to LRCLIB) | Only when you click "Add lyrics to LRCLIB" on a song no source has lyrics for: a new tab opens at its address. The extension itself sends nothing to it | Title, artist, album and duration, in the address of the tab that opens |
 | **jsDelivr** (`cdn.jsdelivr.net`) | When a Japanese song starts or is queued while romanization is wanted (Romanized mode, or All three lines): the dictionary (about 18 MB) is downloaded, then kept by the browser. Original mode downloads nothing | Nothing about you or the song: a public dictionary file is downloaded |
 
@@ -55,14 +59,16 @@ reveals your IP address to the service that receives it.
 |:---|:---|
 | `storage`, `unlimitedStorage` | Your settings and the caches above |
 | `scripting` | When the extension is installed or updated, adds it to Spotify tabs that are already open, so they work without a reload |
-| `declarativeNetRequestWithHostAccess` | Sets the request headers of the YouTube Music and Google Translate Android apps the extension presents itself as, and leaves out the extension's Origin and Referer (which would identify the extension) on requests to YouTube Music, Google Translate and LRCLIB, on the extension's own background requests only; never on your tabs or any other site |
+| `declarativeNetRequestWithHostAccess` | Sets the request headers of the YouTube Music and Google Translate Android apps the extension presents itself as, and leaves out the extension's Origin and Referer (which would identify the extension) and any cookies (your YouTube or Google sign-in never goes with a request) on requests to YouTube Music, Google Translate and LRCLIB, on the extension's own background requests only; never on your tabs or any other site |
 | Host access to the services above and open.spotify.com | Run inside Spotify's web player and reach the listed services |
 
 ## Third parties
 
 Their own policies apply to what they receive:
 [Google](https://policies.google.com/privacy) (Google Translate, YouTube Music),
-[LRCLIB](https://lrclib.net), [jsDelivr](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net).
+[LRCLIB](https://lrclib.net), [jsDelivr](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net),
+[Cloudflare](https://www.cloudflare.com/privacypolicy/) (the translation server's host),
+[Gödel Machines](https://inference.goedelmachines.com/terms) (the AI behind it).
 
 ## Source and contact
 

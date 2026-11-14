@@ -81,6 +81,14 @@ page (MAIN world, document_start)        content (isolated world)            bac
 - `src/background/`: everything slow or heavy: network lookups, the Japanese
   dictionary, translation, caches in `storage.local`.
 - `src/shared/`: types, the message protocol (one typed table), settings.
+- `server/`: the translation server, a Cloudflare Worker and one Durable Object (its own
+  package). For a song in a lyrics view (never one Spotify fetched ahead), the background
+  (`src/background/text/ai.ts`) asks at the same time as Google; the answer replaces Google's
+  line by line (`LineStore.ensureAi`, with `src/shared/align.ts` putting back lines the AI
+  swapped). A song the server hasn't translated yet is queued in its backlog: Google's stays,
+  and the song is asked about again when it next plays (at most every 10 minutes). The server
+  answers the extension through CORS, so the extension needs no host permission for it. See
+  `server/README.md`.
 
 ## Rules
 
@@ -99,3 +107,14 @@ page (MAIN world, document_start)        content (isolated world)            bac
   to this extension's own background requests (`tabIds: [none]`, `initiatorDomains: [this
   extension]`). YouTube Music kept by the owner's decision (2026-11-09). No
   captchas or sign-ins are worked around anywhere.
+- No request the extension makes carries cookies: each asks for none (`credentials: 'omit'`)
+  and the header rules take the Cookie header off as well. Chrome sends a site's cookies to
+  hosts in `host_permissions` unless told not to: the listener's YouTube sign-in went out with
+  the requests made as YouTube Music's Android app until 2026-11-14 (seen in the test profile).
+- A copy of a song's lyrics from elsewhere is found by title, artist and length
+  (`lyrics/match.ts`: artists compared as whole names, never as letters inside another name),
+  and checked against Spotify's own words wherever Spotify has any: line by line for a copy in
+  the song's own script (`lyrics/native.ts`), as a whole text for a synced copy of unsynced
+  lyrics (`shared/sameLyrics.ts`). Only a song Spotify has nothing for rests on the match alone.
+  Among copies, one in the song's own script comes before a romanized one, synced before
+  unsynced first (`lyrics/find.ts`).

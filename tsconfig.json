@@ -5,5 +5,7 @@
     "noEmit": true,
     "noUncheckedIndexedAccess": false,
     "types": ["chrome"]
-  }
+  },
+  // server/ is the translation server, a Cloudflare Worker with its own tsconfig.
+  "exclude": ["**/node_modules", ".output", "server"]
 }

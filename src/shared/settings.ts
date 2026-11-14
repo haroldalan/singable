@@ -40,6 +40,7 @@ export function settingsFrom(stored: unknown): Settings {
     twoLines: typeof s.twoLines === 'boolean' ? s.twoLines : d.twoLines,
     allLines,
     showPill: typeof s.showPill === 'boolean' ? s.showPill : d.showPill,
+    aiTranslations: typeof s.aiTranslations === 'boolean' ? s.aiTranslations : d.aiTranslations,
   };
 }
 

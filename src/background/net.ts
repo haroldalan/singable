@@ -18,6 +18,8 @@
 //   - Background requests (tabIds: [-1], never touching user tabs)
 //   - Initiator: this extension's host only (Chrome extension id or Firefox moz-extension uuid)
 //   - Resource types: xmlhttprequest and other
+//
+// Every rule also removes Cookie (see NO_COOKIES).
 
 export const ANDROID_UA = 'com.google.android.apps.youtube.music/7.21.50 (Linux; U; Android 12; en_US; Pixel 6) gzip';
 export const ANDROID_MARK = 'sk_client=android';
@@ -29,7 +31,15 @@ export const RULE_IDS = {
   YTM_ANDROID: 102,
   GOOGLE_TRANSLATE: 103,
   LRCLIB: 104,
+  DICTIONARY: 105,
 } as const;
+
+/**
+ * No cookies on any of these requests, whatever the request itself says: the listener's
+ * YouTube or Google sign-in must never ride along with a request that presents itself as
+ * another client. The requests already ask for none (credentials: 'omit'); this is the second lock.
+ */
+const NO_COOKIES = { header: 'cookie', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation };
 
 let rulesReady: Promise<void> | null = null;
 
@@ -58,6 +68,7 @@ export async function installHeaderRules(): Promise<void> {
           requestHeaders: [
             { header: 'origin', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
             { header: 'referer', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
+            NO_COOKIES,
           ],
         },
         condition: { urlFilter: '||music.youtube.com/youtubei/', tabIds: noTab, initiatorDomains: ours, resourceTypes: types },
@@ -71,6 +82,7 @@ export async function installHeaderRules(): Promise<void> {
           requestHeaders: [
             { header: 'origin', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
             { header: 'referer', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
+            NO_COOKIES,
             { header: 'user-agent', operation: 'set' as chrome.declarativeNetRequest.HeaderOperation, value: ANDROID_UA },
           ],
         },
@@ -85,6 +97,7 @@ export async function installHeaderRules(): Promise<void> {
           requestHeaders: [
             { header: 'origin', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
             { header: 'referer', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
+            NO_COOKIES,
             { header: 'user-agent', operation: 'set' as chrome.declarativeNetRequest.HeaderOperation, value: TRANSLATE_ANDROID_UA },
           ],
         },
@@ -99,9 +112,17 @@ export async function installHeaderRules(): Promise<void> {
           requestHeaders: [
             { header: 'origin', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
             { header: 'referer', operation: 'remove' as chrome.declarativeNetRequest.HeaderOperation },
+            NO_COOKIES,
           ],
         },
         condition: { urlFilter: '||lrclib.net/api/', tabIds: noTab, initiatorDomains: ours, resourceTypes: types },
+      },
+      // 105: the Japanese dictionary (cdn.jsdelivr.net, fetched by the analyzer itself) - no cookies
+      {
+        id: RULE_IDS.DICTIONARY,
+        priority: 1,
+        action: { type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType, requestHeaders: [NO_COOKIES] },
+        condition: { urlFilter: '||cdn.jsdelivr.net/', tabIds: noTab, initiatorDomains: ours, resourceTypes: types },
       },
     ],
   });

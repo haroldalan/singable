@@ -35,6 +35,7 @@ section { padding: 7px 0; border-top: 1px solid var(--line); }
 
 /* Rows with a switch on the right, like Spotify's settings. */
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; cursor: pointer; }
+.row[hidden] { display: none; }
 .row.disabled { cursor: default; color: var(--muted); }
 .row .note { color: var(--muted); font-size: 12px; margin-left: 6px; }
 input[role="switch"] {

@@ -1,5 +1,14 @@
 import { defineConfig } from 'wxt';
 
+/**
+ * A test build to install beside (or instead of) the store version, for testing over days:
+ * SK_TEST_BUILD=1 gives it its own Firefox add-on id and "(test)" in its name, so signing it
+ * (unlisted, docs/development.md) never touches the published add-on. SK_TEST_VERSION sets its
+ * version: each signed upload needs a new one (4.0.0.1, 4.0.0.2, ...).
+ */
+const TEST = process.env.SK_TEST_BUILD === '1';
+const TEST_VERSION = process.env.SK_TEST_VERSION;
+
 export default defineConfig({
   // `npm run dev` builds .output/chrome-mv3-dev and reloads it on every change; load that folder
   // unpacked in your own Chrome. WXT doesn't launch a browser of its own.
@@ -8,12 +17,14 @@ export default defineConfig({
     // The Firefox sources zip is built from this folder: never ship the signed-in test
     // browser profile (.live) or local probes.
     // assets/: the README's images and video, not needed to build.
-    excludeSources: ['.live/**', '.output/**', 'tools/probe/**', 'assets/**', '.env*'],
+    // server/: the translation server, not part of the extension.
+    excludeSources: ['.live/**', '.output/**', 'tools/probe/**', 'assets/**', '.env*', 'server/**'],
   },
   // Same names as the published listings, so updates land on them.
   manifest: ({ browser, mode }) => ({
     // Dev kit builds say so in chrome://extensions (see src/devkit/protocol.ts).
-    name: (browser === 'firefox' ? 'Spotify Karaoke' : 'Spotify Karaoke - Fetches Missing Lyrics, Romanizes & Translates Songs') + (mode === 'production' ? '' : ` (${mode})`),
+    name: (browser === 'firefox' ? 'Spotify Karaoke' : 'Spotify Karaoke - Fetches Missing Lyrics, Romanizes & Translates Songs') + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : ''),
+    ...(TEST && TEST_VERSION ? { version: TEST_VERSION } : {}),
     description: 'Romanizes and translates Spotify lyrics as they play, restores their original script, and finds lyrics Spotify doesn’t have.',
     permissions: ['storage', 'unlimitedStorage', 'declarativeNetRequestWithHostAccess', 'scripting'],
     host_permissions: [
@@ -34,11 +45,13 @@ export default defineConfig({
       ? {
           browser_specific_settings: {
             gecko: {
-              // The published add-on's id: this build updates it.
-              id: 'spotify-karaoke@example.com',
+              // The published add-on's id: this build updates it. A test build has its own.
+              id: TEST ? 'spotify-karaoke-test@example.com' : 'spotify-karaoke@example.com',
               // Page-world content scripts (world: MAIN) need Firefox's MV3; 142 matches 3.1.6.
               strict_min_version: '142.0',
-              data_collection_permissions: { required: ['none'] },
+              // Lyrics on Spotify's page (website content) go to Google Translate and, for AI
+              // translations, to the translation server: declared, not 'none' (PRIVACY_POLICY.md).
+              data_collection_permissions: { required: ['websiteContent'] },
             },
           },
         }

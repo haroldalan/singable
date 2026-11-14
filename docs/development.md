@@ -52,7 +52,11 @@ loads the extension through CDP, using the test profile in `.live/chrome-profile
    `~/.claude/settings.json`) only match whole commands.
 3. `node tools/live/ctl.mjs eval '<js in the Spotify page>'`, `sw '<js in the service
    worker>'`, `shot`, `clickAt`, `reload '{"ext":true}'`, `shotTab '{"url":"popup"}'`,
-   `quit`.
+   `quit`. Also: `swNetwork '{"js":"…","ms":9000}'` (the headers on the worker's own requests
+   while the page runs `js`; cookies by name only), `setCookie` / `deleteCookie`
+   `'{"name":"…","domain":".youtube.com"}'` (a test cookie, to see that none goes out),
+   `stopWorker` (stops the service worker as Chrome does when idle; after it `sw` no longer
+   finds the worker, so run worker-side code from the popup page with `inTab`).
 
 Before pressing play, check that nothing says "Playing on …": if the test profile's Spotify
 account is playing somewhere else, Spotify Connect moves playback. Mute the test player.
@@ -66,3 +70,19 @@ request, in a throwaway profile (one real request to Google: run it rarely).
 
 `tools/probe/` is a tiny extension that records Spotify's lyrics-related network traffic
 from page start. Use it to see what Spotify changed after a redesign.
+
+## A test build in your everyday Firefox
+
+Release Firefox keeps only Mozilla-signed add-ons across restarts. For testing a build over days,
+sign it **unlisted** (private, not on the store) under its own id, so it never touches the
+published add-on:
+
+1. Build: `SK_TEST_BUILD=1 SK_TEST_VERSION=4.0.0.1 npm run build:firefox` ("Spotify Karaoke
+   (test)", id `spotify-karaoke-test@example.com`). Each signed upload needs a new
+   `SK_TEST_VERSION` (4.0.0.2, ...).
+2. Sign with your API key from addons.mozilla.org/developers/addon/api/key/ (the secret is read
+   without echoing and isn't kept in your shell history; zsh, macOS's default shell):
+   `read -r "K?AMO API key: " && read -rs "V?AMO API secret: " && echo && npx --yes web-ext@8 sign --source-dir .output/firefox-mv3 --channel unlisted --artifacts-dir .output/signed --api-key "$K" --api-secret "$V"`
+3. Install `.output/signed/*.xpi` (drag it onto Firefox, or about:addons → gear → Install
+   Add-on From File). Disable or uninstall the store version meanwhile: two copies would both
+   decorate Spotify.

@@ -7,6 +7,7 @@ import { cacheGet, cacheSet, once } from '../cache';
 import { RateLimited, googleLines, type GoogleResult } from './google';
 import { GOOGLE_PREFERRED, romanizeLinesDetailed } from './romanize';
 import { expectedScript, lineHas, songScript } from '../../shared/scripts';
+import { isEnglishLine } from '../../shared/english';
 
 const baseLang = (l?: string | null) => (l ?? '').toLowerCase().split(/[-_]/)[0];
 
@@ -29,6 +30,35 @@ export const ROMANIZER_VERSION = 6;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 
+/**
+ * The song is already in the target language: its language (Spotify's, or the track's tag)
+ * is the target and its script agrees. Chinese is left to Google: simplified and traditional
+ * differ. Not when some lines are English and translations go into another language: a
+ * Korean song with English verses still has lines to translate.
+ */
+function inLanguage(lines: string[], script: string, lang: string, target: string): boolean {
+  return target !== 'zh' && lang === target &&
+    (expectedScript([lang]) === script || (!expectedScript([lang]) && script === 'Latn')) &&
+    (target === 'en' || !hasEnglishVerses(lines));
+}
+
+/**
+ * Whether a song needs translating into `translateTo`, decided before any translation is asked
+ * for (so the AI translation can be asked for alongside Google's). Language unknown: a
+ * Latin-script song that reads as English needs no English translation.
+ */
+export function translationNeeded(lines: string[], language: string | null | undefined, translateTo: string): boolean {
+  const script = songScript(lines, language);
+  const lang = baseLang(language);
+  const target = baseLang(translateTo);
+  if (inLanguage(lines, script, lang, target)) return false;
+  if (!lang && target === 'en' && script === 'Latn') {
+    const worded = lines.filter((l) => /\p{L}/u.test(l));
+    return worded.filter(isEnglishLine).length < worded.length * 0.6;
+  }
+  return true;
+}
+
 export async function processLines(req: ProcessRequest): Promise<Processed> {
   const lines = req.lines;
   const script = songScript(lines, req.language);
@@ -44,9 +74,7 @@ export async function processLines(req: ProcessRequest): Promise<Processed> {
   const lang = baseLang(req.language);
   // Not when some lines are English and translations go into another language: a Korean song
   // with English verses still has lines to translate (decided by the lines, not the song).
-  const sameLanguage = !!req.translateTo && target !== 'zh' && lang === target &&
-    (expectedScript([lang]) === script || (!expectedScript([lang]) && script === 'Latn')) &&
-    (target === 'en' || !hasEnglishVerses(lines));
+  const sameLanguage = !!req.translateTo && inLanguage(lines, script, lang, target);
 
   // Shared Google call: translation (+ romanization when Google is the romanizer).
   let googleCall: Promise<GoogleResult> | null = null;

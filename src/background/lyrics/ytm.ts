@@ -9,7 +9,7 @@
 // background requests only (tabIds: none), never for the user's YouTube Music tabs.
 // The user chose to keep this source on 2026-11-09, knowing it is unofficial.
 import type { LyricLine, TrackMeta } from '../../shared/types';
-import { isMatch, parseClock } from './match';
+import { bestMatch, isIsrc, isrcHit, parseClock } from './match';
 import { tracked } from '../health';
 import { cacheGet, cacheSet } from '../cache';
 import { ANDROID_MARK, ensureHeaderRules, installHeaderRules } from '../net';
@@ -69,6 +69,10 @@ async function callUntracked(endpoint: string, body: Json, client: Client, fetch
   const mark = client === 'android' ? `&${ANDROID_MARK}` : '';
   const res = await fetchImpl(`${BASE}/${endpoint}?prettyPrint=false${mark}`, {
     method: 'POST',
+    // Never the listener's YouTube cookies: Chrome sends them to hosts the extension may reach
+    // unless told not to, and these requests present themselves as another client (checked
+    // live 2026-11-14: a cookie went out on search, next and browse).
+    credentials: 'omit',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ context: client === 'android' ? ANDROID : { client: { clientName: 'WEB_REMIX', clientVersion: await webClientVersion(fetchImpl), hl: 'en', gl: 'US' } }, ...body }),
     ...timeout(),
@@ -100,6 +104,26 @@ const runsText = (x: unknown) => ((x as { runs?: { text?: string }[] })?.runs ??
 
 export interface YtmSong { videoId: string; title: string; artist: string; durationS: number | null }
 
+type Run = { text?: string; navigationEndpoint?: { browseEndpoint?: { browseEndpointContextSupportedConfigs?: { browseEndpointContextMusicConfig?: { pageType?: string } } } } };
+const isArtist = (r: Run) => r.navigationEndpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType === 'MUSIC_PAGE_TYPE_ARTIST';
+
+/**
+ * A result's artists, as YouTube Music marks them: the part of its second line ("Lady Gaga &
+ * Bruno Mars • MAYHEM • 4:12", parts separated by " • ") that links to an artist's page,
+ * wherever it stands (checked live 2026-11-14). null when no part does: the first part is
+ * the fallback.
+ */
+function creditOf(item: Json): string | null {
+  const runs = ((((item.flexColumns as Json[]) ?? [])[1]?.musicResponsiveListItemFlexColumnRenderer as Json)?.text as { runs?: Run[] })?.runs ?? [];
+  const parts: Run[][] = [[]];
+  for (const r of runs) {
+    if ((r.text ?? '').trim() === '•') parts.push([]);
+    else parts[parts.length - 1].push(r);
+  }
+  const credit = parts.find((p) => p.some(isArtist));
+  return credit ? credit.map((r) => r.text ?? '').join('').trim() || null : null;
+}
+
 export function parseSearch(json: unknown): YtmSong[] {
   const songs: YtmSong[] = [];
   for (const item of findAll(json, 'musicResponsiveListItemRenderer') as Json[]) {
@@ -108,7 +132,7 @@ export function parseSearch(json: unknown): YtmSong[] {
     if (typeof videoId !== 'string' || cols.length < 2) continue;
     const parts = cols[1].split(' • ').map((s) => s.trim());
     const durationS = parseClock(parts[parts.length - 1] ?? '');
-    songs.push({ videoId, title: cols[0], artist: parts[0] ?? '', durationS });
+    songs.push({ videoId, title: cols[0], artist: creditOf(item) ?? parts[0] ?? '', durationS });
   }
   return songs;
 }
@@ -142,7 +166,7 @@ export function parseLyricsBrowse(json: unknown): YtmLyrics | null {
   };
 }
 
-async function lyricsFor(videoId: string, client: Client, fetchImpl: typeof fetch): Promise<YtmLyrics | null> {
+export async function lyricsFor(videoId: string, client: Client, fetchImpl: typeof fetch): Promise<YtmLyrics | null> {
   const next = await call('next', { videoId }, client, fetchImpl);
   const tabs = (find(next, 'tabs') as Json[] | undefined) ?? [];
   const lyricsTab = tabs.find((t) => /lyrics/i.test(String((t.tabRenderer as Json)?.title ?? '')));
@@ -151,9 +175,22 @@ async function lyricsFor(videoId: string, client: Client, fetchImpl: typeof fetc
   return parseLyricsBrowse(await call('browse', { browseId }, client, fetchImpl));
 }
 
-export async function ytm(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<YtmLyrics | null> {
+/**
+ * The song on YouTube Music: by its ISRC first (the exact recording, however its title and
+ * artists are written), then by title and artist, the best candidate rather than the first.
+ */
+export async function findYtmSong(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<(YtmSong & { by: 'isrc' | 'name' }) | null> {
+  if (isIsrc(meta.isrc)) {
+    const [top] = parseSearch(await call('search', { query: meta.isrc.toUpperCase(), params: SONGS_ONLY }, 'web', fetchImpl));
+    if (top && isrcHit(meta, top)) return { ...top, by: 'isrc' };
+  }
   const search = await call('search', { query: `${meta.name} ${meta.artists[0] ?? ''}`, params: SONGS_ONLY }, 'web', fetchImpl);
-  const song = parseSearch(search).find((s) => isMatch(meta, { title: s.title, artist: s.artist, durationS: s.durationS }));
+  const song = bestMatch(meta, parseSearch(search));
+  return song ? { ...song, by: 'name' } : null;
+}
+
+export async function ytm(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<YtmLyrics | null> {
+  const song = await findYtmSong(meta, fetchImpl);
   if (!song) return null;
   let failure: unknown;
   const timed = await lyricsFor(song.videoId, 'android', fetchImpl).catch((e) => { failure = e; return null; });

@@ -1,6 +1,9 @@
 // LRCLIB (lrclib.net): open, crowd-sourced lyrics, synced when available.
 import type { TrackMeta } from '../../shared/types';
-import { durationOk, isMatch } from './match';
+import { durationOk, isMatch, matchEvidence } from './match';
+import { parseLrc, plainLines } from './lrc';
+import { expectedScript, otherScripts, type Script } from '../../shared/scripts';
+import { mostlyInScript } from '../../shared/lineMix';
 import { tracked } from '../health';
 import { ensureHeaderRules } from '../net';
 
@@ -29,7 +32,7 @@ function getJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | null> {
   return tracked('lrclib', async () => {
     if (typeof chrome !== 'undefined' && fetchImpl === fetch) await ensureHeaderRules();
     // No request waits longer than 10 s: a hung source must not hold a lyrics lookup.
-    const res = await fetchImpl(url, { headers: HEADERS, ...(typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? { signal: AbortSignal.timeout(10_000) } : {}) });
+    const res = await fetchImpl(url, { headers: HEADERS, credentials: 'omit', ...(typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? { signal: AbortSignal.timeout(10_000) } : {}) });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`LRCLIB HTTP ${res.status}`);
     return (await res.json()) as T;
@@ -38,11 +41,19 @@ function getJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | null> {
 
 const matches = (r: LrclibRecord, meta: TrackMeta) => isMatch(meta, { title: r.trackName, artist: r.artistName, durationS: r.duration });
 
+/** A record's lines (its synced lyrics when it has them). */
+const linesOf = (r: LrclibRecord) => (r.syncedLyrics ? parseLrc(r.syncedLyrics) : plainLines(r.plainLyrics ?? '')).map((l) => l.text);
+
+/** Whether a record's lyrics are written in `script` (most of their lines). */
+const inScript = (r: LrclibRecord, script: Script) => mostlyInScript(linesOf(r), script);
+
 /**
  * Every LRCLIB record for this song: the exact lookup, then the search. Records whose
- * duration is off by more than 3 s are left out.
+ * duration is off by more than 3 s are left out. `script`: the script the song is written in
+ * (not Latin): an exact record that is a romanized copy doesn't end the search, a copy in the
+ * song's own script may be among the others.
  */
-export async function lrclibCandidates(meta: TrackMeta, fetchImpl: typeof fetch = fetch, opts: { deep?: boolean } = {}): Promise<LrclibRecord[]> {
+export async function lrclibCandidates(meta: TrackMeta, fetchImpl: typeof fetch = fetch, opts: { deep?: boolean; script?: Script | null; also?: Script[] } = {}): Promise<LrclibRecord[]> {
   const artist = meta.artists[0] ?? '';
   const exact = new URLSearchParams({
     track_name: meta.name,
@@ -53,7 +64,8 @@ export async function lrclibCandidates(meta: TrackMeta, fetchImpl: typeof fetch 
   const out = new Map<number, LrclibRecord>();
   const rec = await getJson<LrclibRecord>(`${BASE}/get?${exact}`, fetchImpl);
   if (rec && durationOk(meta.durationMs, rec.duration)) out.set(rec.id, rec);
-  if (!opts.deep && rec?.syncedLyrics && out.size) return [...out.values()];
+  const enough = !!rec?.syncedLyrics && out.size > 0 && (!opts.script || [opts.script, ...(opts.also ?? [])].some((s) => inScript(rec, s)));
+  if (!opts.deep && enough) return [...out.values()];
   const q = new URLSearchParams({ track_name: meta.name, artist_name: artist });
   for (const r of (await getJson<LrclibRecord[]>(`${BASE}/search?${q}`, fetchImpl)) ?? []) if (matches(r, meta)) out.set(r.id, r);
   if (!out.size || opts.deep) {
@@ -63,9 +75,27 @@ export async function lrclibCandidates(meta: TrackMeta, fetchImpl: typeof fetch 
   return [...out.values()];
 }
 
+/**
+ * The best record of each kind, not the first: a copy in the song's own script before a
+ * romanized one (romanization and translation are far better from the real text), then the
+ * one whose title, artist and length agree best.
+ */
+export function bestRecords(all: LrclibRecord[], meta: TrackMeta, script: Script | null, also: Script[] = []): { synced?: LrclibRecord; plain?: LrclibRecord; instrumental: boolean } {
+  const rank = (r: LrclibRecord) =>
+    (script && inScript(r, script) ? 10 : also.some((s) => inScript(r, s)) ? 5 : 0) + matchEvidence(meta, { title: r.trackName, artist: r.artistName, durationS: r.duration }).score;
+  const ranked = all.map((r) => ({ r, rank: rank(r) })).sort((a, b) => b.rank - a.rank).map((x) => x.r);
+  return {
+    synced: ranked.find((r) => r.syncedLyrics),
+    plain: ranked.find((r) => r.plainLyrics),
+    instrumental: all.some((r) => r.instrumental),
+  };
+}
+
 export async function lrclib(meta: TrackMeta, fetchImpl: typeof fetch = fetch): Promise<LrclibResult | null> {
-  const all = await lrclibCandidates(meta, fetchImpl);
-  const best = all.find((r) => r.syncedLyrics) ?? all.find((r) => r.plainLyrics) ?? all.find((r) => r.instrumental);
-  if (!best) return null;
-  return { synced: best.syncedLyrics || null, plain: best.plainLyrics || null, instrumental: !!best.instrumental };
+  const script = expectedScript(meta.languages);
+  const also = otherScripts(meta.languages);
+  const all = await lrclibCandidates(meta, fetchImpl, { script, also });
+  const best = bestRecords(all, meta, script, also);
+  if (!best.synced && !best.plain && !best.instrumental) return null;
+  return { synced: best.synced?.syncedLyrics || null, plain: best.plain?.plainLyrics || null, instrumental: best.instrumental && !best.synced && !best.plain };
 }

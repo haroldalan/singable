@@ -15,6 +15,11 @@ export interface Settings {
   allLines: boolean;
   /** Show the on-page mode switcher. Kept as set while all three lines are on (it is hidden then). */
   showPill: boolean;
+  /**
+   * Translations from Spotify Karaoke's translation server (AI) take over from Google's when
+   * they arrive. Google's show first, and stay when the server can't answer.
+   */
+  aiTranslations: boolean;
 }
 
 /** Finding missing lyrics and restoring the original script are always on. */
@@ -24,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   twoLines: true,
   allLines: false,
   showPill: true,
+  aiTranslations: true,
 };
 
 /** Track metadata, from Spotify's metadata/4 response. */
@@ -62,6 +68,11 @@ export interface NativeResult {
   /** The copy's text line for line with Spotify's answer (Spotify's line i is overlay[i]), when aligned. */
   overlay?: string[];
 }
+
+/** The AI translation server's answer for a song: its translation, line for line, or why there is none. */
+export type AiResult =
+  | { translated: (string | null)[] }
+  | { unavailable: 'off' | 'unsupported' | 'same' | 'queued' | 'refused' | 'paused' | 'failed'; detail?: string };
 
 /** Processed versions of a song's lines, index-aligned with the input. null: not applicable. */
 export interface Processed {

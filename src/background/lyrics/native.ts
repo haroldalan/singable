@@ -15,7 +15,7 @@
 // put over Spotify's lines when it arrives after Spotify drew them (overlay).
 import type { LyricLine, NativeResult, TrackMeta } from '../../shared/types';
 export type { NativeResult };
-import { expectedScript, scriptShare, songScript, type Script } from '../../shared/scripts';
+import { expectedScript, otherScripts, scriptShare, songScript, type Script } from '../../shared/scripts';
 import { hasRomanizedPart, looksRomanized } from '../../shared/lineMix';
 import { cacheGet, cacheSet, once } from '../cache';
 import { hash } from '../../shared/hash';
@@ -338,15 +338,24 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   const lr = lrAll.filter((c) => c.durationKnown).sort((a, b) => Number(b.synced) - Number(a.synced));
   const copies = [...(yt ? [yt] : []), ...lr.map((c) => ({ ...c, source: 'LRCLIB' }))];
   const seen = new Set<string>();
-  let best: Fitted | null = null;
-  for (const c of copies) {
+  const distinct = copies.filter((c) => {
     const key = `${c.synced}\n${c.lines.map((l) => l.text).join('\n')}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key) || seen.size >= MAX_COPIES) return false;
     seen.add(key);
-    if (seen.size > MAX_COPIES) break;
-    const r = await fit(req, c, script, sources.romanize);
-    if (r && better(best, r)) best = r;
-  }
+    return true;
+  });
+  const judge = async (as: Script): Promise<Fitted | null> => {
+    let found: Fitted | null = null;
+    for (const c of distinct) {
+      const r = await fit(req, c, as, sources.romanize);
+      if (r && better(found, r)) found = r;
+    }
+    return found;
+  };
+  // The language's usual script first; its other script (Punjabi in Shahmukhi) only when no
+  // copy in the usual one is the song.
+  let best = await judge(script);
+  for (const other of otherScripts(req.meta.languages)) best ??= await judge(other);
   if (!best) return { result: null, complete };
   const { coverage: _c, scriptFit: _s, ...result } = best;
   return { result, complete };
@@ -374,8 +383,9 @@ const DEFAULT_SOURCES: NativeSources = {
 /**
  * Bump when the judging takes copies it used to refuse: a song remembered as "none" by an
  * older judge is looked up again (once). A found copy stays found. 2: the whole-text check.
+ * 3: Punjabi copies in Shahmukhi.
  */
-const JUDGE_VERSION = 2;
+const JUDGE_VERSION = 3;
 const FOUND_TTL = 30 * 24 * 3600_000;
 const NONE_TTL = 3 * 24 * 3600_000;
 /** A source failed: look again soon. */

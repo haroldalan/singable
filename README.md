@@ -34,7 +34,7 @@ Love a song in Hindi, Korean, Japanese, Tamil or Punjabi but can't read the scri
 | **Works in** | Chrome, Edge, Brave and other Chromium browsers; Firefox 142+ — on the desktop. Not the Spotify desktop app or the mobile apps |
 | **Spotify account** | Free or Premium |
 | **Price** | Free, open source (MIT) |
-| **Privacy** | No account, no analytics, nothing sent to the developer. [What is sent where](PRIVACY_POLICY.md) |
+| **Privacy** | No account, no analytics, nothing about you sent to the developer. Lyric lines go to Google Translate and, for AI translations, to Spotify Karaoke's translation server. [What is sent where](PRIVACY_POLICY.md) |
 
 ---
 
@@ -50,7 +50,7 @@ Korean, Japanese (read word by word, as it's pronounced), Chinese pinyin, Hindi 
 
 ### Translated lyrics: understand every line
 
-Pick **Translated** and each line is translated into your language — any of over 130 — with the original below it. One request per song, so it's quick and stays quick.
+Pick **Translated** and each line is translated into your language — any of over 130 — with the original below it. One request per song, so it's quick and stays quick. Into English, an AI translation then takes over: more natural, especially for Tamil and Hindi, and shared, so a song someone has already played is instant.
 
 <p align="center"><img src="assets/translated.jpg" alt="Spotify lyrics of a Hindi song translated into English, with the Devanagari beneath each line" width="800"></p>
 
@@ -130,7 +130,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 | Greek, Georgian, Armenian | Greek, Georgian, Armenian | On your device |
 | Arabic, Hebrew, Lao, Khmer, Burmese, Sinhala, Ethiopic | Arabic, Persian, Urdu, Hebrew, Lao, Khmer, Burmese, Sinhala, Amharic | By Google Translate |
 
-Translation into over 130 languages is by Google Translate. Japanese kanji the on-device dictionary doesn't know are read by Google too. A line that mixes scripts — a Hindi phrase in a Tamil song, an English hook in a K-pop song — is romanized part by part, and English stays as it is.
+Translation into over 130 languages is by Google Translate; into English, AI translations (DeepSeek, through Spotify Karaoke's own server) replace Google's when they arrive, and **AI translations** in the popup turns them off. Japanese kanji the on-device dictionary doesn't know are read by Google too. A line that mixes scripts — a Hindi phrase in a Tamil song, an English hook in a K-pop song — is romanized part by part, and English stays as it is.
 
 ## FAQ
 
@@ -153,7 +153,7 @@ No. It works in Spotify's web player in Chrome, Edge, Brave and other Chromium b
 No. Free and Premium both work. (The mini player is a Premium feature of Spotify's.)
 
 **Is it free? Is it safe?**
-Free and open source, under the MIT licence. No account, no analytics, nothing sent to the developer. Song titles go to LRCLIB and YouTube Music to find lyrics, and lyric lines to Google Translate to translate them — see the [privacy policy](PRIVACY_POLICY.md).
+Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB and YouTube Music to find lyrics, and lyric lines to Google Translate and Spotify Karaoke's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
 
 **Something's wrong. What can I try?**
 - *No lyrics showing:* open them with Spotify's Lyrics button (the microphone).
@@ -166,7 +166,7 @@ Free and open source, under the MIT licence. No account, no analytics, nothing s
 
 ## Privacy
 
-No account, no analytics, no ads, and nothing is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration to LRCLIB and YouTube Music, and its lyric lines to Google Translate. The [privacy policy](PRIVACY_POLICY.md) lists every request.
+No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration to LRCLIB and YouTube Music, and its lyric lines to Google Translate and, for AI translations, to Spotify Karaoke's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
 
 Spotify Karaoke is an independent open-source project, not affiliated with or endorsed by Spotify AB.
 

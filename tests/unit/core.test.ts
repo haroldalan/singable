@@ -48,6 +48,19 @@ describe('matching', () => {
     expect(isMatch(meta, { title: 'Other Song', artist: 'Sai Abhyankkar', durationS: 219 })).toBe(false);
     expect(isMatch(meta, { title: 'Vizhi Veekura', artist: 'Someone Else', durationS: 219 })).toBe(false);
   });
+
+  it('knows an artist written in another order or spacing, or with their group in brackets', () => {
+    // YouTube Music credits "Hayoung Song" where Spotify says "SONG HA YOUNG (fromis_9)" (2026-11-11).
+    const song = { name: 'Give U the Universe', artists: ['SONG HA YOUNG (fromis_9)'], durationMs: 181_000 };
+    expect(artistScore(song.artists, 'Hayoung Song')).toBe(1);
+    expect(artistScore(song.artists, 'SONG HAYOUNG(fromis_9)')).toBe(1);
+    expect(isMatch(song, { title: 'Give U the Universe', artist: 'Hayoung Song', durationS: 181 })).toBe(true);
+    // Still not: the instrumental, another artist, or another length.
+    expect(isMatch(song, { title: 'Give U the Universe (Instrumental)', artist: 'Hayoung Song', durationS: 181 })).toBe(false);
+    expect(isMatch(song, { title: 'Give U the Universe', artist: 'UNIS', durationS: 181 })).toBe(false);
+    expect(isMatch(song, { title: 'Give U the Universe', artist: 'Hayoung Song', durationS: 200 })).toBe(false);
+    expect(artistScore(['IU'], 'UI')).toBeLessThan(0.5); // short names must match exactly
+  });
   it('never takes a song for its instrumental version, or the other way round', () => {
     expect(isMatch(meta, { title: 'Vizhi Veekura (Instrumental)', artist: 'Sai Abhyankkar', durationS: 219 })).toBe(false);
     expect(isMatch(meta, { title: 'Vizhi Veekura - Instrumental Version', artist: 'Sai Abhyankkar', durationS: 219 })).toBe(false);

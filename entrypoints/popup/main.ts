@@ -3,6 +3,7 @@ import { call } from '../../src/shared/messages';
 import { loadSettings, onSettingsChanged, resetSettings, saveSettings } from '../../src/shared/settings';
 import type { Mode, Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
+import { AI_SERVER, AI_TARGETS } from '../../src/shared/ai';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -115,8 +116,15 @@ const pillRow = $('#pill-row');
 const pillDescription = $('#pill-description');
 allLines.addEventListener('change', () => void saveSettings({ allLines: allLines.checked }));
 showPill.addEventListener('change', () => void saveSettings({ showPill: showPill.checked }));
+// AI translations: only in builds that have a translation server.
+const ai = $<HTMLInputElement>('#ai-translations');
+const aiDescription = $('#ai-description');
+$('#ai-row').hidden = !AI_SERVER;
+ai.addEventListener('change', () => void saveSettings({ aiTranslations: ai.checked }));
 
 let settings: Settings | null = null;
+/** The translation server didn't answer when last asked (the background's health record). */
+let aiPaused = false;
 
 function render(s: Settings) {
   settings = s;
@@ -124,6 +132,12 @@ function render(s: Settings) {
   current = s.targetLang;
   langName.textContent = nameOf(current);
   allLines.checked = s.allLines;
+  ai.checked = s.aiTranslations;
+  aiDescription.textContent = !AI_TARGETS.includes(s.targetLang)
+    ? 'Into English only, for now'
+    // Not an error: Google's translations show meanwhile, and the server is asked again on its own.
+    : s.aiTranslations && aiPaused ? 'Paused for now: showing Google’s'
+    : 'More natural, from Spotify Karaoke’s server';
   // All three lines include the original: this switch keeps its setting, greyed out, meanwhile.
   twoLines.checked = s.twoLines;
   twoLines.disabled = s.allLines;
@@ -271,6 +285,13 @@ async function renderStatus() {
   tab = await spotifyTab();
   const [page, health] = await Promise.all([ask<PageStatus>({ sk: 'page-status' }), call('health', {}).catch(() => null)]);
   const names = { lrclib: 'LRCLIB', ytm: 'YouTube Music', google: 'Google Translate' } as const;
+  // The AI server not answering isn't a failure of the extension (Google's translations show):
+  // said under its own switch, never in the status line.
+  const paused = health?.sources.ai?.ok === false;
+  if (paused !== aiPaused) {
+    aiPaused = paused;
+    if (settings) render(settings);
+  }
   let failing = '';
   if (health?.googleBlockedUntil) {
     failing = `Translations paused until ${new Date(health.googleBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;

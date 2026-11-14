@@ -245,7 +245,7 @@ describe('Background network header rules', () => {
 
   it('are scoped to this extension\'s own background requests (the uuid in Firefox, never a tab)', async () => {
     const { rules, net } = await install();
-    expect(rules.map((r) => r.id)).toEqual([net.RULE_IDS.YTM_WEB, net.RULE_IDS.YTM_ANDROID, net.RULE_IDS.GOOGLE_TRANSLATE, net.RULE_IDS.LRCLIB]);
+    expect(rules.map((r) => r.id)).toEqual([net.RULE_IDS.YTM_WEB, net.RULE_IDS.YTM_ANDROID, net.RULE_IDS.GOOGLE_TRANSLATE, net.RULE_IDS.LRCLIB, net.RULE_IDS.DICTIONARY]);
     for (const r of rules) {
       expect(r.condition.initiatorDomains).toEqual(['6f2a7c1e-uuid-0000']); // not the add-on id, which Firefox refuses as a domain
       expect(r.condition.tabIds).toEqual([-1]);
@@ -254,7 +254,7 @@ describe('Background network header rules', () => {
     done();
   });
 
-  it('Google Translate\'s main endpoint: Origin and Referer left out, the Translate app\'s User-Agent, nothing else', async () => {
+  it('Google Translate\'s main endpoint: Origin, Referer and cookies left out, the Translate app\'s User-Agent, nothing else', async () => {
     const { rules, net } = await install();
     const gt = rules.find((r) => r.id === net.RULE_IDS.GOOGLE_TRANSLATE);
     expect(gt.condition.urlFilter).toBe('||translate.googleapis.com/translate_a/');
@@ -263,6 +263,7 @@ describe('Background network header rules', () => {
       requestHeaders: [
         { header: 'origin', operation: 'remove' },
         { header: 'referer', operation: 'remove' },
+        { header: 'cookie', operation: 'remove' },
         { header: 'user-agent', operation: 'set', value: net.TRANSLATE_ANDROID_UA },
       ],
     });
@@ -280,11 +281,11 @@ describe('Background network header rules', () => {
     done();
   });
 
-  it('LRCLIB: Origin and Referer left out, its Lrclib-Client header untouched', async () => {
+  it('LRCLIB: Origin, Referer and cookies left out, its Lrclib-Client header untouched', async () => {
     const { rules, net } = await install();
     const lrc = rules.find((r) => r.id === net.RULE_IDS.LRCLIB);
     expect(lrc.condition.urlFilter).toBe('||lrclib.net/api/');
-    expect(lrc.action.requestHeaders).toEqual([{ header: 'origin', operation: 'remove' }, { header: 'referer', operation: 'remove' }]);
+    expect(lrc.action.requestHeaders).toEqual([{ header: 'origin', operation: 'remove' }, { header: 'referer', operation: 'remove' }, { header: 'cookie', operation: 'remove' }]);
     done();
   });
 

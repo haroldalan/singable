@@ -156,7 +156,10 @@ export async function startContent(): Promise<void> {
   let lyricsSeenAt = 0;
   const pageConfig = () => ({ spotifyOnly: [...spotifyOnly] });
 
-  const store = new LineStore((req) => call('process', req), settings);
+  const store = new LineStore((req) => call('process', req), settings, (req) =>
+    call('aiTranslate', req).then((r) => 'translated' in r
+      ? { translated: r.translated }
+      : { translated: null, retry: r.unavailable === 'paused' || r.unavailable === 'failed' || r.unavailable === 'queued' }));
 
   const find = (meta: TrackMeta): Promise<FoundLyrics | null> => {
     let p = finding.get(meta.id);

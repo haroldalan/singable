@@ -16,6 +16,8 @@ export interface FakePageOptions {
   timing?: Partial<HookTiming>;
   /** The title in Spotify's player bar; undefined: no player bar. */
   playing?: string;
+  /** The artists the player bar names (none: it names none). */
+  playingArtists?: string[];
 }
 
 export const FAST: HookTiming = { lookupMs: 200, upgradeMs: 200, nativeMs: 200, nativeAheadMs: 600, metaWaitMs: 100, configWaitMs: 100 };
@@ -27,7 +29,8 @@ export function fakePage(o: FakePageOptions) {
   const config: PageConfig = { spotifyOnly: [], ...o.config };
   let contentListening = !o.contentLate;
   let playing = o.playing;
-  const bar = { querySelector: () => ({ textContent: playing }) };
+  let playingArtists = o.playingArtists ?? [];
+  const bar = { querySelector: () => ({ textContent: playing }), querySelectorAll: () => playingArtists.map((textContent) => ({ textContent })) };
 
   const win: any = {
     location: { origin: 'https://open.spotify.com' },
@@ -73,8 +76,9 @@ export function fakePage(o: FakePageOptions) {
     },
     log: () => win.__skLog as string[],
     /** Spotify's player bar now shows this song. */
-    play(title: string) {
+    play(title: string, artists: string[] = []) {
       playing = title;
+      playingArtists = artists;
     },
   };
 }
