@@ -55,7 +55,7 @@ async function localLines(lines: string[], script: Script, deps: RomanizeDeps): 
       // The library throws on anything outside its ranges (emoji, "…"): romanize Hangul runs only.
       return lines.map((l) => l.replace(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+/g, (run) => romanizeHangul(run)));
     case 'Cyrl':
-      return lines.map((l) => romanizeCyrillic(l));
+      return romanizeCyrillic(lines);
     case 'Taml':
       return lines.map((l) => romanizeTamil(l));
     case 'Thai':

@@ -123,6 +123,26 @@ describe('romanizeLines', () => {
     expect((await romanizeLines(["Їжак і ґанок, don't stop"], 'Cyrl', noGoogle))[0]).toBe("Yizhak i ganok, don't stop");
     expect((await romanizeLines(['Щастя, Ёлка, объём'], 'Cyrl', noGoogle))[0]).toBe('Shchastya, Yolka, obyom');
   });
+  it('reads every Cyrillic language by its own letters, and leaves none in Cyrillic', async () => {
+    // Serbian, Macedonian, Belarusian and Kazakh letters stayed as they were ("Љubav јe њena"), and
+    // Bulgarian's ъ was dropped ("gl" for ъгъл), until 2026-11-17.
+    const cyr = (lines: string[]) => romanizeLines(lines, 'Cyrl', noGoogle);
+    expect(await cyr(['Љубав је њена', 'Волим те, чекам, шума', 'Ђак ћути, џеп'])).toEqual(['Ljubav je njena', 'Volim te, čekam, šuma', 'Đak ćuti, džep']);
+    expect(await cyr(['Ѓорѓи ќе дојде, ѕвезда'])).toEqual(['Gjorgji kje dojde, dzvezda']);
+    expect(await cyr(['Обичам те, щастие', 'ъгъл на пътя', 'хубава си'])).toEqual(['Obicham te, shtastie', 'agal na patya', 'hubava si']);
+    expect(await cyr(['Я цябе кахаю, ўсё добра'])).toEqual(['Ya tsyabe kakhayu, usyo dobra']);
+    expect(await cyr(['Қазақстан, Алматы, Шымкент', 'Нұр-Сұлтан'])).toEqual(['Qazaqstan, Almaty, Shymkent', 'Nur-Sultan']);
+    expect(await cyr(['Улаанбаатар, Өвөрхангай'])).toEqual(['Ulaanbaatar, Ovorkhangay']);
+    for (const out of await cyr(['Ҳама ҷо, ӯ ва ӣ'])) expect(out).not.toMatch(/[\u0400-\u052F]/);
+  });
+  it('reads a song by one Cyrillic language throughout, and a line that tells another by its own', async () => {
+    // Russian's ъ stands before е, ё, ю, я: it never makes a song Bulgarian.
+    expect(await romanizeLines(['Съел объём', 'Ты и мы'], 'Cyrl', noGoogle)).toEqual(['Sel obyom', 'Ty i my']);
+    const mixed = await romanizeLines(['Ты и мы', 'Пусть всегда будет солнце', 'Говори со мной', 'Тихо', 'Їжак і ґанок'], 'Cyrl', noGoogle);
+    expect(mixed).toEqual(['Ty i my', 'Pust vsegda budet solntse', 'Govori so mnoy', 'Tikho', 'Yizhak i ganok']);
+    // A Ukrainian song: its lines without a Ukrainian letter are Ukrainian too (г is "h", и is "y").
+    expect(await romanizeLines(['Я тебе кохаю, їжак', 'Говори зі мною', 'Тихо говори'], 'Cyrl', noGoogle)).toEqual(['Ya tebe kokhayu, yizhak', 'Hovory zi mnoyu', 'Tykho hovory']);
+  });
   it('romanizes Korean as it is pronounced, not letter by letter', async () => {
     // "gati", "johahae", "ilda" until 2026-11-17: the sound changes between syllables were left out.
     const out = await romanizeLines(['같이 가고 싶어', '좋아해', '읽다', '괜찮아 했잖아', '똑똑 있어'], 'Kore', noGoogle);
