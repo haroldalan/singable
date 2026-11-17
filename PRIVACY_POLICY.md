@@ -1,6 +1,6 @@
 # Privacy Policy: Spotify Karaoke
 
-**Last updated:** November 14, 2026
+**Last updated:** November 17, 2026
 
 Spotify Karaoke is an open-source browser extension that romanizes and translates
 lyrics in Spotify's web player, finds lyrics Spotify doesn't have, and restores lyrics to
@@ -32,7 +32,7 @@ to draw romanized and translated lines.
 | Data | Where | Kept |
 |:---|:---|:---|
 | Your settings (mode, language, switches), and the songs you chose "Not this song" for (Spotify ids, up to 250) | `storage.sync`: your browser syncs them across your own devices | Until you change them or press Reset data |
-| Lyrics found for songs, romanized and translated lines, songs with no lyrics anywhere | `storage.local` on this device | Up to 2,000 entries, oldest dropped first; entries expire after 30 minutes to 60 days |
+| Lyrics found for songs, romanized and translated lines, songs with no lyrics anywhere | `storage.local` on this device | Up to 2,000 entries, oldest dropped first; every entry has a date to leave by, 30 minutes to 90 days after it was written, and is deleted within a day of it |
 
 Nothing stored is sent anywhere. Clear cache and Reset data in the popup remove it; so does
 removing the extension.
@@ -46,7 +46,7 @@ service you are signed in to (YouTube, Google) is not told it is you.
 | Service | When | What is sent |
 |:---|:---|:---|
 | **LRCLIB** (`lrclib.net`) | When a song starts (or is queued next) that Spotify has no lyrics for, has only unsynced lyrics for, or shows romanized; before you open the lyrics view, so they are ready | Title, artist, album, duration |
-| **YouTube Music** (`music.youtube.com`) | Same as LRCLIB | Title and first artist; then YouTube Music's own ids for the song it found. The extension presents these requests as YouTube Music's Android app, which is the only client YouTube Music gives timed lyrics to. Once a day it also reads YouTube Music's public home page (nothing is sent but the request) for the version number its web client uses |
+| **YouTube Music** (`music.youtube.com`) | Same as LRCLIB | The recording's code (ISRC) when Spotify gives one, and the title and first artist; then YouTube Music's own ids for the song it found. The extension presents these requests as YouTube Music's Android app, which is the only client YouTube Music gives timed lyrics to. Once a day it also reads YouTube Music's public home page (nothing is sent but the request) for the version number its web client uses |
 | **Google Translate** (`translate.googleapis.com`) | When you show translations (not for a song the translation server below already has a complete translation of, except Korean and Japanese songs, whose AI translation is checked against Google's), and to romanize scripts without a local romanizer (Arabic, Hebrew, Persian, Urdu and others) or Japanese lines with a word the local dictionary doesn't know | The lyric lines (the whole song, in one request) and your target language. The extension presents these requests as Google Translate's Android app |
 | **Google Translate, website widget** (`translate-pa.googleapis.com`, and its script on `translate.googleapis.com`) | Only while Google Translate above asks the extension to slow down: the backup for translations | The lyric lines and your target language. The widget's public key is read from Google's widget script, which sends nothing about you or the song |
 | **Spotify Karaoke's translation server** (run by the developer on Cloudflare Workers; its source is in this repository's `server` folder) | When you show translations into English and AI translations are on. **As a song's lyrics load** (the song playing, or the next one Spotify loads ahead): the server is asked whether it already has that song's translation. **When a song it doesn't have is in the lyrics view**: the song is sent to be translated | As lyrics load: a one-way fingerprint (SHA-256) of the lyric lines and your target language, never the lines; the question is about no one (no address is looked at, nothing is counted or kept). In the lyrics view, for a song not yet translated: the lyric lines (the whole song, in one request), your target language and the song's language. The server keeps each song's translations, found by that fingerprint, so the next listener gets them at once, without sending the lines. A song not translated yet waits in a queue with its lines, which are deleted as soon as it is translated, or after 30 days if nobody asks for it again. It keeps no IP address: for the per-listener limits (songs a day, requests a minute) and to count how many listeners asked for a song, it uses a salted hash of the address (of its network, for an IPv6 address) that changes every day, deleted the next day. To translate a song, it sends the lines (and nothing about you) to **Gödel Machines** (India), which runs the DeepSeek V4.1 Flash model and, with the key the server uses, keeps neither the lines nor the translation |

@@ -1,8 +1,8 @@
 // The content script's end of the page channel: answers the page script's calls and
 // passes its reports on.
-import { TAG, isUp, type Down, type LyricsKind, type PageConfig, type Up } from '../page/channel';
+import { TAG, isUp, type Down, type LyricsKind, type PageConfig, type PageEvents, type Up } from '../page/channel';
 import type { FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
-import { isNativeRequest, isTrackMeta } from '../shared/validate';
+import { EVENT_OK, isNativeRequest, isTrackMeta } from '../shared/validate';
 
 export interface BridgeHandlers {
   findLyrics(meta: TrackMeta): Promise<FoundLyrics | null>;
@@ -41,6 +41,14 @@ export class Bridge {
     this.send({ tag: TAG, dir: 'down', kind: 'config', data: config });
   }
 
+  private deliver: { [K in keyof PageEvents]: (data: PageEvents[K]) => void } = {
+    meta: (d) => this.h.onMeta(d),
+    lyrics: (d) => this.h.onLyrics({ ...d, kind: d.kind ?? 'spotify' }),
+    missing: (d) => this.h.onMissing(d),
+    error: (d) => this.h.onError(d),
+    alive: () => this.h.onAlive?.(),
+  };
+
   private send(msg: Down) {
     window.postMessage(msg, window.location.origin);
   }
@@ -49,14 +57,10 @@ export class Bridge {
     if (msg.kind === 'hello') {
       this.send({ tag: TAG, dir: 'down', kind: 'ready', data: this.config });
     } else if (msg.kind === 'event') {
-      if (msg.type === 'meta') { if (isTrackMeta(msg.data)) this.h.onMeta(msg.data); }
-      else if (msg.type === 'lyrics') this.h.onLyrics(msg.data as Parameters<BridgeHandlers['onLyrics']>[0]);
-      else if (msg.type === 'missing') {
-        const m = msg.data as { id?: unknown; found?: unknown };
-        if (typeof m?.id === 'string' && typeof m.found === 'boolean') this.h.onMissing({ id: m.id, found: m.found });
-      }
-      else if (msg.type === 'error') this.h.onError(String(msg.data));
-      else if (msg.type === 'alive') this.h.onAlive?.();
+      // Only reports that pass their check (validate.ts) reach the extension; the rest are dropped.
+      const type = msg.type as keyof PageEvents;
+      if (!Object.hasOwn(EVENT_OK, type) || !EVENT_OK[type](msg.data)) return;
+      (this.deliver[type] as (data: unknown) => void)(msg.data);
     } else if (msg.kind === 'call' && (msg.type === 'findLyrics' || msg.type === 'restoreNative')) {
       // Only well-formed requests reach the background; anything else is answered with null.
       const run =

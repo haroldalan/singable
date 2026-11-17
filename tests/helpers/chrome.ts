@@ -2,6 +2,7 @@
 export function installChromeStorage() {
   const local = new Map<string, unknown>();
   const sync = new Map<string, unknown>();
+  const session = new Map<string, unknown>();
   const area = (m: Map<string, unknown>) => ({
     get: async (keys?: string | string[] | null) => {
       if (keys == null) return Object.fromEntries(m);
@@ -13,8 +14,8 @@ export function installChromeStorage() {
     clear: async () => m.clear(),
   });
   (globalThis as any).chrome = {
-    storage: { local: area(local), sync: area(sync), onChanged: { addListener() {} } },
+    storage: { local: area(local), sync: area(sync), session: area(session), onChanged: { addListener() {} } },
     runtime: { getManifest: () => ({ version: 'test' }) },
   };
-  return { local, sync };
+  return { local, sync, session };
 }

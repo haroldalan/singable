@@ -1,7 +1,7 @@
 // Matching a Spotify track to another service's song: by recording code (ISRC), then by
 // title, artist and length across scripts. Song and artist names here are real; no lyrics.
 import { describe, expect, it } from 'vitest';
-import { artistAcross, artistScore, bestMatch, creditNames, isIsrc, isMatch, isrcHit, latinize, matchEvidence, titleAcross, titleScore } from '../../src/background/lyrics/match';
+import { artistAcross, artistScore, bestMatch, creditNames, isIsrc, isMatch, isrcHit, latinize, matchEvidence, titleAcross, titleParts, titleScore } from '../../src/background/lyrics/match';
 
 const song = (name: string, artists: string[], durationS: number) => ({ name, artists, durationMs: durationS * 1000 });
 
@@ -39,6 +39,24 @@ describe('titles', () => {
     expect(titleScore('まどろみ', 'まどろみ - Madoromi')).toBe(0.85);
     expect(titleScore('봄날', '봄날 (Spring Day)')).toBe(0.85);
     expect(titleScore('DDU-DU DDU-DU', '뚜두뚜두 (DDU-DU DDU-DU)')).toBe(0.85);
+  });
+
+  it('are another song when one title only starts with the other', () => {
+    // Whole words inside a longer title used to be a near match, whatever the rest said (2026-11-17).
+    expect(titleScore('Love', 'Love Story')).toBeLessThan(0.6);
+    expect(titleScore('Stay', 'Stay With Me')).toBeLessThan(0.6);
+    expect(titleScore('Runaway', 'Runaway Baby')).toBeLessThan(0.6);
+    expect(isMatch(song('Love', ['Lana Del Rey'], 272), { title: 'Love Story', artist: 'Lana Del Rey', durationS: 271 })).toBe(false);
+    expect(isMatch(song('Stay', ['Rihanna'], 240), { title: 'Stay With Me', artist: 'Rihanna', durationS: null })).toBe(false);
+  });
+
+  it('are read as a name and its notes: brackets, and what follows a dash', () => {
+    expect(titleParts('Butter (Hotter Remix)')).toEqual({ name: 'butter', notes: ['hotter remix'] });
+    expect(titleParts('봄날 (Spring Day)')).toEqual({ name: '봄날', notes: ['spring day'] });
+    expect(titleParts('(Intro)')).toEqual({ name: 'intro', notes: [] });
+    expect(titleScore('Spring Day', '봄날 (Spring Day)')).toBe(0.85);
+    expect(titleScore('まどろみ', 'まどろみ Madoromi')).toBe(0.85);
+    expect(titleScore("(I Can't Get No) Satisfaction", 'Satisfaction')).toBe(0.85);
   });
 
   it('are the same title whatever the case, punctuation, or version note', () => {

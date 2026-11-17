@@ -4,14 +4,19 @@ import { songScript } from '../../shared/scripts';
 import { romanizeIndic, supportsIndic } from '../text/indic';
 import { romanize as romanizeTamil } from 'tamil-romanizer';
 
-export function normalizeTitle(s: string): string {
+/** Credits and release notes that don't change which recording it is: "(feat. X)", "- Remastered 2011", '(From "Film")'. */
+function withoutCredits(s: string): string {
   return s
     .normalize('NFKC')
     .toLowerCase()
     .replace(/\s*[-\u2013\u2014]\s*(from|feat\.?|ft\.?|remaster(ed)?|live|radio edit|single version|mono|stereo)\b.*$/i, '')
-    .replace(/\s*[([\uFF08\u3010][^)\]\uFF09\u3011]*(feat|ft\.|from|remaster|version|edit|live|original|soundtrack|ost)[^)\]\uFF09\u3011]*[)\]\uFF09\u3011]/gi, '')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim();
+    .replace(/\s*[([\uFF08\u3010][^)\]\uFF09\u3011]*(feat|ft\.|from|remaster|version|edit|live|original|soundtrack|ost)[^)\]\uFF09\u3011]*[)\]\uFF09\u3011]/gi, '');
+}
+
+const plain = (s: string) => s.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+
+export function normalizeTitle(s: string): string {
+  return plain(withoutCredits(s));
 }
 
 export function normalizeArtist(s: string): string {
@@ -32,18 +37,47 @@ function jaccard(a: string, b: string): number {
 /** `name` as whole words inside `text`: "iu" in "iu 아이유", never "v" in "olivia rodrigo". */
 const hasWords = (text: string, name: string) => ` ${text} `.includes(` ${name} `);
 
+const BRACKETED = /[([\uFF08\u3010]([^)\]\uFF09\u3011]*)[)\]\uFF09\u3011]/g;
+const DASH = /\s[-\u2013\u2014]\s/;
+
 /**
- * How alike two titles are. One inside the other counts (0.85) as whole words only: a
- * version ("Butter" / "Butter Hotter Remix") or the title in two scripts ("まどろみ" / "まどろみ
- * Madoromi"), never letters inside another word ("Art" in "Heart", 2026-11-14).
+ * A title as its name and what is said about it, which is where titles put a version or
+ * repeat themselves in another script: "Butter (Hotter Remix)" -> butter + [hotter remix],
+ * "봄날 (Spring Day)" -> 봄날 + [spring day]. A title that is nothing but a bracket is its own name.
+ */
+export function titleParts(title: string): { name: string; notes: string[] } {
+  const notes: string[] = [];
+  const outside = withoutCredits(title).replace(BRACKETED, (_, inner: string) => { notes.push(inner); return ' '; });
+  const [head, ...afterDash] = outside.split(DASH);
+  const name = plain(head ?? '');
+  if (!name) return { name: normalizeTitle(title), notes: [] };
+  return { name, notes: [...notes, ...afterDash].map(plain).filter(Boolean) };
+}
+
+/** What `longer` has beyond `shorter`, when it holds it as whole words; null when it doesn't. */
+function extraWords(longer: string, shorter: string): string | null {
+  const at = ` ${longer} `.indexOf(` ${shorter} `);
+  return at < 0 ? null : `${longer.slice(0, at)} ${longer.slice(at + shorter.length)}`.trim();
+}
+
+/**
+ * How alike two titles are, by their names (titleParts).
+ * 1: the same name and the same notes. 0.85: the same name in another version ("Butter" /
+ * "Butter (Hotter Remix)"), or the same name given again in another script ("봄날" / "봄날
+ * (Spring Day)", "まどろみ" / "まどろみ Madoromi"). Otherwise the words they share: a name
+ * that merely starts with the other ("Love" / "Love Story", "Stay" / "Stay With Me") is
+ * another song, as are letters inside another word ("Art" in "Heart", 2026-11-14).
  */
 export function titleScore(a: string, b: string): number {
-  const x = normalizeTitle(a);
-  const y = normalizeTitle(b);
-  if (!x || !y) return 0;
-  if (x === y) return 1;
-  if (hasWords(x, y) || hasWords(y, x)) return 0.85;
-  return jaccard(x, y);
+  const x = titleParts(a);
+  const y = titleParts(b);
+  if (!x.name || !y.name) return 0;
+  if (x.name === y.name) return x.notes.join('|') === y.notes.join('|') ? 1 : 0.85;
+  if (x.notes.includes(y.name) || y.notes.includes(x.name)) return 0.85;
+  const [short, long] = x.name.length <= y.name.length ? [x.name, y.name] : [y.name, x.name];
+  const extra = extraWords(long, short);
+  if (extra && songScript([extra]) !== songScript([short])) return 0.85;
+  return jaccard(x.name, y.name);
 }
 
 /** An artist's name without what's in brackets: "SONG HA YOUNG (fromis_9)" -> "song ha young". */

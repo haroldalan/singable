@@ -43,11 +43,42 @@ describe('content bridge', () => {
   it('passes reports on', () => {
     const { h, fromPage } = setup();
     fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'meta', data: meta });
-    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'lyrics', data: { id: 'x', lines: ['a'] } });
+    const lyrics = { id: meta.id, lines: ['a'], language: 'ko', source: 'spotify', kind: 'spotify' };
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'lyrics', data: lyrics });
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'missing', data: { id: meta.id, found: false } });
     fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'error', data: 'boom' });
     expect(h.onMeta).toHaveBeenCalledWith(meta);
-    expect(h.onLyrics).toHaveBeenCalledWith({ id: 'x', lines: ['a'] });
+    expect(h.onLyrics).toHaveBeenCalledWith(lyrics);
+    expect(h.onMissing).toHaveBeenCalledWith({ id: meta.id, found: false });
     expect(h.onError).toHaveBeenCalledWith('boom');
+  });
+
+  it('takes lyrics from a page script older than 4.0 (no kind) as Spotify\'s own', () => {
+    const { h, fromPage } = setup();
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'lyrics', data: { id: meta.id, lines: ['a'], language: null, source: 'spotify' } });
+    expect(h.onLyrics).toHaveBeenCalledWith({ id: meta.id, lines: ['a'], language: null, source: 'spotify', kind: 'spotify' });
+  });
+
+  it('drops every report that is not well-formed and bounded, lyrics included', () => {
+    // Lyrics reports were passed on unchecked until 2026-11-17: their lines go on to Google and the translation server.
+    const { h, fromPage } = setup();
+    const lyrics = { id: meta.id, lines: ['a'], language: 'ko', source: 'spotify', kind: 'spotify' };
+    for (const bad of [
+      { id: 'x', lines: ['a'] },
+      { ...lyrics, id: '../../etc' },
+      { ...lyrics, lines: 'a' },
+      { ...lyrics, lines: ['x'.repeat(1001)] },
+      { ...lyrics, lines: Array.from({ length: 2001 }, () => 'a') },
+      { ...lyrics, language: 5 },
+      { ...lyrics, kind: 'made-up' },
+      null,
+    ]) fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'lyrics', data: bad });
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'missing', data: { id: 'x', found: true } });
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'error', data: { not: 'text' } });
+    fromPage({ tag: TAG, dir: 'up', kind: 'event', type: 'constructor', data: {} });
+    expect(h.onLyrics).not.toHaveBeenCalled();
+    expect(h.onMissing).not.toHaveBeenCalled();
+    expect(h.onError).not.toHaveBeenCalled();
   });
 
   it('tells the content script the page script is there, before any song', () => {

@@ -117,6 +117,17 @@ describe('romanizeLines', () => {
     expect((await romanizeLines(['Я люблю тебя'], 'Cyrl', noGoogle))[0]).toBe('Ya lyublyu tebya');
     expect((await romanizeLines(['Я тебе кохаю'], 'Cyrl', noGoogle))[0]).toBe('Ya tebe kokhayu');
   });
+  it('tells Russian ы from и ("ty", not "ti"), and reads Ukrainian by its own letters', async () => {
+    // Both were "i" until 2026-11-17.
+    expect((await romanizeLines(['Ты и мы, Катюша выходила'], 'Cyrl', noGoogle))[0]).toBe('Ty i my, Katyusha vykhodila');
+    expect((await romanizeLines(["Їжак і ґанок, don't stop"], 'Cyrl', noGoogle))[0]).toBe("Yizhak i ganok, don't stop");
+    expect((await romanizeLines(['Щастя, Ёлка, объём'], 'Cyrl', noGoogle))[0]).toBe('Shchastya, Yolka, obyom');
+  });
+  it('romanizes Korean as it is pronounced, not letter by letter', async () => {
+    // "gati", "johahae", "ilda" until 2026-11-17: the sound changes between syllables were left out.
+    const out = await romanizeLines(['같이 가고 싶어', '좋아해', '읽다', '괜찮아 했잖아', '똑똑 있어'], 'Kore', noGoogle);
+    expect(out).toEqual(['gachi gago sipeo', 'joahae', 'ikda', 'gwaenchana haetjana', 'ttokttok isseo']);
+  });
   it('romanizes Tamil', async () => {
     expect((await romanizeLines(['வணக்கம்'], 'Taml', noGoogle))[0]).toBe('vanakkam');
   });

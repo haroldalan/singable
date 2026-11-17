@@ -1,7 +1,10 @@
 // Whether each outside service is answering, for the popup's status section.
-// Kept in memory and in storage.session (cleared when the browser closes).
+// Kept in storage.session (cleared when the browser closes), one entry per service: a
+// service's entry is written on its own, so recording one never touches another's, whatever
+// this worker has or hasn't read yet. Memory stands in where there is no session storage.
 
 export type Source = 'lrclib' | 'ytm' | 'google' | 'ai';
+const SOURCES: Source[] = ['lrclib', 'ytm', 'google', 'ai'];
 
 export interface SourceHealth {
   ok: boolean;
@@ -11,24 +14,25 @@ export interface SourceHealth {
   detail?: string;
 }
 
-const KEY = 'health';
-let state: Partial<Record<Source, SourceHealth>> = {};
-let loaded = false;
+const keyOf = (source: Source) => `health:${source}`;
+const memory: Partial<Record<Source, SourceHealth>> = {};
 
 const session = () => (globalThis as { chrome?: typeof chrome }).chrome?.storage?.session;
 
 export function recordHealth(source: Source, ok: boolean, detail?: string) {
-  state[source] = { ok, at: Date.now(), ...(detail ? { detail: detail.slice(0, 200) } : {}) };
-  void session()?.set({ [KEY]: state }).catch(() => {});
+  const entry: SourceHealth = { ok, at: Date.now(), ...(detail ? { detail: detail.slice(0, 200) } : {}) };
+  memory[source] = entry;
+  void session()?.set({ [keyOf(source)]: entry }).catch(() => {});
 }
 
 export async function getHealth(): Promise<Partial<Record<Source, SourceHealth>>> {
-  if (!loaded) {
-    loaded = true;
-    const stored = (await session()?.get(KEY).catch(() => undefined))?.[KEY] as typeof state | undefined;
-    state = { ...stored, ...state };
+  const stored = ((await session()?.get(SOURCES.map(keyOf)).catch(() => undefined)) ?? {}) as Record<string, SourceHealth | undefined>;
+  const out: Partial<Record<Source, SourceHealth>> = {};
+  for (const s of SOURCES) {
+    const newest = [memory[s], stored[keyOf(s)]].filter((h): h is SourceHealth => !!h).sort((a, b) => b.at - a.at)[0];
+    if (newest) out[s] = newest;
   }
-  return state;
+  return out;
 }
 
 /** Wraps a request to a source: records success, or failure with its reason. */

@@ -1,7 +1,19 @@
 // window.postMessage channel between the page script (MAIN world) and the content script
 // (isolated world). Both start at document_start in either order, so each side announces
 // itself and the page holds its messages until the content script has answered.
+import type { TrackMeta } from '../shared/types';
+
 export const TAG = 'spotify-karaoke-next';
+
+/** Every report the page script makes, and what it carries. A new one needs a check in validate.ts (EVENT_OK) to compile. */
+export interface PageEvents {
+  meta: TrackMeta;
+  /** `kind` is absent from a page script older than 4.0 still running in a tab: Spotify's own lyrics. */
+  lyrics: { id: string; lines: string[]; language: string | null; source: string; kind?: LyricsKind };
+  missing: { id: string; found: boolean };
+  error: string;
+  alive: null;
+}
 
 export type Up =
   | { tag: typeof TAG; dir: 'up'; kind: 'hello' }

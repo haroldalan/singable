@@ -312,7 +312,7 @@ describe('cache', () => {
 
   it('stores, expires, and shares concurrent work', async () => {
     const { cacheGet, cacheSet, once } = await import('../../src/background/cache');
-    await cacheSet('a', { v: 1 });
+    await cacheSet('a', { v: 1 }, 60_000);
     expect(await cacheGet('a')).toEqual({ v: 1 });
     vi.useFakeTimers({ toFake: ['Date'] });
     await cacheSet('b', 2, 1000);
@@ -327,7 +327,7 @@ describe('cache', () => {
   it('survives a service worker restart (storage, not memory)', async () => {
     const storage = installChromeStorage();
     const first = await import('../../src/background/cache');
-    await first.cacheSet('song', ['line']);
+    await first.cacheSet('song', ['line'], 60_000);
     vi.resetModules();
     (globalThis as any).chrome.storage.local.get = async (k: string) => ({ [k]: storage.local.get(k) });
     const second = await import('../../src/background/cache');
@@ -573,6 +573,48 @@ describe('lyrics cache', () => {
     expect((await findLyrics(meta, offline, () => t))?.lines[0].text).toBe('synced');
     t += 31 * 60_000; // retried soon, not in a month
     expect((await findLyrics(meta, { lrclib: plain('unsynced') }, () => t))?.synced).toBe(true);
+  });
+
+  describe('a copy taken by an older matcher', () => {
+    // What 4.0.0 stored: no `matcher`. Its matcher took "Love Story" for "Love".
+    const storeOld = async (found: unknown) => {
+      const { lyricsKey } = await import('../../src/background/lyrics/find');
+      const { cacheSet } = await import('../../src/background/cache');
+      await cacheSet(lyricsKey(meta), { found, at: 0, complete: true }, 90 * DAY);
+    };
+    const old = { lines: [{ startMs: 1000, text: 'another song' }], synced: true, source: 'LRCLIB' };
+
+    it('is looked up again on the next play, though it is not due, and gives way to what is found now', async () => {
+      await storeOld(old);
+      const { findLyrics } = await import('../../src/background/lyrics/find');
+      let asked = 0;
+      const sources = { lrclib: async () => { asked++; return lrc('the song')(); } };
+      expect((await findLyrics(meta, sources, () => DAY))?.lines[0].text).toBe('the song');
+      await findLyrics(meta, sources, () => 2 * DAY);
+      expect(asked).toBe(1); // once: the new copy is by this matcher
+    });
+
+    it('is dropped when every source answers and none has the song', async () => {
+      await storeOld(old);
+      const { findLyrics } = await import('../../src/background/lyrics/find');
+      expect(await findLyrics(meta, { lrclib: async () => null }, () => DAY)).toBeNull();
+    });
+
+    it('stays while a source cannot be reached, and is looked up again afterwards', async () => {
+      await storeOld(old);
+      const { findLyrics } = await import('../../src/background/lyrics/find');
+      const offline = { lrclib: async () => { throw new Error('offline'); } };
+      expect((await findLyrics(meta, offline, () => DAY))?.lines[0].text).toBe('another song');
+      expect(await findLyrics(meta, { lrclib: async () => null }, () => DAY + 60_000)).toBeNull();
+    });
+
+    it('is not looked up again when it was "nothing found": a stricter matcher finds nothing again', async () => {
+      await storeOld(null);
+      const { findLyrics } = await import('../../src/background/lyrics/find');
+      let asked = 0;
+      await findLyrics(meta, { lrclib: async () => { asked++; return null; } }, () => DAY);
+      expect(asked).toBe(0);
+    });
   });
 
   it('does not keep "unreachable" as long as "none"', async () => {

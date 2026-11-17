@@ -26,7 +26,7 @@ export interface ProcessRequest {
  * tests/unit/romanizerVersion.test.ts fails when the output changes and this doesn't.
  * 6: each script in a line by its own engine; "chh" (not "chhh"); Gurmukhi addak doubles.
  */
-export const ROMANIZER_VERSION = 6;
+export const ROMANIZER_VERSION = 7;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 

@@ -79,7 +79,7 @@ const OPS: Record<string, Op> = {
       if (!(id in ids)) continue;
       listed = true;
       delete ids[id];
-      await cacheSet(list, ids);
+      await cacheSet(list, ids, 3 * 24 * 3600_000);
     }
     devLog(`dev forget ${id}: ${keys.length} entries${listed ? ', off the no-lyrics list' : ''}`);
     return { id, removed: keys, noLyricsList: listed };
@@ -129,10 +129,10 @@ const OPS: Record<string, Op> = {
     const meta = args?.meta as TrackMeta | undefined;
     if (!meta?.id) throw new Error('seedNone: no song');
     const at = Date.now();
-    await cacheSet(lyricsKey(meta), { found: null, at, complete: true });
+    await cacheSet(lyricsKey(meta), { found: null, at, complete: true }, 90 * 24 * 3600_000);
     const ids = ((await cacheGet<Record<string, number>>('no-lyrics-ids')) ?? {});
     ids[meta.id] = at;
-    await cacheSet('no-lyrics-ids', ids);
+    await cacheSet('no-lyrics-ids', ids, 3 * 24 * 3600_000);
     devLog(`dev seedNone ${meta.id}`);
     return { id: meta.id, seeded: true };
   },

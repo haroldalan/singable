@@ -19,6 +19,11 @@ const UNSYNCED_TTL = 7 * 24 * 3600_000;
 const NONE_TTL = 3 * 24 * 3600_000;
 /** A source could not be reached: try again soon. */
 const UNREACHABLE_TTL = 30 * 60_000;
+/**
+ * How long an entry stays on the device after it was last written. Longer than any of the
+ * above: lyrics past their date are still the fallback when the sources can't be reached (better()).
+ */
+export const KEEP_TTL = 90 * 24 * 3600_000;
 
 export interface LicensedLyrics { lines: LyricLine[]; synced: boolean; source: string }
 
@@ -73,7 +78,20 @@ interface Stored {
   at: number;
   /** Every source answered. */
   complete: boolean;
+  /** The matcher that took this copy (MATCH_VERSION); absent: 1. */
+  matcher?: number;
 }
+
+/**
+ * Bump when the matcher refuses copies it used to take. A copy an older matcher took is looked
+ * up again the next time its song plays, and what a complete search finds then takes its place,
+ * "nothing" included; while a source can't be reached, the copy stays (lyrics already on a
+ * device are never thrown away for a lookup that may fail). "Nothing found" needs no second
+ * look: a stricter matcher finds nothing again.
+ * 2: a title that only starts with another title is another song ("Love" / "Love Story").
+ */
+export const MATCH_VERSION = 2;
+const byCurrentMatcher = (s: Stored) => !s.found || (s.matcher ?? 1) >= MATCH_VERSION;
 
 function isFresh(s: Stored, now: number): boolean {
   const ttl = s.found ? (s.found.synced ? SYNCED_TTL : UNSYNCED_TTL) : s.complete ? NONE_TTL : UNREACHABLE_TTL;
@@ -106,7 +124,7 @@ function noteIn(list: string, id: string, on: boolean, at: number): Promise<void
     else delete ids[id];
     const keys = Object.keys(ids).sort((a, b) => ids[a] - ids[b]);
     for (const k of keys.slice(0, Math.max(0, keys.length - NONE_IDS_MAX))) delete ids[k];
-    await cacheSet(list, ids);
+    await cacheSet(list, ids, NONE_TTL);
   });
   listWrites = next.catch(() => {});
   return next;
@@ -145,12 +163,17 @@ export function findLyrics(meta: TrackMeta, sources: Sources = DEFAULT_SOURCES, 
   const key = lyricsKey(meta);
   return once(key, async () => {
     const cached = await cacheGet<Stored>(key);
-    if (cached && isFresh(cached, now())) return cached.found;
+    const trusted = !!cached && byCurrentMatcher(cached);
+    if (cached && trusted && isFresh(cached, now())) return cached.found;
     const { found, complete, instrumental } = await searchLyrics(meta, sources).catch((): SearchResult => ({ found: null, complete: false }));
-    const keep = better(found, cached?.found ?? null);
+    // An older matcher's copy gives way to a complete search; it stands in only for an incomplete one.
+    const before = cached && (trusted || !complete) ? cached.found : null;
+    const keep = better(found, before);
     // Kept older lyrics after an incomplete search: ask again soon rather than in a week.
     const at = keep && keep !== found && !complete ? now() - (keep.synced ? SYNCED_TTL : UNSYNCED_TTL) + UNREACHABLE_TTL : now();
-    await cacheSet<Stored>(key, { found: keep, at, complete });
+    // A copy kept from before keeps the matcher it was taken by.
+    const matcher = cached && keep && keep !== found ? cached.matcher ?? 1 : MATCH_VERSION;
+    await cacheSet<Stored>(key, { found: keep, at, complete, matcher }, KEEP_TTL);
     await noteNone(meta.id, !keep && complete, at);
     await noteInstrumental(meta.id, !keep && complete && !!instrumental, at);
     return keep;

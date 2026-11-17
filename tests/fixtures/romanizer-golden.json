@@ -1,5 +1,5 @@
 {
- "version": 6,
+ "version": 7,
  "outputs": {
   "Deva": [
    "mera dil tera hai",
@@ -42,11 +42,15 @@
   "Kore": [
    "saranghae neomaneul",
    "bogo sipda",
-   "oneul bam tonight"
+   "oneul bam tonight",
+   "gachi joahae",
+   "ikda eopsseo"
   ],
   "Cyrl": [
    "Tyoploe mesto",
-   "Zvyozdnaya pil"
+   "Zvyozdnaya pyl",
+   "Ty i my",
+   "Ya tebe kokhayu, yizhak"
   ],
   "Thai": [
    "chan rak thoe",

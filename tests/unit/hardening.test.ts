@@ -173,7 +173,7 @@ describe('the cache index', () => {
     vi.useFakeTimers();
     try {
       const { cacheSet } = await import('../../src/background/cache');
-      const writes = Promise.all(['a', 'b', 'c', 'd'].map((k) => cacheSet(k, k)));
+      const writes = Promise.all(['a', 'b', 'c', 'd'].map((k) => cacheSet(k, k, 60_000)));
       await vi.advanceTimersByTimeAsync(50);
       await writes;
       await vi.advanceTimersByTimeAsync(2500); // the index is saved
@@ -186,8 +186,8 @@ describe('the cache index', () => {
 
   it('adopts entries it doesn\'t list, as the oldest, and leaves what isn\'t a cache entry alone', async () => {
     const { local } = installChromeStorage();
-    local.set('orphan', { v: 1, t: 5 });
-    local.set('listed', { v: 2, t: 6 });
+    local.set('orphan', { v: 1, t: Date.now(), ttl: 60_000 });
+    local.set('listed', { v: 2, t: Date.now(), ttl: 60_000 });
     local.set('pause:google', { until: 1, strikes: 1 });
     local.set('cache-index', { listed: 6 });
     vi.useFakeTimers();
@@ -203,6 +203,47 @@ describe('the cache index', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('removes entries past their date from the device, read again or not; one written without a date leaves after 90 days', async () => {
+    // Expired entries used to go only when someone asked for them again (2026-11-17).
+    const { local } = installChromeStorage();
+    const DAY = 24 * 3600_000;
+    local.set('expired', { v: 1, t: Date.now() - 2 * DAY, ttl: DAY });
+    local.set('kept', { v: 2, t: Date.now() - 2 * DAY, ttl: 30 * DAY });
+    local.set('undated-old', { v: 3, t: Date.now() - 91 * DAY });
+    local.set('undated-recent', { v: 4, t: Date.now() - 10 * DAY });
+    local.set('pause:google', { until: 1, strikes: 1 });
+    local.set('cache-index', { expired: 1, kept: 2 });
+    vi.useFakeTimers();
+    try {
+      const { cacheGet } = await import('../../src/background/cache');
+      expect(await cacheGet('kept')).toBe(2);
+      await vi.advanceTimersByTimeAsync(2500);
+      expect([...local.keys()].sort()).toEqual(['cache-index', 'cache-swept', 'kept', 'pause:google', 'undated-recent']);
+      expect(Object.keys(local.get('cache-index') as object).sort()).toEqual(['kept', 'undated-recent']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('service health across worker restarts', () => {
+  it('keeps every service\'s last word when another is recorded by a worker that has read nothing yet', async () => {
+    // One record held them all, and a new worker's first write replaced it (2026-11-17).
+    vi.resetModules();
+    installChromeStorage();
+    const first = await import('../../src/background/health');
+    first.recordHealth('google', false, 'rate-limited');
+    first.recordHealth('ytm', true);
+    await new Promise((r) => setTimeout(r, 0));
+    vi.resetModules(); // the worker stopped; a new one starts with an empty memory
+    const second = await import('../../src/background/health');
+    second.recordHealth('lrclib', true);
+    await new Promise((r) => setTimeout(r, 0));
+    const health = await second.getHealth();
+    expect(Object.keys(health).sort()).toEqual(['google', 'lrclib', 'ytm']);
+    expect(health.google).toMatchObject({ ok: false, detail: 'rate-limited' });
   });
 });
 

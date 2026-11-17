@@ -13,10 +13,11 @@ import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 
 /**
- * Only the extension may use the server from a browser: its pages are chrome-extension://
- * (Chrome, Edge) or moz-extension:// (Firefox). A website's request is refused before any work,
- * so no page can spend the budget through its visitors' browsers. (Tools outside a browser
- * send no Origin; the daily limits are what bound them.)
+ * No website may use the server: a request from a web page's origin is refused before any
+ * work, so no page can spend the budget through its visitors' browsers. Any browser extension
+ * may (chrome-extension:// in Chrome and Edge, moz-extension:// in Firefox: this one's id is
+ * not checked, and Firefox gives every install its own), and so may tools outside a browser,
+ * which send no Origin. The daily limits per address are what bound both.
  */
 export function originAllowed(origin: string | null): boolean {
   return origin === null || /^(chrome-extension|moz-extension):\/\/[a-z0-9-]+$/i.test(origin);

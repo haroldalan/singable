@@ -3,6 +3,16 @@
 All notable changes to Spotify Karaoke are documented here.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+- **Korean romanized as it is sung**: the sound changes between syllables were left out ("gati", "johahae", "ilda"); now "gachi", "joahae", "ikda".
+- **Russian ы**: written "y" ("ty", "vykhodila"), no longer "i" like и.
+- **Another song's lyrics for a song Spotify has none for**: a title that only starts with the song's title ("Love" / "Love Story") is no longer taken for it. Lyrics an earlier version found are looked up again the next time their song plays, and kept if a source can't be reached.
+- **Stored entries leave the device when they expire**, within a day, whether or not they are read again; lyrics found for a song are kept at most 90 days after they were last looked up.
+- **The popup's service status** no longer loses services after the extension has been idle.
+- Lyrics reports from Spotify's page are checked like every other message before the extension acts on them.
+
 ## [4.0.0] — 2026-11-11
 
 A rebuild from a clean slate. Spotify's lyrics view is no longer replaced or redrawn: the extension changes the lyrics Spotify receives and how each line's text is drawn, so Spotify's own highlighting, scrolling, click-to-seek, layouts and colours keep working, and Spotify changes break far less. Settings carry over from 3.x.

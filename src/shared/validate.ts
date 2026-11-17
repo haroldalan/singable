@@ -1,6 +1,7 @@
 // Shape checks for what the page script sends. The page world is Spotify's: anything there
 // can post messages, so the content script accepts only well-formed, bounded requests.
 import type { TrackMeta } from './types';
+import type { PageEvents } from '../page/channel';
 
 const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const strs = (v: unknown, n: number, max: number): v is string[] => Array.isArray(v) && v.length <= n && v.every((x) => str(x, max));
@@ -37,3 +38,30 @@ export function isNativeRequest(v: unknown): v is NativeRequestShape {
     typeof r.synced === 'boolean'
   );
 }
+
+const ID = /^[0-9A-Za-z]{22}$/;
+const KINDS = ['spotify', 'found', 'restored', 'upgraded'];
+
+/**
+ * The check for each report from the page. Typed over PageEvents: a report added there without
+ * a check here does not compile, so nothing from the page reaches the extension unchecked.
+ */
+export const EVENT_OK: { [K in keyof PageEvents]: (v: unknown) => v is PageEvents[K] } = {
+  meta: isTrackMeta,
+  lyrics: (v): v is PageEvents['lyrics'] => {
+    const l = v as PageEvents['lyrics'];
+    return (
+      !!l && typeof l === 'object' && typeof l.id === 'string' && ID.test(l.id) &&
+      strs(l.lines, 2000, 1000) &&
+      (l.language === null || str(l.language, 20)) &&
+      str(l.source, 200) &&
+      (l.kind === undefined || KINDS.includes(l.kind))
+    );
+  },
+  missing: (v): v is PageEvents['missing'] => {
+    const m = v as PageEvents['missing'];
+    return !!m && typeof m === 'object' && typeof m.id === 'string' && ID.test(m.id) && typeof m.found === 'boolean';
+  },
+  error: (v): v is string => str(v, 2000),
+  alive: (v): v is null => v === null,
+};

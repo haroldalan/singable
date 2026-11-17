@@ -117,7 +117,8 @@ page (MAIN world, document_start)        content (isolated world)            bac
   hosts in `host_permissions` unless told not to: the listener's YouTube sign-in went out with
   the requests made as YouTube Music's Android app until 2026-11-14 (seen in the test profile).
 - A copy of a song's lyrics from elsewhere is found by title, artist and length
-  (`lyrics/match.ts`: artists compared as whole names, never as letters inside another name),
+  (`lyrics/match.ts`: artists compared as whole names, never as letters inside another name;
+  titles by their names, so one that only starts with another is another song),
   and checked against Spotify's own words wherever Spotify has any: line by line for a copy in
   the song's own script (`lyrics/native.ts`), as a whole text for a synced copy of unsynced
   lyrics (`shared/sameLyrics.ts`). Only a song Spotify has nothing for rests on the match alone.

@@ -4,7 +4,7 @@
 
 # Spotify Karaoke
 
-**Romanized and translated lyrics for every song on Spotify's web player — plus the original script restored, and lyrics Spotify doesn't have.**
+**Romanized and translated lyrics in Spotify's web player — plus the original script restored, and lyrics Spotify doesn't have.**
 
 Free and open source · Chrome · Edge · Firefox · No account, no tracking
 

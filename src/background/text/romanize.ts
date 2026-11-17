@@ -5,8 +5,8 @@
 // Hebrew, ...), and for Japanese lines the dictionary can't read. Generic transliteration
 // is the last resort.
 import { pinyin } from 'pinyin-pro';
-import { romanize as romanizeHangul } from '@romanize/korean';
-import CyrillicToTranslit from 'cyrillic-to-translit-js';
+import { romanize as romanizeHangul } from 'es-hangul';
+import { romanizeCyrillic } from './cyrillic';
 import { romanize as romanizeTamil } from 'tamil-romanizer';
 import { transliterate } from 'transliteration';
 import { charScript, lineHas, type Script } from '../../shared/scripts';
@@ -16,9 +16,6 @@ import { romanizeThaiLine } from './thai';
 
 /** Scripts Google romanizes better than any local engine we have. */
 export const GOOGLE_PREFERRED = new Set<Script>(['Arab', 'Hebr', 'Laoo', 'Khmr', 'Mymr', 'Sinh', 'Ethi']);
-
-const ru = new CyrillicToTranslit();
-const uk = new CyrillicToTranslit({ preset: 'uk' });
 
 function stripMarks(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036F]/g, '').normalize('NFC');
@@ -58,7 +55,7 @@ async function localLines(lines: string[], script: Script, deps: RomanizeDeps): 
       // The library throws on anything outside its ranges (emoji, "…"): romanize Hangul runs only.
       return lines.map((l) => l.replace(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+/g, (run) => romanizeHangul(run)));
     case 'Cyrl':
-      return lines.map((l) => (/[\u0454\u0457\u0456\u0491\u0404\u0407\u0406\u0490]/.test(l) ? uk : ru).transform(l));
+      return lines.map((l) => romanizeCyrillic(l));
     case 'Taml':
       return lines.map((l) => romanizeTamil(l));
     case 'Thai':
