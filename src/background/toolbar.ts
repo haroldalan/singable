@@ -1,0 +1,69 @@
+// The toolbar button. On a Spotify tab it opens the popup; anywhere else it goes to Spotify:
+// the tab that is playing, else the one used last, else a new one.
+//
+// The manifest declares no popup (wxt.config.ts removes it), so a click reaches onClicked.
+// A Spotify tab is given the popup as a setting of that tab alone, which the browser drops by
+// itself when the tab loads another page. Nothing here watches other tabs: no "tabs"
+// permission (a new permission would switch the extension off for everyone until they agree
+// to it) and no listener that wakes the background on every page load in the browser. The
+// Spotify tab is known because it talks to us: every request from one marks it again, so a
+// tab that lost the setting (a reload, back from another site) has it back by the next song.
+// A click that still finds a Spotify tab without it sets it and opens the popup itself.
+
+export const SPOTIFY_TABS = 'https://open.spotify.com/*';
+const SPOTIFY = 'https://open.spotify.com/';
+/** The popup's page (entrypoints/popup). */
+const POPUP = 'popup.html';
+
+type Tab = Partial<Pick<chrome.tabs.Tab, 'id' | 'windowId' | 'audible' | 'url'>> & { lastAccessed?: number };
+
+const isSpotify = (url?: string) => !!url?.startsWith(SPOTIFY);
+
+/** The Spotify tab to go to: one that is playing, else the one used last. */
+export function spotifyTabToShow<T extends Tab>(tabs: T[]): T | null {
+  const usable = tabs.filter((t) => t.id !== undefined);
+  const rank = (t: T) => (t.audible ? 1e15 : 0) + (t.lastAccessed ?? 0);
+  return usable.reduce<T | null>((best, t) => (!best || rank(t) > rank(best) ? t : best), null);
+}
+
+/** Tab id -> the document last marked (Chrome names each loaded page; Firefox doesn't). */
+const marked = new Map<number, string>();
+
+/** A Spotify tab sent a request: the toolbar button opens the popup there. */
+export function markSpotifyTab(sender: chrome.runtime.MessageSender): void {
+  const id = sender.tab?.id;
+  if (id === undefined || !isSpotify(sender.tab?.url ?? sender.url)) return;
+  const doc = (sender as { documentId?: string }).documentId;
+  // Once per loaded page where the browser tells pages apart; otherwise every time (it is cheap).
+  if (doc && marked.get(id) === doc) return;
+  if (doc) marked.set(id, doc);
+  void chrome.action.setPopup({ tabId: id, popup: POPUP }).catch(() => { marked.delete(id); });
+}
+
+async function clicked(tab: chrome.tabs.Tab): Promise<void> {
+  if (tab.id !== undefined && isSpotify(tab.url)) {
+    // A Spotify tab the popup wasn't set on yet (it hasn't said anything since it loaded).
+    // Not awaited one after the other: Firefox opens a popup only while the click is being
+    // handled. If the popup can't be opened from here, the next click opens it.
+    const set = chrome.action.setPopup({ tabId: tab.id, popup: POPUP });
+    const open = chrome.action.openPopup?.();
+    await Promise.allSettled([set, open]);
+    return;
+  }
+  const tabs = await chrome.tabs.query({ url: SPOTIFY_TABS });
+  const go = spotifyTabToShow(tabs);
+  if (go?.id === undefined) {
+    await chrome.tabs.create({ url: SPOTIFY });
+    return;
+  }
+  await chrome.tabs.update(go.id, { active: true });
+  // In another window (or Spotify installed as an app): that window comes forward.
+  if (go.windowId !== undefined && go.windowId !== tab.windowId) await chrome.windows.update(go.windowId, { focused: true });
+}
+
+export function startToolbar(): void {
+  chrome.action.onClicked.addListener((tab) => {
+    void clicked(tab).catch((e) => console.warn('[spotify-karaoke] toolbar button:', e));
+  });
+  chrome.tabs.onRemoved.addListener((id) => { marked.delete(id); });
+}

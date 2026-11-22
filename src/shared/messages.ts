@@ -54,11 +54,12 @@ export async function call<M extends Method>(method: M, params: Params<M>): Prom
 
 type Handlers = { [M in Method]: (params: Params<M>) => Promise<Result<M>> | Result<M> };
 
-/** Background side. */
-export function serve(handlers: Handlers): void {
-  chrome.runtime.onMessage.addListener((msg: unknown, _sender, sendResponse) => {
+/** Background side. `heard`: told who sent each request (e.g. which tab is a Spotify tab). */
+export function serve(handlers: Handlers, heard?: (sender: chrome.runtime.MessageSender) => void): void {
+  chrome.runtime.onMessage.addListener((msg: unknown, sender, sendResponse) => {
     const req = msg as Request | undefined;
     if (!req?.sk || typeof req.method !== 'string' || !Object.hasOwn(handlers, req.method)) return false;
+    heard?.(sender);
     const fn = handlers[req.method] as (p: unknown) => unknown;
     Promise.resolve()
       .then(() => fn(req.params))

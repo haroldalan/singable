@@ -12,8 +12,7 @@ import { aiLookup, aiTranslate } from './text/ai';
 import { installHeaderRules } from './net';
 import { DEVKIT } from '../devkit/protocol';
 import { logged, serveDevkitBackground } from '../devkit/background';
-
-const SPOTIFY_TABS = 'https://open.spotify.com/*';
+import { SPOTIFY_TABS, markSpotifyTab, startToolbar } from './toolbar';
 
 /**
  * Spotify tabs open when the extension is installed or updated get the scripts now, not at
@@ -67,7 +66,9 @@ export function startBackground(): void {
     },
     status: () => ({ version: chrome.runtime.getManifest().version }),
   };
-  serve(DEVKIT ? logged(handlers) : handlers);
+  // Every request from a Spotify tab also tells the toolbar button it is one (toolbar.ts).
+  serve(DEVKIT ? logged(handlers) : handlers, markSpotifyTab);
+  startToolbar();
   if (DEVKIT) {
     serveDevkitBackground({
       health: async () => ({ sources: await getHealth(), googleBlockedUntil: googleBlockedUntil(), headerRules: (globalThis as { __skRules?: string }).__skRules ?? 'pending' }),

@@ -20,6 +20,13 @@ export default defineConfig({
     // server/: the translation server, not part of the extension.
     excludeSources: ['.live/**', '.output/**', 'tools/probe/**', 'assets/**', '.env*', 'server/**'],
   },
+  hooks: {
+    // The toolbar button has no popup of its own: a click goes to Spotify, and only a Spotify
+    // tab is given the popup (src/background/toolbar.ts). The popup's page is still built.
+    'build:manifestGenerated': (_wxt, manifest) => {
+      delete manifest.action?.default_popup;
+    },
+  },
   // Same names as the published listings, so updates land on them.
   manifest: ({ browser, mode }) => ({
     // Dev kit builds say so in chrome://extensions (see src/devkit/protocol.ts).

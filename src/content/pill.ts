@@ -132,15 +132,20 @@ export class Pill {
   /**
    * `mode` is the mode in effect for this song, `modes` the ones that change something for
    * it (a Latin-script song has nothing to romanize: Original and Translated only).
+   * `captionAlone`: the caption shows even where the switcher doesn't (`visible` false).
    */
-  update(o: { mode: Mode; modes: Mode[]; visible: boolean; anchor: Anchor | null; container?: Element | null; busy: boolean; caption?: string }) {
+  update(o: { mode: Mode; modes: Mode[]; visible: boolean; anchor: Anchor | null; container?: Element | null; busy: boolean; caption?: string; captionAlone?: boolean }) {
     for (const [m, b] of this.buttons) {
       b.setAttribute('aria-pressed', String(m === o.mode));
       b.hidden = !o.modes.includes(m);
     }
     this.switcherCapsule.classList.toggle('busy', o.busy);
     this.switcherCaption.textContent = o.caption ?? '';
-    const show = o.visible && !!o.anchor && isFullView(o.anchor);
+    // The caption says why something asked for isn't on screen: it shows without the switcher
+    // too (hidden in the popup, or by all three lines), in the switcher's spot.
+    const alone = !o.visible && !!o.captionAlone && !!o.caption;
+    this.switcherCapsule.hidden = alone;
+    const show = (o.visible || alone) && !!o.anchor && isFullView(o.anchor);
     if (show) {
       this.mount(o.container ?? null);
       place(this.switcher, o.anchor!, this.host);

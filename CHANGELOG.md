@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Lines that are about to change say so**: while a song is being romanized or translated, a band of light crosses the main line of each line that will change, until it does. It starts after a third of a second, so a song that is ready at once shows nothing; with reduced motion on, the line dims instead.
+- **The toolbar button goes to Spotify**: clicked on any other tab, it brings up the Spotify tab that is playing (else the one used last), or opens Spotify when no tab has it. On a Spotify tab it opens the popup as before. No new permissions.
+
+### Changed
+- **"Translation isn’t available right now"** shows on the lyrics even when the switcher is hidden (in the popup, or by all three lines), and no longer while another attempt is being made or once the AI's translation is on screen.
+
 ### Fixed
 - **Korean romanized as it is sung**: the sound changes between syllables were left out ("gati", "johahae", "ilda"); now "gachi", "joahae", "ikda".
 - **Russian ы**: written "y" ("ty", "vykhodila"), no longer "i" like и.

@@ -42,6 +42,30 @@ ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="c"]) > *,
 ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="a"])::before,
 ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="b"])::after { display: none !important; }
 ${L}[data-sk-dir="ltr"] { direction: ltr; text-align: start; }
+/* A line that is about to change (its song is being romanized or translated): a band of
+   light crosses its main line until it does, so nobody is left wondering whether anything is
+   coming. Only lines that will change, and only their main line: what is beneath stays still.
+   A mask, not a colour: the line keeps the colour Spotify gives it (sung, current, to come),
+   whatever the song's background. It starts after a moment and has no effect before that:
+   most songs are ready sooner (a cached song at once), and theirs would only be a flicker. */
+${L}[data-sk-wait]:not([data-sk-big]) > *,
+${L}[data-sk-wait][data-sk-big="c"] > *,
+${L}[data-sk-wait][data-sk-big="a"]::before,
+${L}[data-sk-wait][data-sk-big="b"]::after { mask-size: 300% 100%; animation: sk-wait 1.4s ease-in-out 0.3s infinite; }
+@keyframes sk-wait {
+  from { mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.5)); mask-position: 125% 0; }
+  to { mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.5)); mask-position: -25% 0; }
+}
+/* Reduced motion: the line dims while it waits, and nothing moves. */
+@keyframes sk-wait-still {
+  from, to { mask-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ${L}[data-sk-wait]:not([data-sk-big]) > *,
+  ${L}[data-sk-wait][data-sk-big="c"] > *,
+  ${L}[data-sk-wait][data-sk-big="a"]::before,
+  ${L}[data-sk-wait][data-sk-big="b"]::after { animation: sk-wait-still 1s linear 0.3s infinite; }
+}
 /* The browser's own scroll anchoring holds the top visible line when ours change height; the
    line that must hold still is the one being sung (see holdLine in view.ts). */
 ${L} { overflow-anchor: none; }
@@ -153,7 +177,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-still'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

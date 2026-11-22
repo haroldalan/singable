@@ -363,10 +363,13 @@ export async function startContent(): Promise<void> {
       ? /rate-limit/i.test(st.translateError) ? 'Translations paused for a few minutes' : 'Translation isn’t available right now'
       : undefined;
     const sw = switchFor(lastView.song, settings);
+    const onLyrics = lastView.lineCount > 0 && lyricsViewOpen();
     pill.update({
       mode: sw?.mode ?? settings.mode,
       modes: sw?.modes ?? ALL_MODES,
-      visible: settings.showPill && !!sw && lastView.lineCount > 0 && lyricsViewOpen(),
+      visible: settings.showPill && !!sw && onLyrics,
+      // A translation that can't be had is said wherever the lyrics are, switcher or not.
+      captionAlone: onLyrics,
       anchor: lastView.anchor,
       container: lastView.container,
       busy: st.pending,

@@ -80,7 +80,14 @@ page (MAIN world, document_start)        content (isolated world)            bac
   so song changes are instant. Lines on screen that we have never seen are collected
   from the DOM and processed as a group (the fallback, never the main path).
 - `src/background/`: everything slow or heavy: network lookups, the Japanese
-  dictionary, translation, caches in `storage.local`.
+  dictionary, translation, caches in `storage.local`. Also the toolbar button
+  (`toolbar.ts`): the manifest declares no popup, a click away from Spotify goes to the
+  Spotify tab (or opens one), and a Spotify tab is given the popup as a setting of that tab
+  alone, each time it sends the background a request. No "tabs" permission, no listener on
+  other tabs.
+- Waiting: `LineStore.status` is the one place that says where a song stands (on its way,
+  can't be had, nothing to say); the lines (`data-sk-wait`, drawn by `decorate.ts`), the
+  switcher's pulse and the caption all read it.
 - `src/shared/`: types, the message protocol (one typed table), settings.
 - `server/`: the translation server, a Cloudflare Worker and one Durable Object (its own
   package). As a song's lyrics load, the background (`src/background/text/ai.ts` aiLookup)

@@ -259,14 +259,27 @@ export class LineStore {
     this.changed();
   }
 
-  /** Whether this song still waits for what the current settings need. */
-  status(song: Song | null): { pending: boolean; translateError?: string } {
-    if (!song) return { pending: false };
+  /**
+   * Where a song stands against what the current settings show, for everything on the page
+   * that says so (the lines, the switcher, the caption). One of three, never two at once:
+   * something is on its way (`romanizing`, `translating`), or the translation can't be had
+   * (`translateError`), or there is nothing to say.
+   * - `translating`: no translation of the song is on screen yet and one has been asked for,
+   *   from the server (does it have the song?), Google or the AI. Not while the AI's version
+   *   is on its way to replace Google's: a translation is on screen then.
+   * - `translateError`: only when nothing is on screen and nothing is on its way (a failed
+   *   attempt being made again is `translating`).
+   */
+  status(song: Song | null): { pending: boolean; romanizing: boolean; translating: boolean; translateError?: string } {
+    if (!song) return { pending: false, romanizing: false, translating: false };
     const want = this.wants();
     const t = want.translateTo;
-    const aiShown = !!t && this.settings.aiTranslations && song.aiState[t] === 'done' && !!song.ai[t];
-    const pending = (want.romanize && song.romanizeState === 'pending') || (!!t && song.translateState[t] === 'pending' && !aiShown);
-    return { pending, translateError: song.translateError };
+    const aiOn = this.settings.aiTranslations;
+    const shown = !!t && (!!song.translated[t] || (aiOn && song.aiState[t] === 'done' && !!song.ai[t]));
+    const translating = !!t && !shown && (song.translateState[t] === 'pending' || !!song.deciding || (aiOn && song.aiState[t] === 'pending'));
+    const romanizing = want.romanize && song.romanizeState === 'pending';
+    const failed = !!t && !shown && !translating && song.translateState[t] === 'failed';
+    return { pending: romanizing || translating, romanizing, translating, ...(failed && song.translateError ? { translateError: song.translateError } : {}) };
   }
 
   private indexSong(song: Song) {
@@ -414,6 +427,7 @@ export class LineStore {
     const had = song.aiState[target];
     if (had !== undefined && !(retry && had === 'failed')) return;
     song.aiState[target] = 'pending';
+    this.changed();
     this.ai({ lines: song.lines, language: song.language, target }).then(
       (r) => {
         if (r.translated && r.translated.length === song.lines.length) {
@@ -425,7 +439,10 @@ export class LineStore {
         song.aiState[target] = r.translated || !r.retry ? 'done' : 'failed';
         this.changed();
       },
-      () => { song.aiState[target] = 'failed'; },
+      () => {
+        song.aiState[target] = 'failed';
+        this.changed();
+      },
     );
   }
 }

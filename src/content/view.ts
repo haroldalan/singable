@@ -137,8 +137,12 @@ export class View {
         const area = rect ? rect.width * rect.height : 0;
         if (!main || area > main.area) main = { song, line: visible, area };
       }
+      // What the song still waits for: the lines it will change say so (STYLE's data-sk-wait).
+      const st = this.store.status(song);
+      const waits: boolean[] = [];
       const next = els.map((_, i) => {
         const r = song ? this.store.resolve(song, texts[i]) : null;
+        waits[i] = !!r && willChange(r.original, st);
         return r ? decoration(r.original, r.info, this.settings, r.aliased) : NONE;
       });
       // Lines are about to change height (a mode switch, a translation arriving, a list we
@@ -155,6 +159,7 @@ export class View {
         // (Spotify's own clock ticks), and writing the same value again is still a change to
         // the page (seven writes a second on the sidebar's card, seen 2026-11-14).
         if (el.hasAttribute('data-sk-compact') !== compact) el.toggleAttribute('data-sk-compact', compact);
+        if (el.hasAttribute('data-sk-wait') !== waits[i]) el.toggleAttribute('data-sk-wait', waits[i]);
         apply(el, next[i]);
         this.seen.add(el);
       });
@@ -232,6 +237,17 @@ function onScreen(el: Element): boolean {
 }
 
 const HAS_WORDS = /\p{L}/u;
+/** A letter of a script other than Latin: what a romanization changes. */
+const NOT_LATIN = /(?!\p{Script=Latin})\p{L}/u;
+
+/**
+ * Whether what the song waits for will change this line: a translation, any line with words;
+ * a romanization, a line with letters to romanize. A line that will stay as it is (a "♪", an
+ * English line in a Korean song being romanized) never looks as if it were waiting.
+ */
+export function willChange(original: string, st: { romanizing: boolean; translating: boolean }): boolean {
+  return (st.translating && HAS_WORDS.test(original)) || (st.romanizing && NOT_LATIN.test(original));
+}
 
 /**
  * The line Spotify highlights: the last one before the run of lines still to come (Spotify
