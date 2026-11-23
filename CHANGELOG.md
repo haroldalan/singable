@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - **Korean romanized as it is sung**: the sound changes between syllables were left out ("gati", "johahae", "ilda"); now "gachi", "joahae", "ikda". Common words keep their plain spelling: 없어 is "eopseo", 필요해 "piryohae", 연인 "yeonin", 꿈인가 "kkuminga" (a library added sounds that aren't sung: "eopsseo", "pillyohae", "yeonnin", "kkumninga").
+- **Japanese**: a small っ inside a word is no longer spelled out ("natcha", "patto"; they were "natsu cha", "patsu to"); 実は, 本当は, では and こんにちは end in "wa" ("hontouha" before); a long katakana o is "oo" ("hiiroo", "koohii"; "hiirou", "kouhii" before); ん before b, m and p is "n", as lyrics are written ("zenbu", "unmei", "senpai"); 身体 is "karada".
 - **Russian ы**: written "y" ("ty", "vykhodila"), no longer "i" like и.
 - **Serbian, Macedonian, Bulgarian, Belarusian, Kazakh, Kyrgyz and Mongolian**: each read by its own letters ("Ljubav je njena", "Qazaqstan"); their letters used to stay in Cyrillic, and Bulgarian's ъ was dropped. A song is read as one language throughout.
 - **Another song's lyrics for a song Spotify has none for**: a title that only starts with the song's title ("Love" / "Love Story") is no longer taken for it. Lyrics an earlier version found are looked up again the next time their song plays, and kept if a source can't be reached.

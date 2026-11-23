@@ -205,9 +205,8 @@ replacing the old ones:
    (`screenshot-1-kpop-three-lines.png`)
 2. **"Romanized the way it's sung."** A Korean song romanized, Hangul beneath.
    (`screenshot-2-korean-romanized.png`)
-3. **"In your language, not only English."** The same song translated into Indonesian or Spanish.
-   **Not captured yet**: it needs a session on Spotify with the translation language changed.
-   Until then the store has four screenshots.
+3. **"In your language, not only English."** The same song translated into Indonesian.
+   (`screenshot-3-your-language.png`)
 4. **"J-pop and anime too."** A Japanese song romanized. (`screenshot-4-jpop.png`)
 5. **"And every other script."** A Tamil song with all three lines. (`screenshot-5-every-script.png`)
 6. **"Your songs in their own script."** A Hindi song restored to Devanagari (Firefox only;

@@ -51,6 +51,37 @@ describe('Japanese: words, not morphemes', () => {
     ]))).toBe('chitte iku');
   });
 
+  it('carries a small っ into the next morpheme, and drops one that ends a word', () => {
+    // "natsu cha", "patsu to", "etsu" until 2026-11-23.
+    expect(romanizeJapaneseTokens(tok([['なっ', '動詞', '自立', 'なる', 'ナッ'], ['ちゃ', '助詞', '副助詞', 'ちゃ', 'チャ'], ['嫌', '名詞', '形容動詞語幹', '嫌', 'イヤ']]))).toBe('natcha iya');
+    expect(romanizeJapaneseTokens(tok([['パッ', '名詞', '一般', 'パッ', 'パッ'], ['と', '助詞', '格助詞', 'と', 'ト'], ['見', '名詞', '一般', '見', 'ミ']]))).toBe('patto mi');
+    expect(romanizeJapaneseTokens(tok([['えっ', '感動詞', '*', 'えっ', 'エッ']]))).toBe('e');
+  });
+
+  it('reads the は that ends 実は, 本当は, では and こんにちは as "wa"', () => {
+    // "jitsuha", "hontouha", "deha", "konnichiha" until 2026-11-23.
+    expect(romanizeJapaneseTokens(tok([['実は', '副詞', '一般', '実は', 'ジツハ'], ['僕', '名詞', '代名詞', '僕', 'ボク']]))).toBe('jitsu wa boku');
+    expect(romanizeJapaneseTokens(tok([['本当は', '副詞', '一般', '本当は', 'ホントウハ'], ['ね', '助詞', '終助詞', 'ね', 'ネ']]))).toBe('hontou wa ne');
+    expect(romanizeJapaneseTokens(tok([['では', '接続詞', '*', 'では', 'デハ'], ['また', '副詞', '助詞類接続', 'また', 'マタ']]))).toBe('de wa mata');
+    expect(romanizeJapaneseTokens(tok([['こんにちは', '感動詞', '*', 'こんにちは', 'コンニチハ'], ['世界', '名詞', '一般', '世界', 'セカイ']]))).toBe('konnichiwa sekai');
+    expect(romanizeJapaneseTokens(tok([['こんばんは', '感動詞', '*', 'こんばんは', 'コンバンハ']]))).toBe('konbanwa');
+    // A noun that ends in は keeps it, and laughter is not the particle.
+    expect(romanizeJapaneseTokens(tok([['いろは', '名詞', '一般', 'いろは', 'イロハ']]))).toBe('iroha');
+    expect(romanizeJapaneseTokens(tok([['あ', '感動詞', '*', 'あ', 'ア'], ['は', '助詞', '係助詞', 'は', 'ハ'], ['は', '助詞', '係助詞', 'は', 'ハ']]))).toBe('ahaha');
+  });
+
+  it('writes ん before b, m and p as "n", and a long katakana o as "oo"', () => {
+    // "zembu", "ummei", "sempai", "hiirou", "kouhii" until 2026-11-23.
+    expect(romanizeJapaneseTokens(tok([['全部', '名詞', '副詞可能', '全部', 'ゼンブ'], ['運命', '名詞', '一般', '運命', 'ウンメイ'], ['先輩', '名詞', '一般', '先輩', 'センパイ']]))).toBe('zenbu unmei senpai');
+    expect(romanizeJapaneseTokens(tok([['今夜', '名詞', '副詞可能', '今夜', 'コンヤ'], ['本気', '名詞', '一般', '本気', 'ホンキ']]))).toBe("kon'ya honki");
+    expect(romanizeJapaneseTokens(tok([['ヒーロー', '名詞', '一般', 'ヒーロー', 'ヒーロー'], ['コーヒー', '名詞', '一般', 'コーヒー', 'コーヒー'], ['ストーリー', '名詞', '一般', 'ストーリー', 'ストーリー']]))).toBe('hiiroo koohii sutoorii');
+    expect(romanizeJapaneseTokens(tok([['東京', '名詞', '固有名詞', '東京', 'トウキョウ'], ['大きい', '形容詞', '自立', '大きい', 'オオキイ'], ['ケーキ', '名詞', '一般', 'ケーキ', 'ケーキ']]))).toBe('toukyou ookii keeki');
+  });
+
+  it('reads 身体 as it is sung', () => {
+    expect(romanizeJapaneseTokens(tok([['この', '連体詞', '*', 'この', 'コノ'], ['身体', '名詞', '一般', '身体', 'シンタイ']]))).toBe('kono karada');
+  });
+
   it('joins てる and ば, keeps でしょう apart, joins noun suffixes, keeps punctuation', () => {
     expect(romanizeJapaneseTokens(tok([['愛し', '動詞', '自立', '愛す', 'アイシ'], ['てる', '動詞', '非自立', 'てる', 'テル']]))).toBe('aishiteru');
     expect(romanizeJapaneseTokens(tok([

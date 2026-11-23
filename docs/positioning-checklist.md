@@ -21,10 +21,9 @@ Branch: `positioning-singable`. Ships with the store update already pending, nev
 - [x] **The same two lines in Indonesian, Spanish and Brazilian Portuguese** (`_locales`), about a
       fifth of the listing's visitors. Spanish opens "Canta con Singable", which ties the name to
       "sing" (see "The name in Spanish" below).
-- [ ] **README**: tagline "Sing along to K-pop on Spotify"; the opening about one listener; features
-      in the order all three lines, romanized, translated, then the rest. **Waiting on the owner**:
-      the working tree's README was put back to its "Spotify Karaoke" text on 2026-11-23 (the same
-      text as commit c05ca5e) and not committed; rewriting it replaces that.
+- [x] **README**: tagline "Sing along to K-pop on Spotify"; the opening about one listener; features
+      in the order all three lines, romanized, translated, then the rest; its images of all three
+      lines and of a translation are now a K-pop song (the Tamil one moved to "Every other script").
 - [x] **llms.txt, index.md, _config.yml, package.json**: the same first sentence.
 - [x] **PROBLEM.md**: who it is for, as rings (K-pop, then J-pop and anime, then everyone else).
 - [x] **docs/store-listing.md**: title, summary, description, screenshot order and captions for
@@ -33,22 +32,35 @@ Branch: `positioning-singable`. Ships with the store update already pending, nev
 - [x] **Banner, tile, marquee, social preview**: the new tagline; Korean and Japanese first.
 - [x] **Screenshots 1, 2, 4 and 5** in the new order with the new captions, from captures already
       taken (`../store-assets-singable/`; the earlier images are in `previous/`).
-- [ ] **Screenshot 3**, "In your language, not only English": a K-pop song translated into
-      Indonesian or Spanish. Needs a session on Spotify. The README's images of all three lines
-      and of a translation are Tamil and Telugu songs: K-pop captures for those in the same session.
+- [x] **Screenshot 3**, "In your language, not only English": a K-pop song translated into
+      Indonesian, captured in the test Chrome. All five store screenshots are ready.
 - [x] **Korean romanization checked on real songs, and its engine replaced**: 1,230 words from 23
       K-pop songs (LRCLIB). The library wrote 없어 "eopsseo", 필요해 "pillyohae", 연인 "yeonnin",
       꿈인가 "kkumninga", 확인 "hwakgin": sounds that aren't sung, in some of the commonest words of
       lyrics. Korean is now romanized by our own engine (src/background/text/korean.ts,
       tests/unit/korean.test.ts); it differs from the library on 35 of the 1,230 words, each read
       and each a correction. ROMANIZER_VERSION is 8, so cached lines are made again.
-- [ ] **Japanese romanization checked on real songs**: not done. It needs the dictionary
-      (17 MB, loaded from a CDN in the browser) set up outside the browser, or a session on Spotify.
+- [x] **Japanese romanization checked on real songs**: 124 common words and 1,063 phrases from
+      20 J-pop and anime songs (LRCLIB), run through the extension's own worker in the test Chrome.
+      Fixed: a small っ between two parts of a word ("natsu cha" → "natcha", "patsu to" → "patto")
+      and at a word's end ("etsu" → "e"); the は of 実は, 本当は, では, こんにちは ("jitsuha",
+      "hontouha" → "jitsu wa", "hontou wa", "konnichiwa"); a long katakana o ("hiirou", "kouhii" →
+      "hiiroo", "koohii"); ん before b, m, p as fans write it ("zembu", "ummei", "sempai" → "zenbu",
+      "unmei", "senpai"); 身体 "karada". Left as they are: readings the dictionary picks wrongly
+      for a few words with two readings (降り止む "ori yamu", 輩 "tomogara", 真っ新 "masshin"), and
+      15 of the 1,063 phrases have a rare kanji the dictionary can't read (Google reads those in
+      the extension).
 - [x] **CHANGELOG**: the new description under Unreleased.
-- [x] Build for Chrome, Firefox and Edge; unit tests (441); typecheck; Mozilla's checker (0 errors,
-      the 1 known warning). Not yet loaded in a browser: the name now comes from `_locales`.
+- [x] Build for Chrome, Firefox and Edge; unit tests (445); typecheck; Mozilla's checker (0 errors,
+      the 1 known warning). The dev kit build ran in the test Chrome (romanizing, translating into
+      Indonesian, all three lines). The store builds' name from `_locales` is seen first in the
+      Firefox test build below.
 
 ## For the owner (outside the repository)
+
+- [ ] **Test for a few days in your everyday Firefox**: the test build is signed with your own
+      Mozilla key (docs/development.md, "A test build in your everyday Firefox"); switch the store
+      version off meanwhile. Everything below waits for that.
 
 - [ ] Paste the new listings and images into the Chrome, Edge and Firefox dashboards, with the
       store update.
