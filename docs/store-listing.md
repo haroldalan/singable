@@ -2,8 +2,9 @@
 
 What to paste into each store's dashboard with the next store update. The store ids don't change,
 so users, ratings and reviews stay. The positioning behind the words is in
-[positioning-checklist.md](positioning-checklist.md): Indian songs first, then K-pop and J-pop;
-romanization first, then translation, then the real script.
+[positioning-checklist.md](positioning-checklist.md): K-pop and J-pop first (that's who uses it
+today: the US, Indonesia and the Philippines lead), then Indian songs; romanization first, then
+translation, then the real script.
 
 ## Chrome Web Store and Edge Add-ons
 
@@ -13,26 +14,26 @@ romanization first, then translation, then the real script.
 
 **Summary** (from the manifest, 127 of 132 characters):
 
-> Spotify lyrics in letters you can sing and words you understand, the real script restored: Indian songs, K-pop, J-pop and more.
+> Spotify lyrics in letters you can sing and words you understand, the real script restored: K-pop, J-pop, Indian songs and more.
 
 **Description:**
 
 > Every song, singable.
 >
-> Love a Tamil song but speak Hindi? A Telugu hit you can't read a word of? A K-pop chorus you can only
-> hum? Spotify shows Indian songs in English letters, spelled every which way, and K-pop or J-pop in a
-> script you may not read at all. Singable fixes that inside Spotify's own lyrics view, line by line as
-> the song plays.
+> A K-pop chorus you can only hum? A J-pop song you can't read? A Tamil hit when you speak Hindi?
+> Spotify shows Korean and Japanese in scripts you may not read, and Indian songs in English letters,
+> spelled every which way. Singable fixes that inside Spotify's own lyrics view, line by line as the
+> song plays.
 >
 > ROMANIZED: SING ALONG IN ANY SCRIPT
 > Every line in Latin letters you can sing, with the original beneath it. Spelled the way fans write
-> lyrics, not like a dictionary. Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi, Bengali and the
-> other Indian languages; Korean; Japanese, read word by word as it's sung; Chinese pinyin; Russian,
+> lyrics, not like a dictionary. Korean; Japanese, read word by word as it's sung; Chinese pinyin;
+> Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi, Bengali and the other Indian languages; Russian,
 > Thai, Arabic and more.
 >
 > TRANSLATED: UNDERSTAND EVERY LINE
-> Each line in your language, into any of over 130. In 20 languages, among them English, Hindi, Tamil,
-> Telugu, Malayalam and Kannada, AI translations take over: more natural, especially for Indian songs.
+> Each line in your language, into any of over 130. In 20 languages, among them English, Spanish,
+> Indonesian, Japanese, Korean and Hindi, AI translations take over: more natural lines.
 >
 > THE REAL SCRIPT, RESTORED
 > When Spotify shows a Hindi, Tamil or Punjabi song in English letters, Singable finds it in its own
@@ -71,7 +72,7 @@ romanization first, then translation, then the real script.
 
 **Summary** (at most 250 characters):
 
-> Sing along to any song on Spotify's web player: Indian songs, K-pop, J-pop and more in letters you can sing, translated into your language, and shown in their own script. Formerly Spotify Karaoke.
+> Sing along to any song on Spotify's web player: K-pop, J-pop, Indian songs and more in letters you can sing, translated into your language, and shown in their own script. Formerly Spotify Karaoke.
 
 **Description:** the same as Chrome's.
 
@@ -80,16 +81,17 @@ romanization first, then translation, then the real script.
 ## Images
 
 Ready in `../store-assets-singable/` (beside this repository, like `store-assets-4.0.0`):
-`chrome-and-edge/` (six 1280 × 800 screenshots, `marquee-1400x560.png`, `small-tile-440x280.png`),
-`firefox/` (the same six screenshots) and `github-social-preview.png`. Upload the screenshots in
-this order, replacing the old ones:
+`chrome-and-edge/` (five 1280 × 800 screenshots, the Chrome Web Store's limit;
+`marquee-1400x560.png`, `small-tile-440x280.png`), `firefox/` (seven screenshots) and
+`github-social-preview.png`. Upload the screenshots in this order, replacing the old ones:
 
-1. **"Every song, singable."** A Tamil song with all three lines. The one most people see.
-2. **"Understand every line."** A Telugu song translated into English.
-3. **"K-pop and more, in letters you can sing."** A Korean song romanized.
+1. **"Every song, singable."** A K-pop song with all three lines. The one most people see.
+2. **"J-pop, read as it's sung."** A Japanese song romanized.
+3. **"Tamil, Hindi, Telugu and more."** A Tamil song with all three lines.
 4. **"Your songs in their own script."** A Hindi song restored to Devanagari.
-5. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB, credited "LRCLIB · Singable".
-6. **"Your lyrics, your way."** The popup.
+5. **"Understand every line."** A Telugu song translated into English.
+6. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB, credited "LRCLIB · Singable" (Firefox only).
+7. **"Your lyrics, your way."** The popup (Firefox only).
 
 They are captures of the real extension on Spotify (tools/live), cropped to the lyrics, placed on
 the templates in `tools/brand/` and rendered by the same harness (`ctl shotTab` on the template

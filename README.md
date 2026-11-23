@@ -23,14 +23,14 @@ Free and open source · Chrome · Edge · Firefox · No account, no tracking · 
   <img src="assets/demo.gif" alt="Switching a K-pop song's lyrics between Romanized, Translated and Original in Spotify's lyrics view" width="900">
 </p>
 
-Love a Tamil song but speak Hindi, or a Telugu hit but can't read a word of it? Spotify shows Indian songs in English letters, spelled every which way, and K-pop or J-pop in a script you may not read at all. Singable turns Spotify's own lyrics view into something you can sing along to: each line in letters you can read, in your own language, and in its own script, synced line by line as the song plays.
+Love a K-pop chorus you can only hum, a J-pop song you can't read, or a Tamil hit when you speak Hindi? Spotify shows Korean and Japanese in scripts you may not read, and Indian songs in English letters, spelled every which way. Singable turns Spotify's own lyrics view into something you can sing along to: each line in letters you can read, in your own language, and in its own script, synced line by line as the song plays.
 
 ## At a glance
 
 | | |
 | :--- | :--- |
 | **What it is** | A browser extension for Spotify's web player ([open.spotify.com](https://open.spotify.com)) |
-| **What it does** | Romanizes lyrics (Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Korean, Japanese, Chinese, Arabic, Russian, Thai and more), translates them into your language, restores the original script when Spotify shows romanized lyrics, and finds lyrics for songs Spotify has none for |
+| **What it does** | Romanizes lyrics (Korean, Japanese, Chinese, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian, Thai and more), translates them into your language, restores the original script when Spotify shows romanized lyrics, and finds lyrics for songs Spotify has none for |
 | **Works in** | Chrome, Edge, Brave and other Chromium browsers; Firefox 142+ — on the desktop. Not the Spotify desktop app or the mobile apps |
 | **Spotify account** | Free or Premium |
 | **Price** | Free, open source (MIT) |
@@ -46,11 +46,11 @@ Pick **Romanized** and every line turns into Latin letters you can sing, with th
 
 <p align="center"><img src="assets/romanized-korean.jpg" alt="Spotify lyrics of a Korean song romanized, with the Hangul beneath each line" width="800"></p>
 
-Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi and the other Indian scripts, Korean, Japanese (read word by word, as it's pronounced), Chinese pinyin, Cyrillic, Thai, Arabic, Hebrew and more. Spellings follow the way listeners write lyrics: *mera dil tera hai*, *kuchh to hai*, *sajjna*.
+Korean, Japanese (read word by word, as it's pronounced), Chinese pinyin, Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi and the other Indian scripts, Cyrillic, Thai, Arabic, Hebrew and more. Spellings follow the way listeners write lyrics: *mera dil tera hai*, *kuchh to hai*, *sajjna*.
 
 ### Translated lyrics: understand every line
 
-Pick **Translated** and each line is translated into your language — any of over 130 — with the original below it. One request per song, so it's quick and stays quick. In 20 languages, among them English, Hindi, Tamil, Telugu, Malayalam and Kannada, an AI translation then takes over: more natural, especially for Indian songs, and shared, so a song someone has already played is instant.
+Pick **Translated** and each line is translated into your language — any of over 130 — with the original below it. One request per song, so it's quick and stays quick. In 20 languages, among them English, Spanish, Indonesian, Japanese, Korean, Hindi and Tamil, an AI translation then takes over: more natural, and shared, so a song someone has already played is instant.
 
 <p align="center"><img src="assets/translated.jpg" alt="Spotify lyrics of a Telugu song translated into English, with the Telugu script beneath each line" width="800"></p>
 
@@ -135,7 +135,7 @@ Translation into over 130 languages is by Google Translate; AI translations (Dee
 ## FAQ
 
 **How do I get romanized lyrics on Spotify?**
-Install Singable, open a song's lyrics on [open.spotify.com](https://open.spotify.com) and pick **Romanized**. Hindi, Tamil, Telugu, Punjabi, Korean, Japanese, Chinese, Arabic, Russian, Thai and many more scripts are covered.
+Install Singable, open a song's lyrics on [open.spotify.com](https://open.spotify.com) and pick **Romanized**. Korean, Japanese, Chinese, Hindi, Tamil, Telugu, Punjabi, Arabic, Russian, Thai and many more scripts are covered.
 
 **Is this Spotify Karaoke?**
 Yes: Spotify Karaoke is now called Singable. Same extension, same settings, updated in place. The new name says what it's for (singing along to songs in any script), and an extension's name shouldn't borrow Spotify's.

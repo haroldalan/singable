@@ -33,7 +33,7 @@ export default defineConfig({
     // Dev kit builds say so in chrome://extensions (see src/devkit/protocol.ts).
     name: (browser === 'firefox' ? 'Singable' : 'Singable – Romanized & Translated Lyrics for Spotify') + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : ''),
     ...(TEST && TEST_VERSION ? { version: TEST_VERSION } : {}),
-    description: 'Spotify lyrics in letters you can sing and words you understand, the real script restored: Indian songs, K-pop, J-pop and more.',
+    description: 'Spotify lyrics in letters you can sing and words you understand, the real script restored: K-pop, J-pop, Indian songs and more.',
     permissions: ['storage', 'unlimitedStorage', 'declarativeNetRequestWithHostAccess', 'scripting'],
     host_permissions: [
       'https://open.spotify.com/*',

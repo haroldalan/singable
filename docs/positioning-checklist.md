@@ -1,12 +1,12 @@
 # Positioning checklist: Spotify Karaoke becomes Singable
 
-The plan, in one line: aim at **Indian-language listeners first** (people who love songs in languages
-they don't speak or scripts they can't read, in India and abroad), K-pop and J-pop fans second; lead
+The plan, in one line: aim at **K-pop and J-pop fans first**, people who love songs in a script they
+can't read (they are who uses it today), and Indian-language listeners second; lead
 with **romanization**, then translation, then the real script; rename to **Singable**, "for Spotify".
 
 Why, in short: translation alone is now a commodity (Spotify translates on mobile; Translatify and
-others translate on the web), romanization inside Spotify's own lyrics is nearly unserved, Indian songs
-are the ones Spotify handles worst, and Spotify's guidelines say an app name "should not include
+others translate on the web), romanization inside Spotify's own lyrics is nearly unserved (Spotify's
+romanized-lyrics idea has 1,298 votes and no answer), Indian songs are the ones Spotify handles worst, and Spotify's guidelines say an app name "should not include
 'Spotify'" (Blockify's extension was disabled over its name until renamed).
 
 Branch: `positioning-singable`, from `ai-translations`. Ships with the store update already pending
@@ -23,7 +23,7 @@ Branch: `positioning-singable`, from `ai-translations`. Ships with the store upd
       prefixes, storage keys, the translation server's address and its D1 database, the npm package
       name, and GitHub links (they redirect after the repository is renamed).
 - [x] **README**: new opening (one promise, the order romanize → translate → real script → the rest),
-      Indian songs first, "for Spotify" and "formerly Spotify Karaoke", the non-affiliation line kept.
+      K-pop and J-pop first, "for Spotify" and "formerly Spotify Karaoke", the non-affiliation line kept.
 - [x] **llms.txt, index.md, _config.yml, PRIVACY_POLICY.md, SECURITY.md, CONTRIBUTING.md,
       CODE_OF_CONDUCT.md, docs/**: the new name; history ("ported from Spotify Karaoke 3.1.6") kept.
 - [x] **Store listings drafted** in docs/store-listing.md: title, short description, full description,
@@ -42,9 +42,12 @@ Branch: `positioning-singable`, from `ai-translations`. Ships with the store upd
 
 ## For the owner (outside the repository)
 
-- [ ] **Check the segment order first**: Chrome Web Store dashboard → users by region and by language.
-      If India and diaspora countries (US, UK, Canada, UAE, Singapore, Malaysia) are small next to
-      K-pop markets (Philippines, Indonesia, Mexico), swap the two segments; the rest stands.
+- [x] **Check the segment order first** (read 2026-11-23, the dashboard's last 30 days, about 1,800
+      weekly users, up 1.8%): by region the US 32%, Indonesia 12%, the Philippines 5%, the rest 51%
+      (India under 5%); by language English (US) 67%, English (UK) 9%, Spanish, the rest 19%;
+      Windows 84%. India is small next to K-pop markets, so the segments were swapped: K-pop and J-pop
+      first, Indian songs second. Caveat: today's users came through copy that led with K-pop and
+      J-pop, so this shows who the old listing reached, not who would value it most.
 - [x] The name: the owner confirmed "Singable" (2026-11-23).
 - [x] The icon: indigo with saffron (my pick; the owner left the images to me).
 - [x] New screenshots, banner, marquee, tile, social preview and README images: real captures in
@@ -57,15 +60,16 @@ Branch: `positioning-singable`, from `ai-translations`. Ships with the store upd
 
 ## After the update is live (promotion)
 
-- [ ] Answer the existing demand, saying you're the developer: Spotify Community's thread asking for
-      Indian lyrics in their own script, the 1,298-vote romanized-lyrics idea, Indian film-music and
-      diaspora subreddits.
-- [ ] Short screen recordings (Reels, Shorts) of a new Tamil, Telugu or Hindi song switching modes,
-      timed to big album releases.
+- [ ] Answer the existing demand, saying you're the developer: the 1,298-vote romanized-lyrics idea
+      on Spotify Community, K-pop and J-pop help subreddits and fan Discords (Indonesian and Filipino
+      fan communities too); later the thread asking for Indian lyrics in their own script, and Indian
+      film-music and diaspora subreddits.
+- [ ] Short screen recordings (TikTok, Reels, Shorts) of a new K-pop comeback or anime opening
+      switching modes, timed to release day; Tamil, Telugu and Hindi releases in the second ring.
 - [ ] First users and reviews from your college network.
 - [ ] Product Hunt launch under the new name; a Show HN about the Indic romanization engine.
-- [ ] Watch installs by region and the per-script counter; move on to K-pop and J-pop fans once
-      Indian listeners are producing reviews.
+- [ ] Watch installs by region and the per-script counter; move on to Indian listeners once
+      K-pop and J-pop fans are producing reviews.
 
 ## Claims to keep honest
 
