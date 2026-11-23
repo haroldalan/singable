@@ -2,7 +2,7 @@
 // Lines here are made up, never a song's lyrics.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChromeStorage } from '../helpers/chrome';
-import { aiLookup, aiTranslate, resetAiPause } from '../../src/background/text/ai';
+import { UNSERVED_TTL, aiLookup, aiServes, aiTranslate, resetAiPause } from '../../src/background/text/ai';
 import { fingerprint } from '../../src/shared/fingerprint';
 import { cacheClear } from '../../src/background/cache';
 import { LOOKUP_WAIT_MS, LineStore, type AiLookup, type AiProcessor, type Processor } from '../../src/content/lineStore';
@@ -38,11 +38,43 @@ describe('the AI client', () => {
     expect(s.f).toHaveBeenCalledTimes(1);
   });
 
-  it('asks nothing without a server or for a language it doesn\'t translate into', async () => {
+  it('asks nothing without a server', async () => {
     const s = server(200, {});
     expect(await aiTranslate({ lines, target: 'en' }, { server: '', fetch: s.fetch })).toEqual({ unavailable: 'off' });
-    expect(await aiTranslate({ lines, target: 'fr' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'unsupported' });
     expect(s.f).not.toHaveBeenCalled();
+  });
+
+  it('asks for any language: which ones are translated into is the server\'s to say', async () => {
+    const s = server(200, { translations: ['je suis une chanson', 'bonjour mon ami', 'tu es mon rêve'] });
+    const r = await aiTranslate({ lines, target: 'fr', language: 'ta' }, { server: SERVER, fetch: s.fetch });
+    expect(r).toEqual({ translated: ['Je suis une chanson', 'Bonjour mon ami', 'Tu es mon rêve'], gaps: 0 });
+    expect(s.calls[0]!.body.target).toBe('fr');
+  });
+
+  it('remembers a language the server doesn\'t translate into, for that language and for a day', async () => {
+    const no = server(422, { error: 'target language not served' });
+    const o = { server: SERVER, fetch: no.fetch };
+    expect(await aiServes('fr')).toBe(true); // not known otherwise: asked
+    expect(await aiTranslate({ lines, target: 'fr', language: 'ta' }, o)).toEqual({ unavailable: 'unsupported' });
+    expect(await aiServes('fr')).toBe(false);
+    // Not asked again: not for this song, not for another, not by a lookup.
+    expect(await aiTranslate({ lines, target: 'fr', language: 'ta' }, o)).toEqual({ unavailable: 'unsupported' });
+    expect(await aiTranslate({ lines: ['innoru paadal'], target: 'fr', language: 'ta' }, o)).toEqual({ unavailable: 'unsupported' });
+    expect(await aiLookup({ lines, target: 'fr', language: 'ta' }, o)).toEqual({ unavailable: 'unsupported' });
+    expect(no.f).toHaveBeenCalledTimes(1);
+    // Another language is asked about as usual, and the server isn't taken for failing.
+    const yes = server(200, { translations: ['i am a song', 'Hello my friend', 'You are my dream'] });
+    expect(await aiTranslate({ lines, target: 'en', language: 'ta' }, { server: SERVER, fetch: yes.fetch })).toMatchObject({ translated: expect.any(Array) });
+    // A day on, the language is asked about again: the server may translate into it by now.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + UNSERVED_TTL + 1);
+      const fr = server(200, { translations: ['je suis une chanson', 'bonjour mon ami', 'tu es mon rêve'] });
+      expect(await aiTranslate({ lines, target: 'fr', language: 'ta' }, { server: SERVER, fetch: fr.fetch })).toMatchObject({ translated: expect.any(Array) });
+      expect(await aiServes('fr')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds off as long as the server says when it is busy or out of budget', async () => {
@@ -318,9 +350,17 @@ describe('the lookup by fingerprint', () => {
   it('asks nothing when the song needs no AI translation', async () => {
     const s = fake(['x']);
     expect(await aiLookup(req, { server: '', fetch: s.fetch })).toEqual({ unavailable: 'off' });
-    expect(await aiLookup({ ...req, target: 'fr' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'unsupported' });
     expect(await aiLookup({ lines: ['hello my friend', 'i love you baby'], target: 'en', language: 'en' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'same' });
     expect(s.calls).toHaveLength(0);
+  });
+
+  it('learns from a lookup, too, that the server doesn\'t translate into a language', async () => {
+    const s = fake(null, { status: 422 });
+    expect(await aiLookup({ ...req, target: 'fr' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'unsupported' });
+    expect(await aiTranslate({ ...req, target: 'fr' }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'unsupported' });
+    expect(s.calls.map((c) => c.method)).toEqual(['GET']);
+    // The same song into a language it does translate into is still looked up.
+    expect(await aiLookup(req, { server: SERVER, fetch: fake(null).fetch })).toEqual({ unavailable: 'untranslated' });
   });
 
   it('holds off while the server is failing, and doesn\'t keep asking a server that doesn\'t know the question', async () => {

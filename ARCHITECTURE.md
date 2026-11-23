@@ -82,9 +82,14 @@ page (MAIN world, document_start)        content (isolated world)            bac
 - `src/background/`: everything slow or heavy: network lookups, the Japanese
   dictionary, translation, caches in `storage.local`. Also the toolbar button
   (`toolbar.ts`): the manifest declares no popup, a click away from Spotify goes to the
-  Spotify tab (or opens one), and a Spotify tab is given the popup as a setting of that tab
-  alone, each time it sends the background a request. No "tabs" permission, no listener on
-  other tabs.
+  Spotify tab (or opens one) and opens the popup there (`action.openPopup`), and a Spotify
+  tab is given the popup as a setting of that tab alone, each time it sends the background
+  a request. No "tabs" permission, no listener on other tabs. The popup asks a tab that is
+  still loading again until its page answers ("Opening Spotify…").
+- AI translations: which languages the translation server translates into is the server's
+  setting (`TARGETS` in `server/wrangler.jsonc`), never a list in the extension. The
+  extension asks for the listener's language; a server that doesn't serve it answers 422
+  once, remembered per language for a day (`src/background/text/ai.ts`).
 - Waiting: `LineStore.status` is the one place that says where a song stands (on its way,
   can't be had, nothing to say); the lines (`data-sk-wait`, drawn by `decorate.ts`), the
   switcher's pulse and the caption all read it.

@@ -25,6 +25,8 @@ export interface Api {
   aiLookup: (req: { lines: string[]; language?: string | null; target: string }) => AiResult;
   /** The AI translation server's version of a song's translation (it replaces Google's). */
   aiTranslate: (req: { lines: string[]; language?: string | null; target: string }) => AiResult;
+  /** Whether the AI translation server translates into this language, as far as this device knows (false once the server has said no). */
+  aiServes: (req: { target: string }) => boolean;
   /** Get ready for a song in this language (Japanese: load the dictionary now). */
   warm: (req: { language: string }) => true;
   /** Diagnostics for the popup. */

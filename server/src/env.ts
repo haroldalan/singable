@@ -11,7 +11,7 @@ export interface Env {
   IP_SALT: string;
   API_BASE: string;
   MODEL: string;
-  /** Comma-separated, e.g. "en". */
+  /** Comma-separated language codes, e.g. "en,es", or "*" for every language the extension offers. */
   TARGETS: string;
   DAILY_OUTPUT_TOKENS: string;
   DAILY_SONGS_PER_VISITOR: string;

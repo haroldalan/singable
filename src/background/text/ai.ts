@@ -11,6 +11,11 @@
 //   stays, and the song is asked about again the next time it plays (at most every 10
 //   minutes), by when it is usually ready.
 //
+// The server also decides which languages it translates into: the extension keeps no list.
+// It asks for the listener's language, and a server that doesn't serve it says so once
+// ("target language not served"), which is remembered for a day. A language added on the
+// server reaches everyone within that day, with no update of the extension.
+//
 // The server answers the extension through CORS, so it needs no host permission.
 import { cacheGet, cacheSet } from '../cache';
 import { hash } from '../../shared/hash';
@@ -20,7 +25,7 @@ import { recordHealth } from '../health';
 import { loadPause, nextPause, savePause, type Pause } from './pause';
 import { sentenceCase, translationNeeded } from './process';
 import type { AiResult } from '../../shared/types';
-import { AI_SERVER, AI_TARGETS } from '../../shared/ai';
+import { AI_SERVER } from '../../shared/ai';
 
 /**
  * Kept on this device for a week, not Google's 60 days: the server keeps every song, so asking
@@ -38,6 +43,13 @@ const SENT_TTL = 7 * 24 * 3600_000;
  * don't ask again. (Opening its lyrics asks for the translation itself, whatever this says.)
  */
 export const NONE_TTL = 6 * 3600_000;
+/**
+ * How long this device remembers that the server doesn't translate into a language: nothing
+ * is asked for that language meanwhile, and one added on the server is found within the day.
+ */
+export const UNSERVED_TTL = 24 * 3600_000;
+/** What the server answers for a language it doesn't translate into. */
+const NOT_SERVED = 422;
 const TIMEOUT_MS = 40_000;
 /** A lookup reads a cache: an answer that takes longer than this isn't coming. */
 const LOOKUP_TIMEOUT_MS = 5_000;
@@ -69,13 +81,27 @@ interface Kept {
   gaps: number;
 }
 
+const unservedKey = (target: string) => `ai-unserved:${target}`;
+
+/** Whether the server translates into this language, as far as this device knows (it has not said no). */
+export async function aiServes(target: string): Promise<boolean> {
+  return !(await cacheGet<boolean>(unservedKey(target)));
+}
+
+/** The server said it doesn't translate into this language: not asked again for a day. */
+async function notServed(target: string, p: Pause): Promise<AiResult> {
+  answered(p);
+  await cacheSet(unservedKey(target), true, UNSERVED_TTL);
+  return { unavailable: 'unsupported' };
+}
+
 /** Whether the server is asked about this song at all, and where its answer is kept. */
-function plan(req: Song, o: AiOptions): { server: string; key: string } | AiResult {
+async function plan(req: Song, o: AiOptions): Promise<{ server: string; key: string } | AiResult> {
   const server = (o.server ?? AI_SERVER).replace(/\/$/, '');
   if (!server) return { unavailable: 'off' };
-  if (!AI_TARGETS.includes(req.target)) return { unavailable: 'unsupported' };
   // Already in the target language: nothing to ask (the same check Google's translation makes).
   if (!translationNeeded(req.lines, req.language, req.target)) return { unavailable: 'same' };
+  if (!(await aiServes(req.target))) return { unavailable: 'unsupported' };
   return { server, key: `ai2:${req.target}:${hash(req.lines.join('\n'))}` };
 }
 
@@ -122,7 +148,7 @@ const result = (k: Kept): AiResult => ({ translated: k.lines, gaps: k.gaps });
  * server doesn't have ('untranslated') is translated when its lyrics are opened (aiTranslate).
  */
 export async function aiLookup(req: Song, o: AiOptions = {}): Promise<AiResult> {
-  const at = plan(req, o);
+  const at = await plan(req, o);
   if (!('key' in at)) return at;
   const { server, key } = at;
   const cached = await cacheGet<Kept>(key);
@@ -148,6 +174,7 @@ export async function aiLookup(req: Song, o: AiOptions = {}): Promise<AiResult> 
     return backOff(p, `translation server unreachable: ${String((e as Error)?.message || e)}`);
   }
   if (res.status === 429 || res.status >= 500) return backOff(p, `translation server HTTP ${res.status}`, retryAfter(res));
+  if (res.status === NOT_SERVED) return notServed(req.target, p);
   const j = res.ok ? ((await res.json().catch(() => undefined)) as { translations?: unknown } | undefined) : undefined;
   const tr = j?.translations;
   if (tr === null) {
@@ -167,7 +194,7 @@ export async function aiLookup(req: Song, o: AiOptions = {}): Promise<AiResult> 
 
 /** The AI's translation of a song's lines, line for line (null: no translation for that line). */
 export async function aiTranslate(req: Song, o: AiOptions = {}): Promise<AiResult> {
-  const at = plan(req, o);
+  const at = await plan(req, o);
   if (!('key' in at)) return at;
   const { server, key } = at;
   const cached = await cacheGet<Kept>(key);
@@ -206,6 +233,7 @@ export async function aiTranslate(req: Song, o: AiOptions = {}): Promise<AiResul
     return { unavailable: 'queued' };
   }
   if (res.status === 429 || res.status >= 500) return backOff(p, `translation server HTTP ${res.status}`, retryAfter(res));
+  if (res.status === NOT_SERVED) return notServed(req.target, p);
   if (!res.ok) {
     // The song itself is the problem (too long, nothing to translate): this song only.
     await cacheSet(`no:${key}`, true, REFUSED_TTL);

@@ -3,7 +3,7 @@ import { call } from '../../src/shared/messages';
 import { loadSettings, onSettingsChanged, resetSettings, saveSettings } from '../../src/shared/settings';
 import type { Mode, Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
-import { AI_SERVER, AI_TARGETS } from '../../src/shared/ai';
+import { AI_SERVER } from '../../src/shared/ai';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -125,6 +125,22 @@ ai.addEventListener('change', () => void saveSettings({ aiTranslations: ai.check
 let settings: Settings | null = null;
 /** The translation server didn't answer when last asked (the background's health record). */
 let aiPaused = false;
+/**
+ * Languages the translation server has said it doesn't translate into (it decides, not the
+ * extension: src/background/text/ai.ts). Asked of the background for the language chosen.
+ */
+const aiUnserved = new Set<string>();
+let aiAskedFor = '';
+function askAiServes(target: string) {
+  if (!AI_SERVER || target === aiAskedFor) return;
+  aiAskedFor = target;
+  void call('aiServes', { target }).then((serves) => {
+    if (serves === !aiUnserved.has(target)) return;
+    if (serves) aiUnserved.delete(target);
+    else aiUnserved.add(target);
+    if (settings) render(settings);
+  }, () => {});
+}
 
 function render(s: Settings) {
   settings = s;
@@ -133,8 +149,9 @@ function render(s: Settings) {
   langName.textContent = nameOf(current);
   allLines.checked = s.allLines;
   ai.checked = s.aiTranslations;
-  aiDescription.textContent = !AI_TARGETS.includes(s.targetLang)
-    ? 'Into English only, for now'
+  askAiServes(s.targetLang);
+  aiDescription.textContent = aiUnserved.has(s.targetLang)
+    ? `Not into ${nameOf(s.targetLang)} yet: showing Google’s`
     // Not an error: Google's translations show meanwhile, and the server is asked again on its own.
     : s.aiTranslations && aiPaused ? 'Paused for now: showing Google’s'
     : 'More natural, from Spotify Karaoke’s server';
@@ -160,7 +177,8 @@ onSettingsChanged(render); // a shortcut or the in-page switcher changed somethi
 /** The Spotify tab: this one if it is Spotify, else any open one. */
 async function spotifyTab(): Promise<chrome.tabs.Tab | null> {
   const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (here?.url?.startsWith('https://open.spotify.com/')) return here;
+  // A tab just opened has its address still on the way (pendingUrl).
+  if ((here?.url || here?.pendingUrl)?.startsWith('https://open.spotify.com/')) return here!;
   const tabs = await chrome.tabs.query({ url: 'https://open.spotify.com/*' });
   return tabs.find((t) => t.audible) ?? tabs[0] ?? null;
 }
@@ -299,7 +317,14 @@ async function renderStatus() {
     const down = (Object.keys(names) as (keyof typeof names)[]).find((k) => health?.sources[k] && !health.sources[k]!.ok);
     if (down) failing = `${names[down]} isn’t answering`;
   }
+  // The toolbar button opens Spotify and this popup together: a tab seen loading is asked
+  // again until its page answers, and a little longer once it has loaded.
+  const silent = !!tab && !page?.pageSeenAt;
+  if (silent && tab!.status === 'loading') sawLoading = true;
+  else if (silent && sawLoading && !loadedAt) loadedAt = Date.now();
+  const starting = silent && sawLoading && (tab!.status === 'loading' || Date.now() - loadedAt < STARTING_GRACE_MS);
   if (!tab) setSummary('idle', 'Open Spotify, play a song, then press its Lyrics button');
+  else if (starting) setSummary('idle', 'Opening Spotify…');
   else if (!page?.pageSeenAt) setSummary('bad', 'Reload the Spotify tab to start');
   else if (failing) setSummary('bad', failing);
   else setSummary('ok', 'Working');
@@ -308,7 +333,16 @@ async function renderStatus() {
   const merged = !song.hidden && summary.classList.contains('ok');
   summary.hidden = merged;
   song.classList.toggle('with-dot', merged);
+  if (starting) setTimeout(() => void renderStatus(), STARTING_POLL_MS);
 }
+
+/** How often a Spotify tab that is still loading is asked again. */
+const STARTING_POLL_MS = 400;
+/** How long a loaded tab's page gets to answer before it is taken for one that needs a reload. */
+const STARTING_GRACE_MS = 3000;
+/** This popup saw the tab loading; and when it first saw it loaded with its page still silent. */
+let sawLoading = false;
+let loadedAt = 0;
 
 // ── Storage, Clear cache and Reset data ──
 const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);

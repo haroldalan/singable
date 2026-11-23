@@ -11,6 +11,7 @@ import type { Submitted } from './backlog';
 import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorId, type Request as Song } from './core';
 import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
+import { serves } from './languages';
 
 /**
  * No website may use the server: a request from a web page's origin is refused before any
@@ -126,7 +127,7 @@ async function lookup(
   headers: Record<string, string>,
   later: Later,
 ): Promise<Response> {
-  if (!targets.includes(target)) return json(422, { error: 'target language not served' }, headers);
+  if (!serves(targets, target)) return json(422, { error: 'target language not served' }, headers);
   const key = await keyOf(target, fp);
   const answer = (translations: (string | null)[] | null, source: 'edge' | 'db') =>
     json(200, { translations }, { ...headers, 'x-source': source, 'cache-control': `public, max-age=${translations ? EDGE_TTL_S : MISSING_TTL_S}` });

@@ -28,6 +28,8 @@ Status: ✅ pass · ❌ fail (then fixed, see the note) · ⚠️ works with a c
 | B2 | Romanized mode, then Translated | Nothing asked in Romanized; asked on switching | ✅ | Nothing in Romanized; AI 5.5 s after switching |
 | B3 | All three lines | The translation line is the AI's | ✅ | |
 | B4 | Translate into French, then back to English | No AI for French; AI back for English without asking again | ✅ | French: nothing sent (answered on the device), Google's French shown; English: AI lines back without asking |
+| B6 | Translate into a language the server doesn't serve (2026-11-23: the server decides, the extension has no list) | Asked once, remembered for a day; Google's shown; the popup says so | ✅ | Spanish against the deployed server (English only): one lookup, 422, `ai-unserved:es` kept, Google's Spanish on screen, popup: "Not into Spanish yet: showing Google's" |
+| B7 | Translate into a language the server serves | Google first, then the AI's | ✅ | Spanish against a local server serving every language: Google's Spanish, then the AI's over it |
 | B5 | Original mode | Nothing asked | ✅ | No translation shown |
 
 ## Failures
@@ -100,6 +102,39 @@ Each song took 0.6 to 1.9 s. AI faults seen: wrong senses of single words (a Hin
 Korean song) meaning moved between two lines in a way the swap check can't catch, because
 Google's lines didn't overlap with either. Google's faults were far more frequent and worse:
 sound-alike nonsense on Tamil, Telugu and Malayalam ("squirrel" for "elder brother").
+
+## Into languages other than English (2026-11-23)
+
+Made-up lines (four eight-line verses: English, Korean, Spanish, Hindi), never a song's lyrics,
+through a local copy of the server. Judged by Claude, not a native speaker of most of these.
+
+**Blind, against Google's:** 26 pairs (English into Spanish, Portuguese, French, German, Hindi,
+Tamil, Japanese, Korean, Indonesian, Arabic, Russian, Turkish and Chinese; Korean into six of
+them; Spanish into four; Hindi into three). The AI's was preferred in 25: idioms by their sense
+("don't hold your breath" as "don't wait"), one way of addressing the listener throughout, the
+singer in the first person where Google wrote an infinitive or an imperative. Three were close
+(Turkish; French, where the AI made a gender mistake; Tamil from Hindi, where Google had the
+better idiom on one line). The one loss: Korean into Japanese came back in Chinese.
+
+**That fault, measured** (the prompt as it was, 3 tries a verse): Korean into Japanese wrong 4 of
+12 (Chinese, or Latin letters), Chinese into Japanese 6 of 6 and into Korean 6 of 6 (the lines
+given back unchanged), Japanese into Korean 3 of 3 (Chinese), Urdu in Latin letters 3 of 6.
+With one sentence added to the prompt (which script to write in, whatever language the line is
+in): 0 of 12, 0 of 6, 3 of 6, 0 of 3, 0 of 6. What is left is caught by the server
+(`inTargetLanguage` in `server/src/languages.ts`): an answer that changes nothing, or isn't in
+the target language's letters, is asked for again and never kept, so the listener keeps Google's.
+Chinese into Korean still fails this way most of the time.
+
+**Every language the extension offers** (one English verse into all 133, the prompt as it was):
+132 answered every line in the language's script; Serbian came in Latin letters (accepted:
+Serbian is written both ways). Two differ from Google's choice of script: Konkani (Latin, where
+Google writes Devanagari) and Meiteilon (Bengali script, where Google writes Meetei Mayek).
+Nobody judged how well the smaller languages read; several answers were visibly shortened
+(Guarani, Quechua, Sanskrit, Tatar). Hence `TARGETS` in `server/wrangler.jsonc` lists the
+languages checked blind, plus Traditional Chinese, and not `*`.
+
+Not checked: whole songs (these were four to eight lines), and the comparison was made before
+the prompt changed.
 
 ## Matching songs across services (2026-11-11)
 

@@ -2,6 +2,8 @@
 // song's cache key, the daily clock, and one AI translation with its retries. The backlog
 // (backlog.ts) decides when songs are translated; index.ts serves translations already made.
 
+import { inTargetLanguage, serves } from './languages';
+
 /** Bump when the prompt changes what translations look like: songs are translated again. */
 export const PROMPT_VERSION = 2;
 
@@ -13,7 +15,7 @@ export const LIMITS = {
 };
 
 export interface Config {
-  /** Target languages served, e.g. ['en']. */
+  /** Target languages served, e.g. ['en', 'es'], or ['*'] for every language the extension offers (languages.ts). */
   targets: string[];
   /** Output tokens the AI may produce per UTC day, across everyone. */
   dailyOutputTokens: number;
@@ -58,7 +60,7 @@ const hasLetters = (s: string) => /\p{L}/u.test(s);
 export function parseRequest(body: unknown, config: Pick<Config, 'targets'>): Request | { error: string; status: 400 | 413 | 422 } {
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== 'object' || b.v !== 1) return { error: 'expected {v: 1, target, lines}', status: 400 };
-  if (typeof b.target !== 'string' || !config.targets.includes(b.target)) return { error: 'target language not served', status: 422 };
+  if (typeof b.target !== 'string' || !serves(config.targets, b.target)) return { error: 'target language not served', status: 422 };
   const language = b.language == null ? null : b.language;
   if (language !== null && (typeof language !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/.test(language))) {
     return { error: 'language must be a language tag', status: 400 };
@@ -172,7 +174,8 @@ export type Translated =
 
 /**
  * One song through the AI: its distinct lines asked once, the answer put back line for line.
- * A busy AI is waited for twice; an unusable answer is asked for once more.
+ * A busy AI is waited for twice; an unusable answer (a wrong count, too many empty lines, not
+ * a translation into the target language) is asked for once more.
  */
 export async function translateLines(req: Request, translate: Translate, busyWaitsMs = BUSY_WAITS_MS): Promise<Translated> {
   const unique = uniqueLines(req.lines);
@@ -184,11 +187,13 @@ export async function translateLines(req: Request, translate: Translate, busyWai
       const a = await translate({ language: req.language, target: req.target, lines: unique });
       input += a.input;
       output += a.output;
-      if (usable(a.translations, unique)) {
+      const usableAnswer = usable(a.translations, unique);
+      if (usableAnswer && inTargetLanguage(a.translations, unique, req.target)) {
         const byLine = new Map(unique.map((l, i) => [l, lineOk(a.translations[i], l) ? a.translations[i]!.trim() : null]));
         return { ok: true, translations: req.lines.map((l) => byLine.get(l) || null), input, output };
       }
-      console.error(`translate: unusable answer, attempt ${attempt + 1}: ${whyUnusable(a.translations, unique)} (${req.language ?? '?'} -> ${req.target})`);
+      const why = usableAnswer ? 'not a translation into the target language (unchanged, or another script)' : whyUnusable(a.translations, unique);
+      console.error(`translate: unusable answer, attempt ${attempt + 1}: ${why} (${req.language ?? '?'} -> ${req.target})`);
     } catch (e) {
       if (e instanceof UpstreamError && e.busy && waits < busyWaitsMs.length) {
         await sleep(busyWaitsMs[waits++]!);

@@ -1,4 +1,4 @@
-// The toolbar button. On a Spotify tab it opens the popup; anywhere else it goes to Spotify:
+// The toolbar button opens the popup on Spotify. From any other tab it goes to Spotify first:
 // the tab that is playing, else the one used last, else a new one.
 //
 // The manifest declares no popup (wxt.config.ts removes it), so a click reaches onClicked.
@@ -40,25 +40,29 @@ export function markSpotifyTab(sender: chrome.runtime.MessageSender): void {
   void chrome.action.setPopup({ tabId: id, popup: POPUP }).catch(() => { marked.delete(id); });
 }
 
+/**
+ * Opens the popup on a Spotify tab that is the active tab of its window. Set and opened
+ * without waiting in between: Firefox opens a popup only while the click is being handled.
+ * Where it can't be opened from here, it is set all the same, and the next click opens it.
+ */
+async function popupOn(tabId: number, windowId?: number): Promise<void> {
+  const set = chrome.action.setPopup({ tabId, popup: POPUP });
+  const open = chrome.action.openPopup?.(windowId === undefined ? undefined : { windowId });
+  await Promise.allSettled([set, open]);
+}
+
 async function clicked(tab: chrome.tabs.Tab): Promise<void> {
-  if (tab.id !== undefined && isSpotify(tab.url)) {
-    // A Spotify tab the popup wasn't set on yet (it hasn't said anything since it loaded).
-    // Not awaited one after the other: Firefox opens a popup only while the click is being
-    // handled. If the popup can't be opened from here, the next click opens it.
-    const set = chrome.action.setPopup({ tabId: tab.id, popup: POPUP });
-    const open = chrome.action.openPopup?.();
-    await Promise.allSettled([set, open]);
-    return;
-  }
+  // A Spotify tab the popup wasn't set on yet (it hasn't said anything since it loaded).
+  if (tab.id !== undefined && isSpotify(tab.url)) return popupOn(tab.id, tab.windowId);
+
   const tabs = await chrome.tabs.query({ url: SPOTIFY_TABS });
-  const go = spotifyTabToShow(tabs);
-  if (go?.id === undefined) {
-    await chrome.tabs.create({ url: SPOTIFY });
-    return;
-  }
-  await chrome.tabs.update(go.id, { active: true });
+  const found = spotifyTabToShow(tabs);
+  if (found?.id !== undefined) await chrome.tabs.update(found.id, { active: true });
+  const go = found ?? (await chrome.tabs.create({ url: SPOTIFY }));
   // In another window (or Spotify installed as an app): that window comes forward.
   if (go.windowId !== undefined && go.windowId !== tab.windowId) await chrome.windows.update(go.windowId, { focused: true });
+  // One click does both: Spotify in front, and the popup open on it.
+  if (go.id !== undefined) await popupOn(go.id, go.windowId);
 }
 
 export function startToolbar(): void {

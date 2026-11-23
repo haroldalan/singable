@@ -123,7 +123,7 @@ const LANGUAGE_SCRIPT_ALSO: Record<string, Script[]> = { pa: ['Arab'] };
 /** The other scripts a song in these languages may be written in (after expectedScript's), or none. */
 export function otherScripts(languages: string[] | undefined): Script[] {
   for (const l of languages ?? []) {
-    const base = l.toLowerCase().split(/[-_]/)[0];
+    const base = l.toLowerCase().split(/[-_]/)[0] ?? '';
     if (LANGUAGE_SCRIPT[base]) return LANGUAGE_SCRIPT_ALSO[base] ?? [];
   }
   return [];
@@ -132,7 +132,7 @@ export function otherScripts(languages: string[] | undefined): Script[] {
 /** The expected non-Latin script of a song from its languages, or null. */
 export function expectedScript(languages: string[] | undefined): Script | null {
   for (const l of languages ?? []) {
-    const s = LANGUAGE_SCRIPT[l.toLowerCase().split(/[-_]/)[0]];
+    const s = LANGUAGE_SCRIPT[l.toLowerCase().split(/[-_]/)[0] ?? ''];
     if (s) return s;
   }
   return null;

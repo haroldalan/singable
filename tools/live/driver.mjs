@@ -230,6 +230,12 @@ const handlers = {
       await page.close();
     }
   },
+  /** Evaluates js in the popup as the toolbar button opened it (not a tab); null when none is open. */
+  async popup({ js = 'document.body.innerText' }) {
+    const target = browser.targets().find((t) => t.url().startsWith(`chrome-extension://${extId}/popup.html`));
+    const page = await target?.asPage();
+    return page ? page.evaluate(`(async () => { return (${js}); })()`) : null;
+  },
   /** Evaluates js in a separate tab at url (e.g. chrome://extensions), then closes it. */
   async inTab({ url, js, wait }) {
     const page = await browser.newPage();

@@ -138,8 +138,15 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
   Cloudflare's data-centre caches expire within a day, and on listeners' devices within a week. A song still waiting in the backlog
   leaves it within 30 days unless someone asks for it again.
 - **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
-  the change should retranslate songs already cached.
+  the change should retranslate songs already cached. The prompt names the script to write
+  in: without that sentence the AI often answered in another language or script (measured
+  2026-11-23, `../docs/ai-translations-check.md`); `inTargetLanguage` in `src/languages.ts`
+  rejects what still slips through.
 - **Change the model or the AI service:** `MODEL` and `API_BASE` in `wrangler.jsonc` (any
   OpenAI-compatible API). Cached translations are kept.
-- **More target languages:** `TARGETS` here and `AI_TARGETS` in the extension's
-  `src/shared/ai.ts`, once translations into them have been checked.
+- **More target languages:** `TARGETS` in `wrangler.jsonc`, then deploy: a comma-separated
+  list of the extension's language codes (`../src/shared/languages.ts`, where their names
+  come from too), or `*` for all of them. The extension keeps no list: it asks for the
+  listener's language and remembers a "target language not served" for a day, so a language
+  added here reaches everyone within a day, with no update of the extension. Removing one
+  stops new translations into it at once; cached ones on listeners' devices last a week.

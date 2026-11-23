@@ -130,7 +130,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 | Greek, Georgian, Armenian | Greek, Georgian, Armenian | On your device |
 | Arabic, Hebrew, Lao, Khmer, Burmese, Sinhala, Ethiopic | Arabic, Persian, Urdu, Hebrew, Lao, Khmer, Burmese, Sinhala, Amharic | By Google Translate |
 
-Translation into over 130 languages is by Google Translate; into English, AI translations (DeepSeek, through Spotify Karaoke's own server) replace Google's when they arrive, and **AI translations** in the popup turns them off. Japanese kanji the on-device dictionary doesn't know are read by Google too. A line that mixes scripts — a Hindi phrase in a Tamil song, an English hook in a K-pop song — is romanized part by part, and English stays as it is.
+Translation into over 130 languages is by Google Translate; AI translations (DeepSeek, through Spotify Karaoke's own server) replace Google's when they arrive, in the languages that server translates into, and **AI translations** in the popup turns them off. Japanese kanji the on-device dictionary doesn't know are read by Google too. A line that mixes scripts — a Hindi phrase in a Tamil song, an English hook in a K-pop song — is romanized part by part, and English stays as it is.
 
 ## FAQ
 

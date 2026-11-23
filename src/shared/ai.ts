@@ -4,6 +4,3 @@
 const DEPLOYED = 'https://spotify-karaoke-translate.uno-worker.workers.dev';
 const chosen = (import.meta.env.WXT_AI_SERVER as string | undefined) || DEPLOYED;
 export const AI_SERVER: string = chosen === 'off' ? '' : chosen.replace(/\/$/, '');
-
-/** Target languages the server translates into (its TARGETS). */
-export const AI_TARGETS = ['en'];

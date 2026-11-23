@@ -18,7 +18,7 @@ function browser(spotifyTabs: Tab[], opts: { openPopup?: () => Promise<void> } =
     tabs: {
       query: async (q: unknown) => { calls.push(['query', q]); return spotifyTabs; },
       update: note('tabs.update'),
-      create: note('tabs.create'),
+      create: async (o: unknown) => { calls.push(['tabs.create', o]); return { id: 77, windowId: 1 }; },
       onRemoved: { addListener() {} },
     },
     windows: { update: async (id: number, o: unknown) => { calls.push(['windows.update', [id, o]]); } },
@@ -44,20 +44,38 @@ describe('the Spotify tab to go to', () => {
 });
 
 describe('a click on the toolbar button', () => {
-  it('away from Spotify, goes to the open Spotify tab and brings its window forward', async () => {
+  it('away from Spotify, goes to the open Spotify tab, brings its window forward and opens the popup there', async () => {
     const b = browser([{ id: 5, windowId: 2, url: 'https://open.spotify.com/', lastAccessed: 1 }]);
     await b.click({ id: 9, windowId: 1 }); // another site: its address isn't ours to see
     expect(b.calls).toEqual([
       ['query', { url: 'https://open.spotify.com/*' }],
       ['tabs.update', 5],
       ['windows.update', [2, { focused: true }]],
+      ['setPopup', { tabId: 5, popup: 'popup.html' }],
+      ['openPopup', { windowId: 2 }],
     ]);
   });
 
-  it('opens Spotify when no tab has it', async () => {
+  it('in the same window, leaves the window alone', async () => {
+    const b = browser([{ id: 5, windowId: 1, url: 'https://open.spotify.com/' }]);
+    await b.click({ id: 9, windowId: 1 });
+    expect(b.calls.map((c) => c[0])).toEqual(['query', 'tabs.update', 'setPopup', 'openPopup']);
+  });
+
+  it('opens Spotify when no tab has it, with the popup on the new tab', async () => {
     const b = browser([]);
     await b.click({ id: 9, windowId: 1 });
-    expect(b.calls.at(-1)).toEqual(['tabs.create', { url: 'https://open.spotify.com/' }]);
+    expect(b.calls.slice(1)).toEqual([
+      ['tabs.create', { url: 'https://open.spotify.com/' }],
+      ['setPopup', { tabId: 77, popup: 'popup.html' }],
+      ['openPopup', { windowId: 1 }],
+    ]);
+  });
+
+  it('still goes to Spotify where the popup can\'t be opened from here', async () => {
+    const b = browser([{ id: 5, windowId: 1, url: 'https://open.spotify.com/' }], { openPopup: async () => { throw new Error('no user gesture'); } });
+    await b.click({ id: 9, windowId: 1 });
+    expect(b.calls.map((c) => c[0])).toEqual(['query', 'tabs.update', 'setPopup']);
   });
 
   it('on a Spotify tab that has no popup yet, sets it and opens it: never a click that does nothing', async () => {
@@ -65,7 +83,7 @@ describe('a click on the toolbar button', () => {
     await b.click({ id: 5, windowId: 1, url: 'https://open.spotify.com/track/x' });
     expect(b.calls).toEqual([
       ['setPopup', { tabId: 5, popup: 'popup.html' }],
-      ['openPopup', undefined],
+      ['openPopup', { windowId: 1 }],
     ]);
   });
 
