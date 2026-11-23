@@ -52,7 +52,7 @@ Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi and the other Indian scripts, 
 
 Pick **Translated** and each line is translated into your language — any of over 130 — with the original below it. One request per song, so it's quick and stays quick. In 20 languages, among them English, Hindi, Tamil, Telugu, Malayalam and Kannada, an AI translation then takes over: more natural, especially for Indian songs, and shared, so a song someone has already played is instant.
 
-<p align="center"><img src="assets/translated.jpg" alt="Spotify lyrics of a Hindi song translated into English, with the Devanagari beneath each line" width="800"></p>
+<p align="center"><img src="assets/translated.jpg" alt="Spotify lyrics of a Telugu song translated into English, with the Telugu script beneath each line" width="800"></p>
 
 ### The original script, restored
 
@@ -66,13 +66,13 @@ Romanization and translation then work from the real text, which makes both far 
 
 Turn on **All three lines** to see the romanization, the original and the translation together on every line.
 
-<p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics showing each line romanized, in Devanagari, and translated into English" width="800"></p>
+<p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics of a Tamil song showing each line romanized, in Tamil script, and translated into English" width="800"></p>
 
 ### Lyrics for songs Spotify has none for
 
 When Spotify has no lyrics, the extension looks on LRCLIB and YouTube Music, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
 
-<p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics from LRCLIB in Spotify's lyrics view for a song Spotify has no lyrics for, credited Lyrics provided by LRCLIB" width="800"></p>
+<p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics from LRCLIB in Spotify's lyrics view for a song Spotify has no lyrics for, credited Lyrics provided by LRCLIB · Singable" width="800"></p>
 
 If no lyrics exist anywhere, the lyrics view says so, with **Search again** and **Add lyrics to LRCLIB** — share them once and everyone gets them.
 

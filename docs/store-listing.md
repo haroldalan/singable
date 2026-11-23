@@ -77,17 +77,24 @@ romanization first, then translation, then the real script.
 
 **Categories:** keep Language Support and Photos, Music & Videos.
 
-## Screenshots (1280 × 800), in this order
+## Images
 
-1. **An Indian song with all three lines** (romanized, original, translated), the headline on the
-   image: "Every song, singable." This is the one most people see; it carries the whole promise.
-2. **Translated**: a Tamil or Telugu song translated into English. Caption: "Understand every line."
-3. **K-pop romanized.** Caption: "Sing K-pop, J-pop and more, even if you can't read it."
-4. **The real script restored**: a Hindi song Spotify showed in English letters, now in Devanagari.
-   Caption: "Your songs in their own script."
-5. **Lyrics found** for a song Spotify has none for. Caption: "Lyrics Spotify doesn't have."
+Ready in `../store-assets-singable/` (beside this repository, like `store-assets-4.0.0`):
+`chrome-and-edge/` (six 1280 × 800 screenshots, `marquee-1400x560.png`, `small-tile-440x280.png`),
+`firefox/` (the same six screenshots) and `github-social-preview.png`. Upload the screenshots in
+this order, replacing the old ones:
 
-All with the new name and icon; none with Spotify's logo as the main element.
+1. **"Every song, singable."** A Tamil song with all three lines. The one most people see.
+2. **"Understand every line."** A Telugu song translated into English.
+3. **"K-pop and more, in letters you can sing."** A Korean song romanized.
+4. **"Your songs in their own script."** A Hindi song restored to Devanagari.
+5. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB, credited "LRCLIB · Singable".
+6. **"Your lyrics, your way."** The popup.
+
+They are captures of the real extension on Spotify (tools/live), cropped to the lyrics, placed on
+the templates in `tools/brand/` and rendered by the same harness (`ctl shotTab` on the template
+with `#h=…&s=…&img=…`). The banner, marquee and social preview are `tools/brand/banner.html`
+(made-up lines, never a song's), the tile `tools/brand/tile.html`, the icon `tools/brand/icon.swift`.
 
 ## Claims to keep out
 

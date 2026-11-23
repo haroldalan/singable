@@ -28,31 +28,32 @@ Branch: `positioning-singable`, from `ai-translations`. Ships with the store upd
       CODE_OF_CONDUCT.md, docs/**: the new name; history ("ported from Spotify Karaoke 3.1.6") kept.
 - [x] **Store listings drafted** in docs/store-listing.md: title, short description, full description,
       screenshot order and captions, for Chrome, Edge and Firefox.
-- [ ] **Icon**: keep the idea (a Tamil அ becoming an A), drop Spotify green on a black circle, which
-      Spotify's guidelines forbid. Three candidates drawn (coral, indigo with saffron, cream);
-      public/icon*.png stay as they are until the owner picks one.
-- [x] **Per-language counter on the server** (in code, not deployed): each new song adds one to
+- [x] **Icon**: keep the idea (a Tamil அ becoming an A), drop Spotify green on a black circle, which
+      Spotify's guidelines forbid. Indigo with a saffron அ and a white A (tools/brand/icon.swift);
+      Spotify's green stays only in the popup's switches, which follow Spotify's settings look.
+- [x] **Per-language counter on the server** (deployed 2026-11-23, version c22abd02): each new song adds one to
       the day's count for its pair of languages (`song-ta-en`); `npm run stats` lists the last 30
-      days' pairs. It counts new songs, not plays (lookups carry only a fingerprint). Deploying
-      needs the owner's go-ahead.
+      days' pairs. It counts new songs, not plays (lookups carry only a fingerprint). It fills once this update reaches the stores: the store
+      version (4.0.0) doesn't use the AI server.
 - [x] **CHANGELOG**: the rename under Unreleased.
 - [x] Build for Chrome, Firefox and Edge; unit tests (431, server 65); Mozilla's checker (0 errors,
       the 1 known warning).
-- [ ] A live look at the popup and the lyrics footer in the test Chrome.
+- [x] A live look at the popup and the lyrics footer in the test Chrome (while capturing the images).
 
 ## For the owner (outside the repository)
 
 - [ ] **Check the segment order first**: Chrome Web Store dashboard → users by region and by language.
       If India and diaspora countries (US, UK, Canada, UAE, Singapore, Malaysia) are small next to
       K-pop markets (Philippines, Indonesia, Mexico), swap the two segments; the rest stands.
-- [ ] Check that "Singable" is free where it matters to you (a GitHub name, a domain if ever wanted).
-- [ ] Pick the icon.
-- [ ] New screenshots and banner with the new name (the README images and assets/banner.jpg show the
-      old one). Order: an Indian song with all three lines and the headline on the image; translated;
-      K-pop romanized; missing lyrics found.
-- [ ] Paste the new listings into the Chrome, Edge and Firefox dashboards with the store update.
-- [ ] Rename the GitHub repository (old links redirect) and update its description and social preview.
-- [ ] Go-ahead to deploy the server's per-script counter.
+- [x] The name: the owner confirmed "Singable" (2026-11-23).
+- [x] The icon: indigo with saffron (my pick; the owner left the images to me).
+- [x] New screenshots, banner, marquee, tile, social preview and README images: real captures in
+      the test Chrome, in ../store-assets-singable/ and assets/ (docs/store-listing.md, "Images").
+- [ ] Paste the new listings and images into the Chrome, Edge and Firefox dashboards: when we push to
+      the remote.
+- [ ] Rename the GitHub repository (old links redirect), its description and social preview: when we
+      push to the remote.
+- [x] Go-ahead to deploy the server's per-language counter (given and deployed 2026-11-23).
 
 ## After the update is live (promotion)
 

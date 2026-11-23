@@ -1,0 +1,18 @@
+/* Singable's look for store images, the README banner and the social preview. */
+:root {
+  --ink: #12102b; --indigo: #2e2a6b; --card: #2a2668; --saffron: #ffb547;
+  --white: #ffffff; --soft: #c9c6f0; --dim: #8c88c8;
+  font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; }
+body {
+  color: var(--white); overflow: hidden;
+  background: radial-gradient(900px 520px at 85% 0%, rgba(255, 181, 71, 0.16), transparent 70%),
+              radial-gradient(800px 600px at 0% 100%, rgba(98, 88, 220, 0.25), transparent 70%), var(--ink);
+}
+.accent { color: var(--saffron); }
+.brand { display: flex; align-items: center; gap: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.brand img { border-radius: 22%; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chips span { background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 8px 16px; color: #e8e6ff; }
