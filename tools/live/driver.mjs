@@ -12,8 +12,9 @@
 //
 // Firefox: SK_BROWSER=firefox node tools/live/driver.mjs [extensionDir]  (default:
 // .output/firefox-mv3). WebDriver BiDi instead of CDP: the add-on is installed as a temporary
-// add-on; eval, shot, click, clickAt, key, goto, reload, logs work; the CDP-only commands
-// (sw, frames, swNetwork, shotTab "popup") don't. Its profile is .live/firefox-profile; sign
+// add-on; eval, shot, click, clickAt, key, goto, reload, logs, newTab, closeTabs, tabs work;
+// the CDP-only commands (sw, frames, swNetwork, shotTab "popup", popup) don't. The toolbar
+// button is pressed with `__skDev.toolbarClick()` from the Spotify page, in either browser. Its profile is .live/firefox-profile; sign
 // it in once with plain Firefox:
 //   /Applications/Firefox.app/Contents/MacOS/firefox -no-remote -profile $PWD/.live/firefox-profile
 import http from 'node:http';
@@ -229,6 +230,29 @@ const handlers = {
     } finally {
       await page.close();
     }
+  },
+  /**
+   * Opens another tab and leaves it in front ({"url": ...}; default example.com), so the
+   * Spotify tab is in the background: for `__skDev.toolbarClick()` from another site.
+   */
+  async newTab({ url = 'https://example.com/' }) {
+    const page = await browser.newPage();
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.bringToFront();
+    return (await browser.pages()).map((p) => p.url());
+  },
+  /** Closes every tab but Spotify's ({"spotify": true}: Spotify's too, leaving a blank one), and says what is left. */
+  async closeTabs({ spotify = false } = {}) {
+    const pages = await browser.pages();
+    const isSpotify = (p) => p.url().startsWith('https://open.spotify.com/');
+    const close = pages.filter((p) => spotify || !isSpotify(p));
+    if (close.length === pages.length) await browser.newPage(); // a window with no tab closes
+    for (const p of close) await p.close().catch(() => {});
+    return (await browser.pages()).map((p) => p.url());
+  },
+  /** The tabs open, in order, and which is in front (as the page itself sees it). */
+  async tabs() {
+    return Promise.all((await browser.pages()).map(async (p) => ({ url: p.url(), front: await p.evaluate('document.visibilityState === "visible"').catch(() => null) })));
   },
   /** Evaluates js in the popup as the toolbar button opened it (not a tab); null when none is open. */
   async popup({ js = 'document.body.innerText' }) {

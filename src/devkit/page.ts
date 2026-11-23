@@ -45,6 +45,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     sources: () => request('sources'),
     process: (lines: string[], language: string | null = null, translateTo = 'en') => request('process', { lines, language, translateTo }),
     race: () => request('race'),
+    both: (o: { id?: string; target?: string; waitMs?: number } = {}) => request('both', o),
     forget: (id?: string) => request('forget', { id }),
     fresh: async () => {
       const r = await request('forget', {});
@@ -60,6 +61,10 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
       page: ((win as unknown as { __skLog?: string[] }).__skLog ?? []).slice(-n),
       background: await request('log', { n }),
     }),
+    toolbarClick: (o: { tabId?: number; delay?: number } = {}) => request('toolbarClick', o),
+    toolbarResult: () => request('toolbarResult'),
+    popupText: () => request('popupText'),
+    closePopup: () => request('closePopup'),
     reloadExtension: () => request('reloadExtension'),
   };
   Object.defineProperty(win, '__skDev', { value: Object.freeze(api), enumerable: false });

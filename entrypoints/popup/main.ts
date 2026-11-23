@@ -4,6 +4,7 @@ import { loadSettings, onSettingsChanged, resetSettings, saveSettings } from '..
 import type { Mode, Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
 import { AI_SERVER } from '../../src/shared/ai';
+import { DEVKIT } from '../../src/devkit/protocol';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -177,12 +178,15 @@ onSettingsChanged(render); // a shortcut or the in-page switcher changed somethi
 /** The Spotify tab: this one if it is Spotify, else any open one. */
 async function spotifyTab(): Promise<chrome.tabs.Tab | null> {
   const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
+  hereLoading = here?.status === 'loading';
   // A tab just opened has its address still on the way (pendingUrl).
   if ((here?.url || here?.pendingUrl)?.startsWith('https://open.spotify.com/')) return here!;
   const tabs = await chrome.tabs.query({ url: 'https://open.spotify.com/*' });
   return tabs.find((t) => t.audible) ?? tabs[0] ?? null;
 }
 
+/** The tab this popup is on is still loading (it may be the Spotify tab the toolbar button just opened). */
+let hereLoading = false;
 let tab: chrome.tabs.Tab | null = null;
 const ask = <T>(req: PageRequest) =>
   tab?.id === undefined ? Promise.resolve(null) : (chrome.tabs.sendMessage(tab.id, req).catch(() => null) as Promise<T | null>);
@@ -320,11 +324,14 @@ async function renderStatus() {
   // The toolbar button opens Spotify and this popup together: a tab seen loading is asked
   // again until its page answers, and a little longer once it has loaded.
   const silent = !!tab && !page?.pageSeenAt;
-  if (silent && tab!.status === 'loading') sawLoading = true;
+  // A tab just opened may not have its address yet (Firefox: "about:blank" until Spotify
+  // answers), so no Spotify tab is found at all: this popup only ever opens on one.
+  const opening = !tab && hereLoading;
+  if (opening || (silent && tab!.status === 'loading')) sawLoading = true;
   else if (silent && sawLoading && !loadedAt) loadedAt = Date.now();
-  const starting = silent && sawLoading && (tab!.status === 'loading' || Date.now() - loadedAt < STARTING_GRACE_MS);
-  if (!tab) setSummary('idle', 'Open Spotify, play a song, then press its Lyrics button');
-  else if (starting) setSummary('idle', 'Opening Spotify…');
+  const starting = opening || (silent && sawLoading && (tab!.status === 'loading' || Date.now() - loadedAt < STARTING_GRACE_MS));
+  if (starting) setSummary('idle', 'Opening Spotify…');
+  else if (!tab) setSummary('idle', 'Open Spotify, play a song, then press its Lyrics button');
   else if (!page?.pageSeenAt) setSummary('bad', 'Reload the Spotify tab to start');
   else if (failing) setSummary('bad', failing);
   else setSummary('ok', 'Working');
@@ -402,6 +409,15 @@ void Promise.race([
   void document.body.offsetHeight;
   document.documentElement.classList.remove('loading');
 });
+
+// Dev builds: the dev kit reads this popup's text and closes it (src/devkit/background.ts).
+if (DEVKIT) {
+  chrome.runtime.onMessage.addListener((msg: { skDevPopup?: string } | undefined, _sender, reply: (r: string) => void) => {
+    if (msg?.skDevPopup === 'text') reply(document.body.innerText.replace(/\s*\n\s*/g, ' | '));
+    else if (msg?.skDevPopup === 'close') { reply('closing'); setTimeout(() => window.close(), 0); }
+    return false;
+  });
+}
 
 $('#version').textContent = `v${chrome.runtime.getManifest().version}`;
 $('#shortcuts').addEventListener('click', (e) => {

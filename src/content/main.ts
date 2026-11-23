@@ -535,6 +535,15 @@ export async function startContent(): Promise<void> {
         ]);
         return { lines: song.lines.length, language: song.language, script: song.script ?? null, forgotten: forgotten.map((k) => k.split(':')[0]), google, ai };
       },
+      /** Google's translation and the AI's, in full, for a song the page has seen (by track id; default: the one on screen). */
+      both: async (args) => {
+        const a = (args ?? {}) as { id?: string; target?: string; waitMs?: number };
+        const song = a.id ? songOf.get(a.id) : lastView.song;
+        if (!song) throw new Error(a.id ? `both: no lyrics seen for ${a.id} (seen: ${[...songOf.keys()].slice(-8).join(', ')})` : 'both: no lyrics on screen');
+        const meta = a.id ? metas.get(a.id) : currentMeta();
+        const r = (await toBackground('both', { lines: song.lines, language: song.language, target: a.target ?? settings.targetLang, waitMs: a.waitMs })) as Record<string, unknown>;
+        return { song: meta ? `${meta.name} · ${meta.artists.join(', ')}` : a.id ?? null, ...r };
+      },
       sources: async () => {
         const m = currentMeta();
         if (!m) throw new Error('sources: no track playing');

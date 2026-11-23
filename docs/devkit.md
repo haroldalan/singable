@@ -29,6 +29,7 @@ await __skDev.searchAgain()             // the popup's Search again
 await __skDev.notThisSong(true)         // the popup's Not this song (false: Undo)
 await __skDev.popup({ sk: 'reload', when: 'after-song' })
 await __skDev.race()                    // Google's translation and the AI's for the song on screen, asked at the same moment, uncached: ms each
+await __skDev.both({ target: 'es' })    // Google's translation and the AI's, in full, for the song on screen (or { id }): to compare
 await __skDev.seedNone()                // put the playing song into the "no lyrics anywhere" state (to test Search again)
 await __skDev.forget()                  // forget the playing song's cached results
 await __skDev.fresh()                   // forget() + reload the page: a first play, again
@@ -36,8 +37,16 @@ await __skDev.clearCache()
 await __skDev.resetData()
 await __skDev.cacheKeys('nat:')         // cache keys, newest first
 await __skDev.log(30)                   // the page script's decisions + the background's requests
+await __skDev.toolbarClick()            // press the toolbar button on the tab in front: what it did, what the popup shows
+await __skDev.toolbarClick({ delay: 4000 }) // press later (to close the Spotify tab first); toolbarResult() has the outcome
+await __skDev.popupText()               // the open popup's text, or null
+await __skDev.closePopup()
 await __skDev.reloadExtension()         // open Spotify tabs get the new scripts, no page reload
 ```
+
+The toolbar press works from a Spotify tab in the background, in Chrome and Firefox: open
+another site in front (`ctl.mjs newTab`), then `toolbarClick()`. It is not a real click (no
+user gesture): where it opens the popup, a click does too.
 
 `log()` shows each background request with its time and outcome, e.g.
 `restoreNative 1540 ms -> 33 lines from LRCLIB aligned [Malang Sajna 73K…]`.

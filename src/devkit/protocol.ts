@@ -56,6 +56,7 @@ export const HELP: Record<string, string> = {
   'notThisSong(on = true)': "The popup's Not this song (on) or its Undo (false), for the song playing.",
   'process(lines, language?, translateTo?)': "Romanizes and translates lines the way a song's are (uncached), and returns the result with any error: for a translation that fails.",
   'race()': "Asks Google's translation and the AI's for the song on screen at the same moment, with nothing cached on this device, and says how long each took.",
+  'both({ id?, target?, waitMs? })': "Google's translation and the AI's, in full, of a song this page has seen (track id; default: the one on screen) into target (default: the setting): to compare them line by line. The AI's comes as the server sent it and as shown (swapped neighbours put back); a queued song is waited for.",
   'sources()': "What YouTube Music and LRCLIB have for the song playing: synced or not, lines, and the share of lines in the song's script (no cache, nothing changed).",
   'seedNone()': 'Puts the song playing into the "no lyrics anywhere" state (a finished lookup that found nothing), to test Search again on a song the sources do have. Reload the page after.',
   'forget(id?)': 'Forgets every cached result for one track (default: the one playing), so its next load searches afresh.',
@@ -66,5 +67,9 @@ export const HELP: Record<string, string> = {
   'cacheGet(key)': 'One cache entry as stored.',
   'health()': "Whether each outside service is answering.",
   'log(n = 50)': "The last n decisions: the page script's (__skLog) and the background's request log.",
+  'toolbarClick({ tabId?, delay? })': 'Presses the toolbar button as a click would, on the tab in front (or on tabId), closing any open popup first: says what it did, which tab is in front afterwards, and what the popup shows. Works from a Spotify tab in the background, so open another site in front first to test going to Spotify. delay (ms): press later and answer at once, to press with no Spotify tab open (close it meanwhile); toolbarResult() from the tab it opens says what happened.',
+  'toolbarResult()': 'What the last toolbarClick did.',
+  'popupText()': "The popup's text as it shows now, or null when it isn't open.",
+  'closePopup()': 'Closes the popup if it is open.',
   'reloadExtension()': 'Reloads the extension (picks up a new devkit build). Open Spotify tabs get the new scripts without a reload.',
 };

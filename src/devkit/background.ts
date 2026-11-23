@@ -10,6 +10,10 @@ import { lrclibCandidates } from '../background/lyrics/lrclib';
 import { parseLrc, plainLines } from '../background/lyrics/lrc';
 import { processLines } from '../background/text/process';
 import { resetSettings } from '../shared/settings';
+import { pressed } from '../background/toolbar';
+import { aiTranslate } from '../background/text/ai';
+import { hash } from '../shared/hash';
+import { unswap } from '../shared/align';
 
 const LOG_MAX = 300;
 const trail: string[] = [];
@@ -104,6 +108,39 @@ const OPS: Record<string, Op> = {
     const r = await processLines({ lines: [...lines, marker], language: a.language ?? null, romanize: true, translateTo: a.translateTo ?? 'en' });
     return { ...r, romanized: r.romanized?.slice(0, -1) ?? null, translated: r.translated?.slice(0, -1) ?? null };
   },
+  /**
+   * Google's translation and the AI's of the same lines into `target`, in full, to compare
+   * them: the AI's as the server sent it and as it is shown (neighbouring lines it swapped put
+   * back against Google's). A song the server has queued is asked about again every few
+   * seconds, for up to `waitMs` (default two minutes).
+   */
+  async both(args) {
+    const a = (args ?? {}) as { lines?: unknown[]; language?: string | null; target?: string; waitMs?: number };
+    if (!Array.isArray(a.lines) || !a.lines.length || !a.target) throw new Error('both: lines and target?');
+    const lines = a.lines.map((l) => `${l}`);
+    const req = { lines, language: a.language ?? null, target: a.target };
+    const t0 = Date.now();
+    const google = processLines({ lines, language: req.language, romanize: false, translateTo: req.target })
+      .then((p) => ({ ms: Date.now() - t0, translated: p.translated, error: p.translateError ?? null }), (e) => ({ ms: Date.now() - t0, translated: null, error: String(e?.message || e) }));
+    const ai = (async () => {
+      const until = t0 + (Number(a.waitMs) || 120_000);
+      for (;;) {
+        const r = await aiTranslate(req);
+        if ('translated' in r) return { ms: Date.now() - t0, translated: r.translated, gaps: r.gaps ?? 0, why: null as string | null };
+        if (r.unavailable !== 'queued' || Date.now() > until) return { ms: Date.now() - t0, translated: null, gaps: null, why: `${r.unavailable}${r.detail ? `: ${r.detail}` : ''}` };
+        // Queued on the server: this device would wait ten minutes before asking again.
+        await cacheDelete(`sent:ai2:${req.target}:${hash(lines.join('\n'))}`);
+        await new Promise((res) => setTimeout(res, 5000));
+      }
+    })();
+    const [g, x] = await Promise.all([google, ai]);
+    const shown = x.translated ? unswap(x.translated, g.translated ?? undefined, lines) : null;
+    return {
+      target: req.target, language: req.language, lines,
+      google: g, ai: x, shown,
+      swapsPutBack: shown && x.translated ? shown.filter((t, i) => t !== x.translated![i]).length : 0,
+    };
+  },
   /** What each source has for a song (no cache): synced, lines, share of lines in the song's script. */
   async sources(args) {
     const meta = args?.meta as TrackMeta | undefined;
@@ -149,6 +186,24 @@ const OPS: Record<string, Op> = {
   cacheKeys: (args) => cacheKeys(args?.filter as string | undefined),
   cacheGet: async (args) => (await chrome.storage.local.get(String(args?.key)))[String(args?.key)] ?? (await cacheGet(String(args?.key))) ?? null,
   log: (args) => devTrail(Number(args?.n) || 50),
+  /**
+   * Presses the toolbar button as a click would: on the active tab of the window in front (or
+   * on `tabId`), with that window focused and any open popup closed first, as under a real
+   * click. Says what the press did, which tab is in front afterwards, and what the popup
+   * shows. `delay` (ms): press later and answer at once, for a press with no Spotify tab open
+   * (close it meanwhile); `toolbarResult` then has what it did.
+   */
+  async toolbarClick(args) {
+    const delay = Number(args?.delay) || 0;
+    if (!delay) return (lastPress = await pressToolbar(args));
+    lastPress = null;
+    setTimeout(() => void pressToolbar(args).then((r) => { lastPress = r; }, (e) => { lastPress = { error: String(e?.message || e) }; }), delay);
+    return { pressingIn: delay };
+  },
+  toolbarResult: () => lastPress,
+  /** What the popup shows now (as opened from the toolbar), or null when it isn't open. */
+  popupText: () => askPopup('text'),
+  closePopup: async () => (await askPopup('close')) !== null,
   reloadExtension() {
     devLog('dev reloadExtension');
     // Answer first: the reload ends this service worker.
@@ -156,6 +211,37 @@ const OPS: Record<string, Op> = {
     return { reloading: true, version: chrome.runtime.getManifest().version };
   },
 };
+
+/** Asks the open popup (entrypoints/popup, dev builds) for its text, or to close; null when none is open. */
+const askPopup = (what: 'text' | 'close'): Promise<string | null> =>
+  (chrome.runtime.sendMessage({ skDevPopup: what }) as Promise<string | undefined>).then((r) => r ?? null, () => null);
+
+let lastPress: unknown = null;
+
+async function pressToolbar(args: Record<string, unknown> | undefined) {
+  const tabId = Number(args?.tabId);
+  await askPopup('close');
+  const [on] = Number.isInteger(tabId) && tabId > 0 ? [await chrome.tabs.get(tabId)] : await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!on) throw new Error('toolbarClick: no tab to press it on');
+  if (on.windowId !== undefined) await chrome.windows.update(on.windowId, { focused: true }).catch(() => {});
+  const did = await pressed(on);
+  const shown: { ms: number; text: string | null }[] = [];
+  // What the popup shows as it settles (a tab just opened says "Opening Spotify…" first).
+  for (const ms of [300, 1500, 4000]) {
+    await new Promise((r) => setTimeout(r, ms - (shown.at(-1)?.ms ?? 0)));
+    shown.push({ ms, text: await askPopup('text') });
+    if (did.how !== 'opened') break;
+  }
+  const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  devLog(`dev toolbarClick on ${on.id} -> ${did.how}, popup: ${did.popup}`);
+  return {
+    pressedOn: { tab: on.id, spotify: !!on.url?.startsWith('https://open.spotify.com/') },
+    did,
+    inFront: { tab: front?.id, url: front?.url ?? '(another site)' },
+    popupOpen: shown.at(-1)!.text !== null,
+    popup: shown,
+  };
+}
 
 /** Serves the dev kit's background ops; other ops (health, storage) go through `extra`. */
 export function serveDevkitBackground(extra: Record<string, Op>): void {
