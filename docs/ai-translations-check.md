@@ -136,8 +136,41 @@ Nobody judged how well the smaller languages read; several answers were visibly 
 (Guarani, Quechua, Sanskrit, Tatar). Hence `TARGETS` in `server/wrangler.jsonc` lists the
 languages checked blind, plus Traditional Chinese, and not `*`.
 
-Not checked: whole songs (these were four to eight lines), and the comparison was made before
-the prompt changed.
+### Whole real songs, the prompt as committed (2026-11-23)
+
+Eight songs through the extension's own code in the test Chrome (`__skDev.both`: the
+background's Google translation and its AI translation of the song's lines, the AI from a local
+copy of the server), into 20 pairs of languages, each read blind over about fifteen lines
+spread through the song. Judged by Claude. No lyrics are kept here.
+
+| Song's language | Into | Preferred |
+|:--|:--|:--|
+| English (two songs) | Spanish, Hindi, Chinese, Portuguese, Arabic, Turkish | AI in all six: small for Spanish, large for the rest |
+| Korean | Japanese, Spanish, English | AI: huge, large, small |
+| Japanese | Korean, Indonesian | AI: huge, moderate |
+| Spanish | French, German | AI: large, moderate |
+| Hindi | Tamil, Russian, English | AI: huge in all three |
+| Mandarin | Korean, Japanese | AI: large in both |
+| Tamil, as Spotify serves it (romanized) | English, Hindi | English: AI (Google gave nothing). Hindi: a tie, both only respelled the romanized words |
+| Tamil, original script restored | English, Hindi | AI: huge; large (but it got the refrain wrong) |
+
+AI preferred in 21 of 22, one tie, Google in none. Every answer was in the target language's
+script, every worded line had a translation, and no neighbouring lines came back swapped.
+Korean into Japanese and Chinese into Korean, the pairs that failed on short made-up verses,
+came through on whole songs. Google's typical faults: a word taken for another (a tree read as
+a pulse, "night" as "rain", a drug withdrawal as a bank withdrawal), formal and familiar
+address mixed in one song, the opposite meaning on negations. The AI took 1.5 to 14 s a song,
+Google 0.1 to 1.5 s.
+
+AI faults seen: a word brought over from the line before (Spanish into French and German, one
+line); a refrain mistranslated, so the mistake repeats (Tamil into Hindi); small slips of sense
+on single lines (Mandarin into Japanese and Korean); and romanized Tamil it could only guess
+at. That last case is what a listener gets when the original script can't be restored in time.
+
+On screen: the Korean song playing with Japanese as the target showed the AI's Japanese on all
+59 worded lines, none of Google's.
+
+Not checked: songs judged by native speakers, and more than one song per pair.
 
 ## Matching songs across services (2026-11-11)
 
