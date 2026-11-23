@@ -10,6 +10,7 @@
 //   LRCLIB), under Spotify's own "no lyrics" message rather than repeating it.
 // Spotify's font comes from its page (@font-face applies inside shadow roots).
 import type { Mode } from '../shared/types';
+import { t, type MessageKey } from '../shared/i18n';
 import type { Anchor } from './view';
 
 const FONT = `SpotifyMixUI, CircularSp, "Circular Std", system-ui, -apple-system, "Segoe UI", sans-serif`;
@@ -58,7 +59,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset:
 .caption:empty { display: none; }
 `;
 
-const LABELS: [Mode, string, string][] = [['original', 'Original', 'O'], ['romanized', 'Romanized', 'R'], ['translated', 'Translated', 'T']];
+const LABELS: [Mode, MessageKey, string][] = [['original', 'modeOriginal', 'O'], ['romanized', 'modeRomanized', 'R'], ['translated', 'modeTranslated', 'T']];
 
 export interface NoticeAction {
   label: string;
@@ -99,8 +100,9 @@ export class Pill {
     const shadow = this.host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = CSS;
-    [this.switcher, this.switcherCapsule, this.switcherCaption] = slot('Main line');
-    for (const [mode, label, key] of LABELS) {
+    [this.switcher, this.switcherCapsule, this.switcherCaption] = slot(t('mainLine'));
+    for (const [mode, message, key] of LABELS) {
+      const label = t(message);
       const b = document.createElement('button');
       b.textContent = label;
       b.title = `${label} (${key})`;
@@ -108,7 +110,7 @@ export class Pill {
       this.buttons.set(mode, b);
       this.switcherCapsule.append(b);
     }
-    [this.noticeSlot, this.noticeCapsule, this.noticeCaption] = slot('Lyrics not found');
+    [this.noticeSlot, this.noticeCapsule, this.noticeCaption] = slot(t('lyricsNotFound'));
     this.noticeSlot.setAttribute('role', 'status');
     shadow.append(style, this.switcher, this.noticeSlot);
   }

@@ -23,14 +23,14 @@ Free and open source · Chrome · Edge · Firefox · No account, no tracking · 
   <img src="assets/demo.gif" alt="Switching a K-pop song's lyrics between Romanized, Translated and Original in Spotify's lyrics view" width="900">
 </p>
 
-You know the chorus by sound, not by letter. Singable shows every line of a K-pop or J-pop song in letters you can sing, with the Hangul or Japanese beneath it and the meaning in your own language: the Han/Rom/Eng of a lyric video, inside Spotify's own lyrics view and in time with the song. No lyric video in another tab. It does the same for Chinese, Thai, Hindi, Tamil and every other script it knows.
+You know the chorus by sound, not by letter. Singable shows every line of a K-pop or J-pop song in letters you can sing, with the Hangul or Japanese beneath it, inside Spotify's own lyrics view and in time with the song. One switch adds the meaning in your own language: Han/Rom/Eng, like a lyric video, without one open in another tab. It does the same for Chinese, Thai, Hindi, Tamil and every other script it knows.
 
 ## At a glance
 
 | | |
 | :--- | :--- |
 | **What it is** | A browser extension for Spotify's web player ([open.spotify.com](https://open.spotify.com)) |
-| **What it does** | Shows K-pop and J-pop lyrics romanized, in their own script and translated into your language, all three at once or one at a time. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, and finds lyrics for songs Spotify has none for |
+| **What it does** | Shows K-pop and J-pop lyrics romanized with their own script beneath, translated into your language, or all three at once. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, and finds lyrics for songs Spotify has none for |
 | **Works in** | Chrome, Edge, Brave and other Chromium browsers; Firefox 142+ — on the desktop. Not the Spotify desktop app or the mobile apps |
 | **Spotify account** | Free or Premium |
 | **Price** | Free, open source (MIT) |
@@ -40,12 +40,6 @@ You know the chorus by sound, not by letter. Singable shows every line of a K-po
 
 ## Features
 
-### Han/Rom/Eng: all three lines at once
-
-Turn on **All three lines** and every line shows its romanization, the original and the translation together, the way fans lay lyrics out.
-
-<p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics of a Korean song showing each line romanized, in Hangul, and translated" width="800"></p>
-
 ### Romanized the way it's sung
 
 Pick **Romanized** and every line turns into Latin letters you can sing, with the original right below it. Spotify keeps highlighting and scrolling the lyrics as usual — the extension only changes the text.
@@ -53,6 +47,12 @@ Pick **Romanized** and every line turns into Latin letters you can sing, with th
 <p align="center"><img src="assets/romanized-korean.jpg" alt="Spotify lyrics of a Korean song romanized, with the Hangul beneath each line" width="800"></p>
 
 Korean is spelled as it's pronounced, the way fans write it: *gachi*, not *gati*; *joahae*, not *johahae*. Japanese is read word by word (は "wa", を "o"). English lines stay as they are.
+
+### Han/Rom/Eng, one switch away
+
+Turn on **All three lines** in the popup and every line shows its romanization, the original and the translation together, the way lyric videos lay them out.
+
+<p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics of a Korean song showing each line romanized, in Hangul, and translated" width="800"></p>
 
 ### In your language, not only English
 

@@ -6,5 +6,309 @@
   "extDescription": {
     "message": "Cante K-pop e J-pop no Spotify: cada verso romanizado, na escrita original e no seu idioma, no ritmo da música.",
     "description": "The store summary (at most 132 characters)."
+  },
+  "cmdOriginal": {
+    "message": "Mostrar a letra original",
+    "description": "Keyboard shortcut: show the original lyrics."
+  },
+  "cmdRomanized": {
+    "message": "Mostrar a letra romanizada",
+    "description": "Keyboard shortcut: show romanized lyrics."
+  },
+  "cmdTranslated": {
+    "message": "Mostrar a letra traduzida",
+    "description": "Keyboard shortcut: show translated lyrics."
+  },
+  "mainLine": {
+    "message": "Linha principal",
+    "description": "Heading over the three modes; the switcher's label for screen readers."
+  },
+  "modeOriginal": {
+    "message": "Original",
+    "description": "Mode: the lyrics as Spotify shows them."
+  },
+  "modeRomanized": {
+    "message": "Romanizado",
+    "description": "Mode: the lyrics in Latin letters."
+  },
+  "modeTranslated": {
+    "message": "Traduzido",
+    "description": "Mode: the lyrics translated."
+  },
+  "keysHint": {
+    "message": "Aperte O, R ou T na letra",
+    "description": "Under the modes."
+  },
+  "shortcutsLink": {
+    "message": "Atalhos Alt+Shift",
+    "description": "Link to the browser's shortcut settings."
+  },
+  "shortcutsTitle": {
+    "message": "Abre os atalhos do seu navegador",
+    "description": "Tooltip of that link."
+  },
+  "translateInto": {
+    "message": "Traduzir para",
+    "description": "Label of the translation language."
+  },
+  "searchLanguages": {
+    "message": "Buscar idiomas",
+    "description": "Placeholder of the language search."
+  },
+  "langCommon": {
+    "message": "Mais usados",
+    "description": "Group of common languages."
+  },
+  "langAll": {
+    "message": "Todos os idiomas",
+    "description": "Group of all languages."
+  },
+  "langNone": {
+    "message": "Nenhum idioma encontrado",
+    "description": "No language matches the search."
+  },
+  "aiTranslations": {
+    "message": "Traduções com IA",
+    "description": "Switch."
+  },
+  "aiDesc": {
+    "message": "Mais naturais, do servidor do Singable",
+    "description": "Under the AI switch."
+  },
+  "aiNotInto": {
+    "message": "Ainda não traduz para {1}: mostrando o Google",
+    "description": "{1}: a language name."
+  },
+  "aiPaused": {
+    "message": "Pausado por enquanto: mostrando o Google",
+    "description": "Under the AI switch."
+  },
+  "twoLines": {
+    "message": "Duas linhas",
+    "description": "Switch."
+  },
+  "twoDesc": {
+    "message": "O original sob a linha principal",
+    "description": "Under the Two lines switch."
+  },
+  "twoIncluded": {
+    "message": "Incluído nas três linhas",
+    "description": "Under the Two lines switch, greyed out."
+  },
+  "allLines": {
+    "message": "As três linhas",
+    "description": "Switch."
+  },
+  "allLinesDesc": {
+    "message": "Original, romanizada e traduzida",
+    "description": "Under the All three lines switch."
+  },
+  "showSwitcher": {
+    "message": "Mostrar o seletor",
+    "description": "Switch."
+  },
+  "pillDesc": {
+    "message": "Escolha a linha principal na letra",
+    "description": "Under the switcher switch."
+  },
+  "pillHidden": {
+    "message": "Oculto enquanto as três linhas aparecem",
+    "description": "Under the switcher switch, greyed out."
+  },
+  "storage": {
+    "message": "Armazenamento",
+    "description": "Heading."
+  },
+  "storageInfo": {
+    "message": "Configurações {1} · Cache {2}",
+    "description": "{1} and {2}: sizes such as 2 KB."
+  },
+  "unknown": {
+    "message": "desconhecido",
+    "description": "A size not known."
+  },
+  "clearCache": {
+    "message": "Limpar cache",
+    "description": "Button."
+  },
+  "clearCacheTitle": {
+    "message": "Letras, romanizações e traduções salvas",
+    "description": "Tooltip."
+  },
+  "clickAgain": {
+    "message": "Clique de novo",
+    "description": "The button asks for a second click."
+  },
+  "cleared": {
+    "message": "Limpo",
+    "description": "Done."
+  },
+  "resetData": {
+    "message": "Redefinir dados",
+    "description": "Button."
+  },
+  "resetDataTitle": {
+    "message": "Suas configurações e o cache",
+    "description": "Tooltip."
+  },
+  "resetConfirm": {
+    "message": "Redefinir suas configurações e limpar o cache?",
+    "description": "Question."
+  },
+  "cancel": {
+    "message": "Cancelar",
+    "description": "Button."
+  },
+  "reset": {
+    "message": "Redefinir",
+    "description": "Button."
+  },
+  "starTitle": {
+    "message": "Dê uma estrela no GitHub",
+    "description": "Link to the repository."
+  },
+  "madeBy": {
+    "message": "Feito com ❤️ por Harold Alan",
+    "description": "Footer."
+  },
+  "openingSpotify": {
+    "message": "Abrindo o Spotify…",
+    "description": "Status."
+  },
+  "openSpotifyHint": {
+    "message": "Abra o Spotify, toque uma música e aperte o botão Letra",
+    "description": "Status. Spotify's own name for its Lyrics button."
+  },
+  "reloadToStart": {
+    "message": "Recarregue a aba do Spotify para começar",
+    "description": "Status."
+  },
+  "working": {
+    "message": "Funcionando",
+    "description": "Status: all is well."
+  },
+  "pausedUntil": {
+    "message": "Traduções pausadas até {1}",
+    "description": "{1}: a time of day."
+  },
+  "notAnswering": {
+    "message": "{1} não está respondendo",
+    "description": "{1}: a service, such as Google Translate."
+  },
+  "reloadNow": {
+    "message": "Recarregar agora",
+    "description": "Button."
+  },
+  "afterThisSong": {
+    "message": "Depois desta música",
+    "description": "Button: reload when the song ends."
+  },
+  "undo": {
+    "message": "Desfazer",
+    "description": "Link."
+  },
+  "reloadsWhenEnds": {
+    "message": "O Spotify recarrega quando esta música terminar.",
+    "description": "Note."
+  },
+  "whichStopsMusic": {
+    "message": "{1}, o que para a música.",
+    "description": "{1}: one of the three notes that follow."
+  },
+  "foundAfterReload": {
+    "message": "Letra encontrada. O Spotify a mostra depois de recarregar",
+    "description": "Note."
+  },
+  "spotifysAfterReload": {
+    "message": "A letra do próprio Spotify aparece depois de recarregar",
+    "description": "Note."
+  },
+  "oursAgainAfterReload": {
+    "message": "A do Singable volta depois de recarregar",
+    "description": "Note."
+  },
+  "showingSpotifys": {
+    "message": "Mostrando a letra do Spotify para esta música.",
+    "description": "Note."
+  },
+  "instrumentalNone": {
+    "message": "É instrumental: não há letra.",
+    "description": "Note."
+  },
+  "noLyricsFound": {
+    "message": "Nenhuma letra encontrada.",
+    "description": "Note."
+  },
+  "stillNoLyrics": {
+    "message": "Ainda nenhuma letra encontrada.",
+    "description": "Note."
+  },
+  "searchAgain": {
+    "message": "Buscar de novo",
+    "description": "Button."
+  },
+  "searchingAgain": {
+    "message": "Buscando de novo…",
+    "description": "Note."
+  },
+  "searching": {
+    "message": "Buscando…",
+    "description": "Button, while at work."
+  },
+  "lyricsFrom": {
+    "message": "Letra de {1}.",
+    "description": "{1}: a source, such as LRCLIB."
+  },
+  "syncedFrom": {
+    "message": "Letra sincronizada de {1}.",
+    "description": "{1}: a source."
+  },
+  "restoredFrom": {
+    "message": "Escrita original restaurada, de {1}.",
+    "description": "{1}: a source."
+  },
+  "wrongLyrics": {
+    "message": "Letra errada?",
+    "description": "Link: send the song back to Spotify's lyrics."
+  },
+  "alreadyIn": {
+    "message": "Já está em {1}: mostrada como está.",
+    "description": "{1}: a language name."
+  },
+  "alreadyLatin": {
+    "message": "Já está no alfabeto latino: nada a romanizar.",
+    "description": "Note."
+  },
+  "openLyricsHint": {
+    "message": "Abra a letra com o botão Letra do Spotify.",
+    "description": "Note. Spotify's own name for its Lyrics button."
+  },
+  "lyricsNotFound": {
+    "message": "Letra não encontrada",
+    "description": "Label for screen readers."
+  },
+  "addLyricsLrclib": {
+    "message": "Adicionar a letra ao LRCLIB",
+    "description": "Button."
+  },
+  "addedSearchAgain": {
+    "message": "Adicionou? Busque de novo para ver.",
+    "description": "Note."
+  },
+  "spotifyInstrumental": {
+    "message": "O Spotify a lista como instrumental.",
+    "description": "Note."
+  },
+  "lrclibInstrumental": {
+    "message": "O LRCLIB a lista como instrumental.",
+    "description": "Note."
+  },
+  "translationsPausedFew": {
+    "message": "Traduções pausadas por alguns minutos",
+    "description": "Note on the lyrics."
+  },
+  "translationUnavailable": {
+    "message": "A tradução não está disponível agora",
+    "description": "Note on the lyrics."
   }
 }

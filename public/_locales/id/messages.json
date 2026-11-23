@@ -6,5 +6,309 @@
   "extDescription": {
     "message": "Ikut bernyanyi K-pop dan J-pop di Spotify: tiap baris dalam huruf Latin, aksara aslinya, dan bahasamu, seirama dengan lagunya.",
     "description": "The store summary (at most 132 characters)."
+  },
+  "cmdOriginal": {
+    "message": "Tampilkan lirik asli",
+    "description": "Keyboard shortcut: show the original lyrics."
+  },
+  "cmdRomanized": {
+    "message": "Tampilkan lirik romanisasi",
+    "description": "Keyboard shortcut: show romanized lyrics."
+  },
+  "cmdTranslated": {
+    "message": "Tampilkan lirik terjemahan",
+    "description": "Keyboard shortcut: show translated lyrics."
+  },
+  "mainLine": {
+    "message": "Baris utama",
+    "description": "Heading over the three modes; the switcher's label for screen readers."
+  },
+  "modeOriginal": {
+    "message": "Asli",
+    "description": "Mode: the lyrics as Spotify shows them."
+  },
+  "modeRomanized": {
+    "message": "Romanisasi",
+    "description": "Mode: the lyrics in Latin letters."
+  },
+  "modeTranslated": {
+    "message": "Terjemahan",
+    "description": "Mode: the lyrics translated."
+  },
+  "keysHint": {
+    "message": "Tekan O, R, atau T di lirik",
+    "description": "Under the modes."
+  },
+  "shortcutsLink": {
+    "message": "Pintasan Alt+Shift",
+    "description": "Link to the browser's shortcut settings."
+  },
+  "shortcutsTitle": {
+    "message": "Membuka pengaturan pintasan browser",
+    "description": "Tooltip of that link."
+  },
+  "translateInto": {
+    "message": "Terjemahkan ke",
+    "description": "Label of the translation language."
+  },
+  "searchLanguages": {
+    "message": "Cari bahasa",
+    "description": "Placeholder of the language search."
+  },
+  "langCommon": {
+    "message": "Umum",
+    "description": "Group of common languages."
+  },
+  "langAll": {
+    "message": "Semua bahasa",
+    "description": "Group of all languages."
+  },
+  "langNone": {
+    "message": "Bahasa tidak ditemukan",
+    "description": "No language matches the search."
+  },
+  "aiTranslations": {
+    "message": "Terjemahan AI",
+    "description": "Switch."
+  },
+  "aiDesc": {
+    "message": "Lebih alami, dari server Singable",
+    "description": "Under the AI switch."
+  },
+  "aiNotInto": {
+    "message": "Belum menerjemahkan ke {1}: memakai Google",
+    "description": "{1}: a language name."
+  },
+  "aiPaused": {
+    "message": "Dijeda sementara: memakai Google",
+    "description": "Under the AI switch."
+  },
+  "twoLines": {
+    "message": "Dua baris",
+    "description": "Switch."
+  },
+  "twoDesc": {
+    "message": "Lirik asli di bawah baris utama",
+    "description": "Under the Two lines switch."
+  },
+  "twoIncluded": {
+    "message": "Sudah termasuk dalam tiga baris",
+    "description": "Under the Two lines switch, greyed out."
+  },
+  "allLines": {
+    "message": "Tiga baris sekaligus",
+    "description": "Switch."
+  },
+  "allLinesDesc": {
+    "message": "Asli, romanisasi, dan terjemahan",
+    "description": "Under the All three lines switch."
+  },
+  "showSwitcher": {
+    "message": "Tampilkan pengalih",
+    "description": "Switch."
+  },
+  "pillDesc": {
+    "message": "Pilih baris utama di lirik",
+    "description": "Under the switcher switch."
+  },
+  "pillHidden": {
+    "message": "Disembunyikan saat tiga baris tampil",
+    "description": "Under the switcher switch, greyed out."
+  },
+  "storage": {
+    "message": "Penyimpanan",
+    "description": "Heading."
+  },
+  "storageInfo": {
+    "message": "Pengaturan {1} · Cache {2}",
+    "description": "{1} and {2}: sizes such as 2 KB."
+  },
+  "unknown": {
+    "message": "tidak diketahui",
+    "description": "A size not known."
+  },
+  "clearCache": {
+    "message": "Hapus cache",
+    "description": "Button."
+  },
+  "clearCacheTitle": {
+    "message": "Lirik, romanisasi, dan terjemahan yang tersimpan",
+    "description": "Tooltip."
+  },
+  "clickAgain": {
+    "message": "Klik lagi",
+    "description": "The button asks for a second click."
+  },
+  "cleared": {
+    "message": "Terhapus",
+    "description": "Done."
+  },
+  "resetData": {
+    "message": "Atur ulang data",
+    "description": "Button."
+  },
+  "resetDataTitle": {
+    "message": "Pengaturan dan cache",
+    "description": "Tooltip."
+  },
+  "resetConfirm": {
+    "message": "Atur ulang pengaturan dan hapus cache?",
+    "description": "Question."
+  },
+  "cancel": {
+    "message": "Batal",
+    "description": "Button."
+  },
+  "reset": {
+    "message": "Atur ulang",
+    "description": "Button."
+  },
+  "starTitle": {
+    "message": "Beri bintang proyek ini di GitHub",
+    "description": "Link to the repository."
+  },
+  "madeBy": {
+    "message": "Dibuat dengan ❤️ oleh Harold Alan",
+    "description": "Footer."
+  },
+  "openingSpotify": {
+    "message": "Membuka Spotify…",
+    "description": "Status."
+  },
+  "openSpotifyHint": {
+    "message": "Buka Spotify, putar lagu, lalu tekan tombol Lirik",
+    "description": "Status. Spotify's own name for its Lyrics button."
+  },
+  "reloadToStart": {
+    "message": "Muat ulang tab Spotify untuk memulai",
+    "description": "Status."
+  },
+  "working": {
+    "message": "Berjalan",
+    "description": "Status: all is well."
+  },
+  "pausedUntil": {
+    "message": "Terjemahan dijeda sampai {1}",
+    "description": "{1}: a time of day."
+  },
+  "notAnswering": {
+    "message": "{1} tidak merespons",
+    "description": "{1}: a service, such as Google Translate."
+  },
+  "reloadNow": {
+    "message": "Muat ulang sekarang",
+    "description": "Button."
+  },
+  "afterThisSong": {
+    "message": "Setelah lagu ini",
+    "description": "Button: reload when the song ends."
+  },
+  "undo": {
+    "message": "Urungkan",
+    "description": "Link."
+  },
+  "reloadsWhenEnds": {
+    "message": "Spotify dimuat ulang saat lagu ini selesai.",
+    "description": "Note."
+  },
+  "whichStopsMusic": {
+    "message": "{1}, dan musik akan berhenti.",
+    "description": "{1}: one of the three notes that follow."
+  },
+  "foundAfterReload": {
+    "message": "Lirik ditemukan. Spotify menampilkannya setelah dimuat ulang",
+    "description": "Note."
+  },
+  "spotifysAfterReload": {
+    "message": "Lirik dari Spotify tampil setelah dimuat ulang",
+    "description": "Note."
+  },
+  "oursAgainAfterReload": {
+    "message": "Lirik dari Singable tampil lagi setelah dimuat ulang",
+    "description": "Note."
+  },
+  "showingSpotifys": {
+    "message": "Menampilkan lirik dari Spotify untuk lagu ini.",
+    "description": "Note."
+  },
+  "instrumentalNone": {
+    "message": "Instrumental: tidak ada lirik.",
+    "description": "Note."
+  },
+  "noLyricsFound": {
+    "message": "Lirik tidak ditemukan.",
+    "description": "Note."
+  },
+  "stillNoLyrics": {
+    "message": "Lirik masih belum ditemukan.",
+    "description": "Note."
+  },
+  "searchAgain": {
+    "message": "Cari lagi",
+    "description": "Button."
+  },
+  "searchingAgain": {
+    "message": "Mencari lagi…",
+    "description": "Note."
+  },
+  "searching": {
+    "message": "Mencari…",
+    "description": "Button, while at work."
+  },
+  "lyricsFrom": {
+    "message": "Lirik dari {1}.",
+    "description": "{1}: a source, such as LRCLIB."
+  },
+  "syncedFrom": {
+    "message": "Lirik tersinkron dari {1}.",
+    "description": "{1}: a source."
+  },
+  "restoredFrom": {
+    "message": "Aksara asli dipulihkan, dari {1}.",
+    "description": "{1}: a source."
+  },
+  "wrongLyrics": {
+    "message": "Lirik salah?",
+    "description": "Link: send the song back to Spotify's lyrics."
+  },
+  "alreadyIn": {
+    "message": "Sudah dalam {1}: ditampilkan apa adanya.",
+    "description": "{1}: a language name."
+  },
+  "alreadyLatin": {
+    "message": "Sudah dalam huruf Latin: tidak perlu romanisasi.",
+    "description": "Note."
+  },
+  "openLyricsHint": {
+    "message": "Buka liriknya dengan tombol Lirik di Spotify.",
+    "description": "Note. Spotify's own name for its Lyrics button."
+  },
+  "lyricsNotFound": {
+    "message": "Lirik tidak ditemukan",
+    "description": "Label for screen readers."
+  },
+  "addLyricsLrclib": {
+    "message": "Tambahkan lirik ke LRCLIB",
+    "description": "Button."
+  },
+  "addedSearchAgain": {
+    "message": "Sudah ditambahkan? Cari lagi untuk menampilkannya.",
+    "description": "Note."
+  },
+  "spotifyInstrumental": {
+    "message": "Spotify mencatat lagu ini sebagai instrumental.",
+    "description": "Note."
+  },
+  "lrclibInstrumental": {
+    "message": "LRCLIB mencatat lagu ini sebagai instrumental.",
+    "description": "Note."
+  },
+  "translationsPausedFew": {
+    "message": "Terjemahan dijeda beberapa menit",
+    "description": "Note on the lyrics."
+  },
+  "translationUnavailable": {
+    "message": "Terjemahan belum tersedia saat ini",
+    "description": "Note on the lyrics."
   }
 }

@@ -54,6 +54,9 @@ const browser = FIREFOX
       defaultViewport: null,
       args: [
         '--no-first-run', '--no-default-browser-check', `--window-size=${process.env.SK_WINDOW || '1400,950'}`, '--autoplay-policy=no-user-gesture-required',
+        // SK_UI_LANG=id: Chrome in another language (macOS reads AppleLanguages), to see the
+        // extension's own words in that language (public/_locales).
+        ...(process.env.SK_UI_LANG ? ['-AppleLanguages', `(${process.env.SK_UI_LANG})`, `--lang=${process.env.SK_UI_LANG}`] : []),
       ],
     });
 

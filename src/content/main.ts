@@ -12,6 +12,7 @@ import { View, type ViewState } from './view';
 import { DEVKIT } from '../devkit/protocol';
 import { serveDevkit, toBackground } from '../devkit/content';
 import { hash } from '../shared/hash';
+import { t } from '../shared/i18n';
 
 /**
  * A reload Spotify needs before it shows a change: lyrics found by Search again, or the
@@ -314,8 +315,8 @@ export async function startContent(): Promise<void> {
   }
   function reloadActions(): Notice['actions'] {
     return reload?.scheduled
-      ? [{ label: 'Cancel', run: () => { cancelReload(); render(); } }, { label: 'Reload now', run: () => location.reload(), primary: true }]
-      : [{ label: 'After this song', run: reloadAfterSong }, { label: 'Reload now', run: () => location.reload(), primary: true }];
+      ? [{ label: t('cancel'), run: () => { cancelReload(); render(); } }, { label: t('reloadNow'), run: () => location.reload(), primary: true }]
+      : [{ label: t('afterThisSong'), run: reloadAfterSong }, { label: t('reloadNow'), run: () => location.reload(), primary: true }];
   }
 
   // ── Search again ──
@@ -334,7 +335,7 @@ export async function startContent(): Promise<void> {
       notice = { id: meta.id, caption: '', found: true };
       offerReload('found', meta.id);
     } else {
-      notice = { id: meta.id, caption: 'Still no lyrics found.' };
+      notice = { id: meta.id, caption: t('stillNoLyrics') };
     }
     render();
     return !!found;
@@ -346,27 +347,27 @@ export async function startContent(): Promise<void> {
     const np = nowPlaying();
     const meta = [...missing.values()].reverse().find((m) => isNowPlaying(m, np));
     if (!meta || spotifyOnly.has(meta.id)) return null;
-    const search = { label: 'Search again', run: () => void searchAgain(meta) };
-    const add = { label: 'Add lyrics to LRCLIB', href: lrclibUploadUrl(meta), run: () => { added.add(meta.id); } };
+    const search = { label: t('searchAgain'), run: () => void searchAgain(meta) };
+    const add = { label: t('addLyricsLrclib'), href: lrclibUploadUrl(meta), run: () => { added.add(meta.id); } };
     const mine = notice?.id === meta.id ? notice : null;
     if (mine?.found && reload && reloadFor === meta.id) {
       return {
         key: meta.id,
-        caption: reload.scheduled ? 'Spotify reloads when this song ends.' : 'Lyrics found. Spotify shows them after a reload, which stops the music.',
+        caption: reload.scheduled ? t('reloadsWhenEnds') : t('whichStopsMusic', t('foundAfterReload')),
         actions: reloadActions(),
       };
     }
     // The two buttons keep their places in every state: only which one is highlighted changes.
     // Searching shows on the button that was pressed.
-    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: 'Searching…', busy: true }, { ...add, primary: true }] };
+    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: t('searching'), busy: true }, { ...add, primary: true }] };
     // Back from adding lyrics: searching is the next step.
-    if (added.has(meta.id)) return { key: meta.id, caption: 'Added them? Search again to show them.', actions: [{ ...search, primary: true }, add] };
+    if (added.has(meta.id)) return { key: meta.id, caption: t('addedSearchAgain'), actions: [{ ...search, primary: true }, add] };
     // Spotify's own message already says there are no lyrics: only the ways forward here.
     // An instrumental, by Spotify's word (no linguistic content) or LRCLIB's: said, and both ways
     // forward stay, in case it isn't one.
     const said = meta.languages.includes('zxx')
-      ? 'Spotify lists this as an instrumental.'
-      : instrumental.has(meta.id) ? 'LRCLIB lists this as an instrumental.' : '';
+      ? t('spotifyInstrumental')
+      : instrumental.has(meta.id) ? t('lrclibInstrumental') : '';
     return { key: meta.id, caption: mine?.caption || said, actions: [search, { ...add, primary: true }] };
   }
 
@@ -375,7 +376,7 @@ export async function startContent(): Promise<void> {
     const st = store.status(lastView.song);
     const translating = settings.mode === 'translated' || settings.allLines;
     const caption = translating && st.translateError
-      ? /rate-limit/i.test(st.translateError) ? 'Translations paused for a few minutes' : 'Translation isn’t available right now'
+      ? /rate-limit/i.test(st.translateError) ? t('translationsPausedFew') : t('translationUnavailable')
       : undefined;
     const sw = switchFor(lastView.song, settings);
     const onLyrics = lastView.lineCount > 0 && lyricsViewOpen();

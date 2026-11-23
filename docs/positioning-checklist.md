@@ -50,6 +50,19 @@ Branch: `positioning-singable`. Ships with the store update already pending, nev
       for a few words with two readings (降り止む "ori yamu", 輩 "tomogara", 真っ新 "masshin"), and
       15 of the 1,063 phrases have a rare kanji the dictionary can't read (Google reads those in
       the extension).
+- [x] **The popup in Singable's colours**: same layout and switches, ink, indigo and saffron instead
+      of Spotify's black and green (Spotify's rules bar its green from logos, not from screens, so
+      this is brand, not compliance). The switcher on the lyrics keeps Spotify's look: it sits
+      inside Spotify's view.
+- [x] **The extension's own words in Indonesian, Spanish and Brazilian Portuguese**, matching the
+      localized listings: popup, switcher, notes on the lyrics, shortcut names
+      (`src/shared/i18n.ts`, `public/_locales`; `tests/unit/locales.test.ts` checks every file).
+      Seen live in Chrome started in Indonesian (`SK_UI_LANG=id` for the harness). Written by
+      Claude, not checked by native speakers.
+- [x] **The copy leads with what a new install shows**: romanized with the original beneath
+      (the default since 2026-11-09), and "Han/Rom/Eng, one switch away" second, in the README,
+      the four store descriptions, the first two screenshots and the banner (its mock no longer
+      shows a translation line under the switcher, which all three lines would hide).
 - [x] **CHANGELOG**: the new description under Unreleased.
 - [x] Build for Chrome, Firefox and Edge; unit tests (445); typecheck; Mozilla's checker (0 errors,
       the 1 known warning). The dev kit build ran in the test Chrome (romanizing, translating into

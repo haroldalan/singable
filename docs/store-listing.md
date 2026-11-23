@@ -19,20 +19,20 @@ Every surface says the same thing in the same order: who it is for, what they ge
 
 **Description:**
 
-> Han/Rom/Eng lyrics, inside Spotify.
+> Romanized K-pop lyrics, inside Spotify.
 >
 > You know the chorus by sound, not by letter. Singable shows every line of a K-pop or J-pop song
-> in letters you can sing, with the Hangul or Japanese beneath it and the meaning in your own
-> language. It happens in the web player's own lyrics, in time with the song. No lyric video in
-> another tab.
->
-> ALL THREE LINES AT ONCE
-> Romanized, original and translated together on every line. Or one at a time, with the switcher
-> on the lyrics or the O, R and T keys.
+> in letters you can sing, with the Hangul or Japanese beneath it, in the web player's own lyrics
+> and in time with the song. One switch adds the meaning in your own language: Han/Rom/Eng, like a
+> lyric video, without one open in another tab.
 >
 > ROMANIZED THE WAY IT'S SUNG
 > Korean spelled as fans write it: "gachi", not "gati". Japanese read word by word, as it's
 > pronounced. English lines stay as they are.
+>
+> HAN/ROM/ENG, ONE SWITCH AWAY
+> Turn on All three lines in the popup: the sound, the original and the meaning on every line.
+> Or one at a time, with the switcher on the lyrics or the O, R and T keys.
 >
 > IN YOUR LANGUAGE, NOT ONLY ENGLISH
 > Each line translated into Indonesian, Spanish, Portuguese, Filipino or any of over 130
@@ -63,7 +63,7 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Spotify is a trademark of Spotify AB.
 
 Chrome's spam policy asks that no keyword be repeated more than five times. In the name, summary
-and description together, "K-pop" appears 3 times and "romanized" 4; "Spotify" appears 8 times, 3
+and description together, "K-pop" appears 4 times and "romanized" 4; "Spotify" appears 8 times, 3
 of them in the two legal lines at the end, which is why the body says "the player" where it can.
 
 **Category:** keep the current one (Chrome: Functionality & UI; Edge: Entertainment).
@@ -97,20 +97,21 @@ not checked by native speakers.
 
 > Ikut bernyanyi K-pop dan J-pop di Spotify: tiap baris dalam huruf Latin, aksara aslinya, dan bahasamu, seirama dengan lagunya.
 
-> Lirik Han/Rom/Indo, langsung di Spotify.
+> Lirik K-pop dalam huruf Latin, langsung di Spotify.
 >
 > Kamu hafal reff-nya dari bunyinya, bukan dari hurufnya. Singable menampilkan tiap baris lagu
 > K-pop atau J-pop dalam huruf Latin yang bisa kamu nyanyikan, dengan Hangul atau huruf Jepang di
-> bawahnya dan artinya dalam bahasa Indonesia. Semuanya di tampilan lirik web player itu sendiri,
-> seirama dengan lagunya. Tanpa membuka video lirik di tab lain.
->
-> TIGA BARIS SEKALIGUS
-> Romanisasi, lirik asli, dan terjemahan di setiap baris. Atau satu per satu, lewat tombol di
-> lirik atau tombol O, R, dan T.
+> bawahnya, di tampilan lirik web player itu sendiri, seirama dengan lagunya. Satu sakelar
+> menambahkan artinya dalam bahasa Indonesia: Han/Rom/Indo, seperti video lirik, tanpa membuka
+> tab lain.
 >
 > ROMANISASI SESUAI CARA DINYANYIKAN
 > Bahasa Korea ditulis seperti yang biasa ditulis penggemar: "gachi", bukan "gati". Bahasa Jepang
 > dibaca kata demi kata, sesuai pengucapannya.
+>
+> TIGA BARIS, SATU SAKELAR
+> Nyalakan "Tiga baris sekaligus" di popup: romanisasi, lirik asli, dan terjemahan di setiap
+> baris. Atau satu per satu, lewat pengalih di lirik atau tombol O, R, dan T.
 >
 > DALAM BAHASAMU, BUKAN HANYA INGGRIS
 > Tiap baris diterjemahkan ke bahasa Indonesia atau lebih dari 130 bahasa lain.
@@ -131,20 +132,20 @@ not checked by native speakers.
 
 > Canta con Singable: K-pop y J-pop en Spotify, cada línea romanizada, en su escritura y en tu idioma, al ritmo de la canción.
 
-> Canta con Singable: letras Han/Rom/Esp, dentro de Spotify.
+> Canta con Singable: letras de K-pop romanizadas, dentro de Spotify.
 >
 > Te sabes el estribillo de oído, no por sus letras. Singable muestra cada línea de una canción
-> de K-pop o J-pop en letras que puedes cantar, con el hangul o el japonés debajo y el significado
-> en español. Todo en la propia vista de letras del reproductor web, al ritmo de la canción. Sin
-> abrir un video de letras en otra pestaña.
->
-> LAS TRES LÍNEAS A LA VEZ
-> Romanizada, original y traducida en cada línea. O una por una, con el selector sobre la letra o
-> las teclas O, R y T.
+> de K-pop o J-pop en letras que puedes cantar, con el hangul o el japonés debajo, en la propia
+> vista de letras del reproductor web y al ritmo de la canción. Un interruptor añade el
+> significado en español: Han/Rom/Esp, como un video de letras, sin abrir otra pestaña.
 >
 > ROMANIZADO COMO SE CANTA
 > El coreano escrito como lo escriben los fans: "gachi", no "gati". El japonés leído palabra por
 > palabra, como se pronuncia.
+>
+> LAS TRES LÍNEAS, CON UN INTERRUPTOR
+> Activa "Las tres líneas" en la ventana de la extensión: romanizada, original y traducida en cada
+> línea. O una por una, con el selector sobre la letra o las teclas O, R y T.
 >
 > EN TU IDIOMA, NO SOLO EN INGLÉS
 > Cada línea traducida al español o a más de 130 idiomas.
@@ -165,20 +166,20 @@ not checked by native speakers.
 
 > Cante K-pop e J-pop no Spotify: cada verso romanizado, na escrita original e no seu idioma, no ritmo da música.
 
-> Letras Han/Rom/PT, dentro do Spotify.
+> Letras de K-pop romanizadas, dentro do Spotify.
 >
 > Você sabe o refrão de ouvido, não pelas letras. O Singable mostra cada verso de uma música de
-> K-pop ou J-pop em letras que você consegue cantar, com o hangul ou o japonês embaixo e o
-> significado em português. Tudo na própria tela de letras do player web, no ritmo da música. Sem
-> abrir um vídeo de letra em outra aba.
->
-> AS TRÊS LINHAS DE UMA VEZ
-> Romanizada, original e traduzida em cada verso. Ou uma de cada vez, com o seletor sobre a letra
-> ou as teclas O, R e T.
+> K-pop ou J-pop em letras que você consegue cantar, com o hangul ou o japonês embaixo, na própria
+> tela de letras do player web e no ritmo da música. Um botão acrescenta o significado em
+> português: Han/Rom/PT, como um vídeo de letra, sem abrir outra aba.
 >
 > ROMANIZADO DO JEITO QUE SE CANTA
 > O coreano escrito como os fãs escrevem: "gachi", não "gati". O japonês lido palavra por palavra,
 > como se pronuncia.
+>
+> AS TRÊS LINHAS, COM UM BOTÃO
+> Ative "As três linhas" na janela da extensão: romanizada, original e traduzida em cada verso. Ou
+> uma de cada vez, com o seletor sobre a letra ou as teclas O, R e T.
 >
 > NO SEU IDIOMA, NÃO SÓ EM INGLÊS
 > Cada verso traduzido para o português ou para mais de 130 idiomas.
@@ -201,10 +202,10 @@ screenshots, of which the Chrome Web Store takes five; `marquee-1400x560.png`,
 images of the earlier order are in each folder's `previous/`. Upload the screenshots in this order,
 replacing the old ones:
 
-1. **"Han/Rom/Eng, inside Spotify."** A K-pop song with all three lines. The one most people see.
-   (`screenshot-1-kpop-three-lines.png`)
-2. **"Romanized the way it's sung."** A Korean song romanized, Hangul beneath.
-   (`screenshot-2-korean-romanized.png`)
+1. **"Sing K-pop the way it sounds."** A Korean song romanized, Hangul beneath: what a new
+   install shows. The one most people see. (`screenshot-1-korean-romanized.png`)
+2. **"Han/Rom/Eng, one switch away."** The same song with all three lines.
+   (`screenshot-2-kpop-three-lines.png`)
 3. **"In your language, not only English."** The same song translated into Indonesian.
    (`screenshot-3-your-language.png`)
 4. **"J-pop and anime too."** A Japanese song romanized. (`screenshot-4-jpop.png`)

@@ -53,9 +53,9 @@ export default defineConfig({
     ],
     icons: { 16: 'icon16.png', 48: 'icon48.png', 128: 'icon128.png' },
     commands: {
-      'mode-original': { description: 'Show original lyrics', suggested_key: { default: 'Alt+Shift+O' } },
-      'mode-romanized': { description: 'Show romanized lyrics', suggested_key: { default: 'Alt+Shift+R' } },
-      'mode-translated': { description: 'Show translated lyrics', suggested_key: { default: 'Alt+Shift+T' } },
+      'mode-original': { description: '__MSG_cmdOriginal__', suggested_key: { default: 'Alt+Shift+O' } },
+      'mode-romanized': { description: '__MSG_cmdRomanized__', suggested_key: { default: 'Alt+Shift+R' } },
+      'mode-translated': { description: '__MSG_cmdTranslated__', suggested_key: { default: 'Alt+Shift+T' } },
     },
     ...(browser === 'firefox'
       ? {

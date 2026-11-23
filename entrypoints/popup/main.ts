@@ -5,8 +5,21 @@ import type { Mode, Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
 import { AI_SERVER } from '../../src/shared/ai';
 import { DEVKIT } from '../../src/devkit/protocol';
+import { t, uiLanguage, type MessageKey } from '../../src/shared/i18n';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+// ── The popup's words in the listener's language (src/shared/i18n.ts) ──
+document.documentElement.lang = uiLanguage();
+for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) el.textContent = t(el.dataset.i18n as MessageKey);
+for (const [attr, data] of [['title', 'i18nTitle'], ['placeholder', 'i18nPlaceholder'], ['aria-label', 'i18nAriaLabel']] as const) {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-${attr === 'aria-label' ? 'i18n-aria-label' : `i18n-${attr}`}]`)) {
+    el.setAttribute(attr, t(el.dataset[data] as MessageKey));
+  }
+}
+for (const label of document.querySelectorAll<HTMLLabelElement>('.seg label')) {
+  label.title = `${label.textContent?.trim()} (${label.querySelector('input')!.value[0]!.toUpperCase()})`;
+}
 
 // ── Main line ──
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
@@ -22,16 +35,35 @@ const list = $<HTMLUListElement>('#lang-list');
 let current = 'en';
 let active = -1;
 
-const nameOf = (code: string) => LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
+const englishName = (code: string) => LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
+/** Language names in the popup's own language (Intl's names); English names in English. */
+const names = (() => {
+  const ui = uiLanguage();
+  if (/^en\b/i.test(ui) || typeof Intl.DisplayNames !== 'function') return null;
+  try { return new Intl.DisplayNames([ui], { type: 'language' }); } catch { return null; }
+})();
+/** A language's name, as it reads in a sentence ("inglés" in Spanish). */
+const nameOf = (code: string) => {
+  try {
+    const n = names?.of(code);
+    if (n && n.toLowerCase() !== code.toLowerCase()) return n;
+  } catch { /* a code Intl doesn't know: its English name */ }
+  return englishName(code);
+};
+/** A language's name as a label ("Inglés"). */
+const labelOf = (code: string) => { const n = nameOf(code); return n.charAt(0).toLocaleUpperCase(uiLanguage()) + n.slice(1); };
 
 function fillLanguages() {
   const f = search.value.trim().toLowerCase();
-  const match = ([code, name]: [string, string]) => !f || name.toLowerCase().includes(f) || code.toLowerCase() === f;
-  const common = rankByQuery(QUICK.map((c) => LANGUAGES.find(([code]) => code === c)).filter((l): l is [string, string] => !!l).filter(match), f);
-  const rest = rankByQuery(LANGUAGES.filter(([c]) => !QUICK.includes(c)).filter(match), f);
+  // Found by its name in the popup's language or in English, or by its code.
+  const labelled = LANGUAGES.map(([code]) => [code, labelOf(code)] as [string, string]);
+  const match = ([code, name]: [string, string]) =>
+    !f || name.toLowerCase().includes(f) || englishName(code).toLowerCase().includes(f) || code.toLowerCase() === f;
+  const common = rankByQuery(QUICK.map((c) => labelled.find(([code]) => code === c)).filter((l): l is [string, string] => !!l).filter(match), f);
+  const rest = rankByQuery(labelled.filter(([c]) => !QUICK.includes(c)).filter(match), f);
   const nodes: HTMLLIElement[] = [];
   let i = 0;
-  for (const [label, langs] of [['Common', common], ['All languages', rest]] as const) {
+  for (const [label, langs] of [[t('langCommon'), common], [t('langAll'), rest]] as const) {
     if (!langs.length) continue;
     const g = document.createElement('li');
     g.className = 'group';
@@ -51,7 +83,7 @@ function fillLanguages() {
   if (!i) {
     const none = document.createElement('li');
     none.className = 'empty';
-    none.textContent = 'No languages found';
+    none.textContent = t('langNone');
     nodes.push(none);
   }
   list.replaceChildren(...nodes);
@@ -84,7 +116,7 @@ function openLanguages(open: boolean, refocus = true) {
 function choose(code: string | undefined) {
   if (!code) return;
   current = code;
-  langName.textContent = nameOf(code);
+  langName.textContent = labelOf(code);
   void saveSettings({ targetLang: code });
   openLanguages(false);
 }
@@ -147,26 +179,26 @@ function render(s: Settings) {
   settings = s;
   for (const r of modeInputs) r.checked = r.value === s.mode;
   current = s.targetLang;
-  langName.textContent = nameOf(current);
+  langName.textContent = labelOf(current);
   allLines.checked = s.allLines;
   ai.checked = s.aiTranslations;
   askAiServes(s.targetLang);
   aiDescription.textContent = aiUnserved.has(s.targetLang)
-    ? `Not into ${nameOf(s.targetLang)} yet: showing Google’s`
+    ? t('aiNotInto', nameOf(s.targetLang))
     // Not an error: Google's translations show meanwhile, and the server is asked again on its own.
-    : s.aiTranslations && aiPaused ? 'Paused for now: showing Google’s'
-    : 'More natural, from Singable’s server';
+    : s.aiTranslations && aiPaused ? t('aiPaused')
+    : t('aiDesc');
   // All three lines include the original: this switch keeps its setting, greyed out, meanwhile.
   twoLines.checked = s.twoLines;
   twoLines.disabled = s.allLines;
   twoRow.classList.toggle('disabled', s.allLines);
-  twoDescription.textContent = s.allLines ? 'Included in all three lines' : 'The original beneath the main line';
+  twoDescription.textContent = s.allLines ? t('twoIncluded') : t('twoDesc');
   // With all three lines on, every version is already on screen: the switcher is hidden and
   // its switch keeps its setting, greyed out, until the three lines go off again.
   showPill.checked = s.showPill;
   showPill.disabled = s.allLines;
   pillRow.classList.toggle('disabled', s.allLines);
-  pillDescription.textContent = s.allLines ? 'Hidden while all three lines show' : 'Pick the main line on the lyrics';
+  pillDescription.textContent = s.allLines ? t('pillHidden') : t('pillDesc');
   // The song row's wording depends on the mode and language (e.g. "Already in English").
   if (lastPage && !song.hidden) renderSong(lastPage, lastNote);
 }
@@ -233,15 +265,15 @@ function songRow(title: string, text: string, actions: Action[], inline?: Action
   song.hidden = false;
 }
 
-const FROM: Record<string, string> = { found: 'Lyrics from', upgraded: 'Synced lyrics from', restored: 'Original script restored, from' };
+const FROM: Record<string, MessageKey> = { found: 'lyricsFrom', upgraded: 'syncedFrom', restored: 'restoredFrom' };
 
 let lastPage: PageStatus | null = null;
 let lastNote = '';
 
 /** What the extension does to a song it shows as it is, or '' when it changes it. */
 function plainText(c: NonNullable<PageStatus['current']>): string {
-  if (c.plain === 'same') return `Already in ${langName.textContent}: shown as it is.`;
-  if (c.plain === 'latin' && settings?.mode !== 'translated' && !settings?.allLines) return 'Already in Latin script: nothing to romanize.';
+  if (c.plain === 'same') return t('alreadyIn', nameOf(current));
+  if (c.plain === 'latin' && settings?.mode !== 'translated' && !settings?.allLines) return t('alreadyLatin');
   return '';
 }
 
@@ -254,47 +286,47 @@ function renderSong(page: PageStatus, note = '') {
   /** Sends the song back to Spotify, or undoes that. */
   const choose = (on: boolean) => () => void ask({ sk: 'not-this-song', on, id: c.id }).then(() => refresh());
   if (page.reload) {
-    const reloadNow = { label: 'Reload now', primary: true, run: () => { void ask({ sk: 'reload', when: 'now' }); window.close(); } };
+    const reloadNow = { label: t('reloadNow'), primary: true, run: () => { void ask({ sk: 'reload', when: 'now' }); window.close(); } };
     // A choice made for this song can be undone until the reload.
-    const undo = page.reload.reason === 'choice' ? { label: 'Undo', run: choose(!c.spotifyOnly) } : undefined;
+    const undo = page.reload.reason === 'choice' ? { label: t('undo'), run: choose(!c.spotifyOnly) } : undefined;
     if (page.reload.scheduled) {
-      songRow(title, 'Spotify reloads when this song ends.', [
-        { label: 'Cancel', run: () => void ask({ sk: 'reload', when: 'cancel' }).then(() => refresh()) },
+      songRow(title, t('reloadsWhenEnds'), [
+        { label: t('cancel'), run: () => void ask({ sk: 'reload', when: 'cancel' }).then(() => refresh()) },
         reloadNow,
       ], undo);
       return;
     }
     const what = page.reload.reason === 'found'
-      ? 'Lyrics found. Spotify shows them after a reload'
-      : c.spotifyOnly ? 'Spotify’s own lyrics show after a reload' : 'Ours show again after a reload';
-    songRow(title, `${note || what}, which stops the music.`, [
-      { label: 'After this song', run: () => void ask({ sk: 'reload', when: 'after-song' }).then(() => refresh()) },
+      ? t('foundAfterReload')
+      : c.spotifyOnly ? t('spotifysAfterReload') : t('oursAgainAfterReload');
+    songRow(title, t('whichStopsMusic', note || what), [
+      { label: t('afterThisSong'), run: () => void ask({ sk: 'reload', when: 'after-song' }).then(() => refresh()) },
       reloadNow,
     ], undo);
     return;
   }
   if (c.spotifyOnly) {
-    songRow(title, 'Showing Spotify’s lyrics for this song.', [], { label: 'Undo', run: choose(false) });
+    songRow(title, t('showingSpotifys'), [], { label: t('undo'), run: choose(false) });
     return;
   }
   if (c.noLyrics) {
-    songRow(title, note || (c.instrumental ? 'An instrumental: no lyrics to show.' : 'No lyrics found.'), [
+    songRow(title, note || (c.instrumental ? t('instrumentalNone') : t('noLyricsFound')), [
       {
-        label: 'Search again',
+        label: t('searchAgain'),
         run: () => {
-          songRow(title, 'Searching again…', []);
-          void ask<{ found: boolean }>({ sk: 'search-again', id: c.id }).then((r) => refresh(r?.found ? '' : 'Still no lyrics found.'));
+          songRow(title, t('searchingAgain'), []);
+          void ask<{ found: boolean }>({ sk: 'search-again', id: c.id }).then((r) => refresh(r?.found ? '' : t('stillNoLyrics')));
         },
       },
     ]);
     return;
   }
   if (c.ours) {
-    songRow(title, `${FROM[c.ours.kind] ?? 'Lyrics from'} ${c.ours.source}.`, [], { label: 'Wrong lyrics?', run: choose(true) });
+    songRow(title, t(FROM[c.ours.kind] ?? 'lyricsFrom', c.ours.source), [], { label: t('wrongLyrics'), run: choose(true) });
     return;
   }
   // Nothing on screen yet: where to look (a first-time user doesn't know).
-  const text = page.linesOnScreen ? plainText(c) : 'Open its lyrics with Spotify’s Lyrics button.';
+  const text = page.linesOnScreen ? plainText(c) : t('openLyricsHint');
   songRow(title, text, []);
 }
 
@@ -306,7 +338,7 @@ async function refresh(note = '') {
 async function renderStatus() {
   tab = await spotifyTab();
   const [page, health] = await Promise.all([ask<PageStatus>({ sk: 'page-status' }), call('health', {}).catch(() => null)]);
-  const names = { lrclib: 'LRCLIB', ytm: 'YouTube Music', google: 'Google Translate' } as const;
+  const sources = { lrclib: 'LRCLIB', ytm: 'YouTube Music', google: 'Google Translate' } as const;
   // The AI server not answering isn't a failure of the extension (Google's translations show):
   // said under its own switch, never in the status line.
   const paused = health?.sources.ai?.ok === false;
@@ -316,10 +348,10 @@ async function renderStatus() {
   }
   let failing = '';
   if (health?.googleBlockedUntil) {
-    failing = `Translations paused until ${new Date(health.googleBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    failing = t('pausedUntil', new Date(health.googleBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   } else {
-    const down = (Object.keys(names) as (keyof typeof names)[]).find((k) => health?.sources[k] && !health.sources[k]!.ok);
-    if (down) failing = `${names[down]} isn’t answering`;
+    const down = (Object.keys(sources) as (keyof typeof sources)[]).find((k) => health?.sources[k] && !health.sources[k]!.ok);
+    if (down) failing = t('notAnswering', sources[down]);
   }
   // The toolbar button opens Spotify and this popup together: a tab seen loading is asked
   // again until its page answers, and a little longer once it has loaded.
@@ -330,11 +362,11 @@ async function renderStatus() {
   if (opening || (silent && tab!.status === 'loading')) sawLoading = true;
   else if (silent && sawLoading && !loadedAt) loadedAt = Date.now();
   const starting = opening || (silent && sawLoading && (tab!.status === 'loading' || Date.now() - loadedAt < STARTING_GRACE_MS));
-  if (starting) setSummary('idle', 'Opening Spotify…');
-  else if (!tab) setSummary('idle', 'Open Spotify, play a song, then press its Lyrics button');
-  else if (!page?.pageSeenAt) setSummary('bad', 'Reload the Spotify tab to start');
+  if (starting) setSummary('idle', t('openingSpotify'));
+  else if (!tab) setSummary('idle', t('openSpotifyHint'));
+  else if (!page?.pageSeenAt) setSummary('bad', t('reloadToStart'));
   else if (failing) setSummary('bad', failing);
-  else setSummary('ok', 'Working');
+  else setSummary('ok', t('working'));
   if (page?.pageSeenAt) renderSong(page);
   // With a song row and everything fine, the song's own line carries the green dot: one line less.
   const merged = !song.hidden && summary.classList.contains('ok');
@@ -362,7 +394,7 @@ async function renderStorage() {
       : new TextEncoder().encode(JSON.stringify(await chrome.storage.sync.get(null))).length;
   } catch { /* shown as 0 */ }
   const local = await call('storage', {}).catch(() => null);
-  $('#storage-info').textContent = `Settings ${kb(sync)} · Cache ${local ? kb(local.bytes) : 'unknown'}`;
+  $('#storage-info').textContent = t('storageInfo', kb(sync), local ? kb(local.bytes) : t('unknown'));
 }
 
 const clear = $<HTMLButtonElement>('#clear');
@@ -370,16 +402,16 @@ let armed = false;
 clear.addEventListener('click', async () => {
   if (!armed) {
     armed = true;
-    clear.textContent = 'Click again';
-    setTimeout(() => { if (armed) { armed = false; clear.textContent = 'Clear cache'; } }, 4000);
+    clear.textContent = t('clickAgain');
+    setTimeout(() => { if (armed) { armed = false; clear.textContent = t('clearCache'); } }, 4000);
     return;
   }
   armed = false;
   clear.disabled = true;
   await call('clearCache', {}).catch(() => null);
-  clear.textContent = 'Cleared';
+  clear.textContent = t('cleared');
   void renderStorage();
-  setTimeout(() => { clear.disabled = false; clear.textContent = 'Clear cache'; }, 1500);
+  setTimeout(() => { clear.disabled = false; clear.textContent = t('clearCache'); }, 1500);
 });
 
 const confirmBox = $('#confirm');
