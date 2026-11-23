@@ -205,6 +205,14 @@ same as its line when both are romanized is not taken, and Google's line shows f
 (`src/background/text/respelled.ts`). The first is not caught: nothing found tells a wrong
 word from a right one without a reader who knows both languages.
 
+**Deployed again 2026-11-23** (20 languages, lines asked in the new order, the request tally),
+and checked against the deployed server from the test Chrome: lookups answer 200 for all 20
+languages and 422 for others (Dutch, Bengali); an English song came back in Telugu and
+Italian, a Korean one in Vietnamese and Malayalam, a Hindi one in Kannada, each in its script
+with no line missing, in 5 to 11 s; the Spanish song's fragment line came back without the
+borrowed word in French and in German; about 1,600 test requests added 29 to the day's
+`requests-1-in-50` (times 50: 1,450).
+
 ### Other checks that day
 
 - **Romanized lines while their original script is looked for** are no longer translated:
