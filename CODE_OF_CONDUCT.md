@@ -1,6 +1,6 @@
 # Code of conduct
 
-Spotify Karaoke is for listeners of every language, and so is this project. Be kind, assume
+Singable is for listeners of every language, and so is this project. Be kind, assume
 good faith, and keep feedback about the work, not the person. Harassment, insults and
 discrimination of any kind aren't welcome in issues, pull requests or anywhere else the
 project lives.

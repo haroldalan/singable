@@ -155,7 +155,7 @@ function render(s: Settings) {
     ? `Not into ${nameOf(s.targetLang)} yet: showing Google’s`
     // Not an error: Google's translations show meanwhile, and the server is asked again on its own.
     : s.aiTranslations && aiPaused ? 'Paused for now: showing Google’s'
-    : 'More natural, from Spotify Karaoke’s server';
+    : 'More natural, from Singable’s server';
   // All three lines include the original: this switch keeps its setting, greyed out, meanwhile.
   twoLines.checked = s.twoLines;
   twoLines.disabled = s.allLines;

@@ -1,4 +1,4 @@
-# Contributing to Spotify Karaoke
+# Contributing to Singable
 
 Thanks for helping. Issues, ideas and pull requests are all welcome — especially romanization
 fixes and support for more scripts.

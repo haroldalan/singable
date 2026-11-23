@@ -1,6 +1,6 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
-import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
+import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, pairEvent, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
 import { UpstreamError, type Config, type Translate } from '../src/core';
 
 export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
@@ -93,7 +93,7 @@ describe('the backlog', () => {
     expect(await backlog.submit(song('one'))).toEqual({ status: 200, translations: ['EN(one vari onru)', 'EN(one vari irandu)'] });
     expect(done.get('one')).toEqual(['EN(one vari onru)', 'EN(one vari irandu)']);
     expect(store.jobs.size).toBe(0);
-    expect(events).toEqual(['queued', 'translated']);
+    expect(events).toEqual(['queued', 'song-ta-en', 'translated']);
   });
 
   it('queues songs once two are being translated, and never asks the AI for more at a time', async () => {
@@ -261,7 +261,7 @@ describe('the backlog', () => {
     await tick();
     expect(done.get('one')).toEqual(['EN(one vari onru)', 'EN(one vari irandu)']);
     expect(store.jobs.size).toBe(0);
-    expect(events).toEqual(['queued', 'translated']);
+    expect(events).toEqual(['queued', 'song-ta-en', 'translated']);
     expect(backlog.status()).toMatchObject({ waiting: 0, translatingNow: 0, today: { songs: 1, input: 10, output: 20 } });
   });
 
@@ -322,5 +322,13 @@ describe('the backlog', () => {
     expect(backlog.cleanUp()).toBe(1);
     expect(store.get('old')).toBeNull();
     expect(store.get('new')).not.toBeNull();
+  });
+});
+
+describe('pairEvent', () => {
+  it('names the pair of languages by their primary subtags, unknown when the song has none', () => {
+    expect(pairEvent('ta', 'en')).toBe('song-ta-en');
+    expect(pairEvent('zh-Hant', 'ko')).toBe('song-zh-ko');
+    expect(pairEvent(null, 'hi')).toBe('song-unknown-hi');
   });
 });

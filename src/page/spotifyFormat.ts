@@ -123,8 +123,8 @@ export function parseColorLyrics(json: { lyrics?: { lines?: RawLine[]; syncType?
 /** Scripts Spotify sets isDenseTypeface for (tall glyphs, stacked marks): it gives their lines more height. */
 const DENSE_SCRIPTS = new Set(['Jpan', 'Hani', 'Kore', 'Thai', 'Laoo', 'Khmr', 'Mymr', 'Deva', 'Beng', 'Guru', 'Gujr', 'Orya', 'Taml', 'Telu', 'Knda', 'Mlym', 'Sinh']);
 
-/** Our credit in Spotify's own footer: "Lyrics provided by LRCLIB · Spotify Karaoke". */
-export const creditFor = (source: string) => `${source} · Spotify Karaoke`;
+/** Our credit in Spotify's own footer: "Lyrics provided by LRCLIB · Singable". */
+export const creditFor = (source: string) => `${source} · Singable`;
 
 /**
  * A color-lyrics response for lyrics we supply. `replacing`: Spotify's own response when

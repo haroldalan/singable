@@ -164,6 +164,6 @@ describe('lyrics we supply, in Spotify\'s format', () => {
     const built = buildColorLyrics(found(['a']), null, { colors, hasVocalRemoval: true });
     expect(built.colors).toEqual(colors);
     expect(built.hasVocalRemoval).toBe(true);
-    expect(built.lyrics.providerDisplayName).toBe('LRCLIB · Spotify Karaoke');
+    expect(built.lyrics.providerDisplayName).toBe('LRCLIB · Singable');
   });
 });

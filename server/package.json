@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Spotify Karaoke's translation server: AI translations, cached and shared (Cloudflare Workers + D1)",
+  "description": "Singable's translation server: AI translations, cached and shared (Cloudflare Workers + D1)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -11,7 +11,7 @@
     "db:remote": "wrangler d1 execute spotify-karaoke-translate --remote --file schema.sql",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "stats": "wrangler d1 execute spotify-karaoke-translate --remote --command \"SELECT day, event, count FROM events WHERE day >= date('now', '-6 days') ORDER BY day DESC, count DESC; SELECT day, songs, input, output FROM usage ORDER BY day DESC LIMIT 7; SELECT count(*) AS songs_cached FROM translations\"",
+    "stats": "wrangler d1 execute spotify-karaoke-translate --remote --command \"SELECT day, event, count FROM events WHERE day >= date('now', '-6 days') AND event NOT LIKE 'song-%' ORDER BY day DESC, count DESC; SELECT event AS pair, sum(count) AS new_songs FROM events WHERE event LIKE 'song-%' AND day >= date('now', '-29 days') GROUP BY event ORDER BY new_songs DESC LIMIT 30; SELECT day, songs, input, output FROM usage ORDER BY day DESC LIMIT 7; SELECT count(*) AS songs_cached FROM translations\"",
     "tail": "wrangler tail --format pretty"
   },
   "devDependencies": {

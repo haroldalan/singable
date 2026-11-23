@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS usage (
   output INTEGER NOT NULL DEFAULT 0
 );
 
--- What the backlog did each UTC day, for `npm run stats`: queued, translated, ai-busy,
+-- What the backlog did each UTC day, for `npm run stats`: queued, song-<language>-<target> (new
+-- songs per pair of languages), translated, ai-busy,
 -- ai-failed, ai-bad-answer, dropped. (Songs served from the cache aren't counted: nothing is
 -- written for them. Cloudflare's dashboard shows request totals.)
 CREATE TABLE IF NOT EXISTS events (

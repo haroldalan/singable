@@ -3,7 +3,7 @@
   "version": "4.0.0",
   "private": true,
   "type": "module",
-  "description": "Romanize, translate and fill in missing lyrics inside Spotify's web player",
+  "description": "Singable: romanized and translated lyrics, in their own script, inside Spotify's web player",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",

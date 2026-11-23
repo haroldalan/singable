@@ -1,4 +1,4 @@
-// Spotify Karaoke's translation server: a Cloudflare Worker (http.ts) and the Durable Object
+// Singable's translation server: a Cloudflare Worker (http.ts) and the Durable Object
 // that keeps the backlog (translator.ts).
 import { utcDay } from './core';
 import { cleanUp } from './d1';

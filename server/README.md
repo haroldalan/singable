@@ -1,6 +1,6 @@
 # Translation server
 
-AI translations for Spotify Karaoke: a Cloudflare Worker and one Durable Object. Each song is
+AI translations for Singable: a Cloudflare Worker and one Durable Object. Each song is
 translated once with DeepSeek V4.1 Flash and kept for everyone. A song the server already has
 is shown straight from it, and Google isn't asked; a new song shows Google's translation first
 and this one when it's ready.

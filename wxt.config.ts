@@ -27,12 +27,13 @@ export default defineConfig({
       delete manifest.action?.default_popup;
     },
   },
-  // Same names as the published listings, so updates land on them.
+  // Singable (formerly Spotify Karaoke). Updates land on the published listings by their ids
+  // (the stores' ids, Firefox's gecko id below), not by name.
   manifest: ({ browser, mode }) => ({
     // Dev kit builds say so in chrome://extensions (see src/devkit/protocol.ts).
-    name: (browser === 'firefox' ? 'Spotify Karaoke' : 'Spotify Karaoke - Fetches Missing Lyrics, Romanizes & Translates Songs') + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : ''),
+    name: (browser === 'firefox' ? 'Singable' : 'Singable – Romanized & Translated Lyrics for Spotify') + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : ''),
     ...(TEST && TEST_VERSION ? { version: TEST_VERSION } : {}),
-    description: 'Romanizes and translates Spotify lyrics as they play, restores their original script, and finds lyrics Spotify doesn’t have.',
+    description: 'Spotify lyrics in letters you can sing and words you understand, the real script restored: Indian songs, K-pop, J-pop and more.',
     permissions: ['storage', 'unlimitedStorage', 'declarativeNetRequestWithHostAccess', 'scripting'],
     host_permissions: [
       'https://open.spotify.com/*',

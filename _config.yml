@@ -1,6 +1,6 @@
 theme: jekyll-theme-cayman
-title: Spotify Karaoke
-description: Romanized and translated lyrics for every song on Spotify's web player, the original script restored, and lyrics Spotify doesn't have. Free browser extension for Chrome, Edge and Firefox.
+title: Singable
+description: "Every song, singable: Spotify lyrics in letters you can sing, words you understand, and their own script. Indian songs, K-pop, J-pop and more. Free extension for Chrome, Edge and Firefox (formerly Spotify Karaoke)."
 url: https://haroldalan.github.io
 baseurl: /spotify-karaoke
 lang: en

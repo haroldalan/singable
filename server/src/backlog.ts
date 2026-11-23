@@ -168,6 +168,8 @@ export class Backlog {
       }
       job = { key: req.key, target: req.target, language: req.language, lines: req.lines, listeners: 0, firstSeen: now, lastSeen: now, tries: 0 };
       void this.sink.event(day, 'queued').catch(() => {});
+      // Which pairs of languages new songs come in: a count per pair, nothing about who asked.
+      void this.sink.event(day, pairEvent(req.language, req.target)).catch(() => {});
     }
     if (this.store.markSeen(day, req.who, req.key, chars)) job.listeners++;
     job.lastSeen = now;
@@ -276,4 +278,14 @@ export class Backlog {
     const day = utcDay(this.clock());
     return { waiting: this.store.size(this.busyKeys()), translatingNow: this.active.size, today: this.store.usage(day), budget: this.config.dailyOutputTokens };
   }
+}
+
+/**
+ * The day's count of new songs for a pair of languages, e.g. "song-ta-en": which listeners use
+ * the extension (Tamil songs read in English, Korean songs in Spanish...), for `npm run stats`.
+ * Only the song's primary language subtag, so a client can't invent names.
+ */
+export function pairEvent(language: string | null, target: string): string {
+  const from = language?.toLowerCase().match(/^[a-z]{2,3}/)?.[0] ?? 'unknown';
+  return `song-${from}-${target}`;
 }

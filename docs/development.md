@@ -1,6 +1,6 @@
-# Spotify Karaoke: development
+# Singable: development
 
-Spotify Karaoke romanizes and translates lyrics inside Spotify's web player, restores the
+Singable romanizes and translates lyrics inside Spotify's web player, restores the
 original script when Spotify serves romanized lyrics, and finds lyrics for songs Spotify has
 none for. Version 4.0.0 is a clean-slate rebuild of 3.x. Chrome and Edge
 use one build; Firefox (142+) has its own MV3 build.
@@ -77,7 +77,7 @@ Release Firefox keeps only Mozilla-signed add-ons across restarts. For testing a
 sign it **unlisted** (private, not on the store) under its own id, so it never touches the
 published add-on:
 
-1. Build: `SK_TEST_BUILD=1 SK_TEST_VERSION=4.0.0.1 npm run build:firefox` ("Spotify Karaoke
+1. Build: `SK_TEST_BUILD=1 SK_TEST_VERSION=4.0.0.1 npm run build:firefox` ("Singable
    (test)", id `spotify-karaoke-test@example.com`). Each signed upload needs a new
    `SK_TEST_VERSION` (4.0.0.2, ...).
 2. Sign with your API key from addons.mozilla.org/developers/addon/api/key/ (the secret is read

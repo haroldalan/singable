@@ -164,12 +164,12 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
   if ((o.random ?? Math.random)() < 1 / REQUEST_SAMPLE) {
     later((o.count ?? ((day: string) => d1Sink(env.DB).event(day, REQUESTS_EVENT)))(utcDay(o.now ?? Date.now())));
   }
-  if (!originAllowed(origin)) return json(403, { error: 'only the Spotify Karaoke extension may use this server' });
+  if (!originAllowed(origin)) return json(403, { error: 'only the Singable extension may use this server' });
   const headers = cors(origin);
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (url.pathname === '/' && request.method === 'GET') {
-    return new Response('Spotify Karaoke translation server. https://github.com/haroldalan/spotify-karaoke\n', { headers: { 'content-type': 'text/plain', ...headers } });
+    return new Response('Singable translation server. https://github.com/haroldalan/spotify-karaoke\n', { headers: { 'content-type': 'text/plain', ...headers } });
   }
   // How long the backlog is (no lyrics): for `npm run stats` and anyone curious.
   if (url.pathname === '/v1/backlog' && request.method === 'GET') {

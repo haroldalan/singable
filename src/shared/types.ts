@@ -16,7 +16,7 @@ export interface Settings {
   /** Show the on-page mode switcher. Kept as set while all three lines are on (it is hidden then). */
   showPill: boolean;
   /**
-   * Translations from Spotify Karaoke's translation server (AI) take over from Google's when
+   * Translations from Singable's translation server (AI) take over from Google's when
    * they arrive. Google's show first, and stay when the server can't answer.
    */
   aiTranslations: boolean;

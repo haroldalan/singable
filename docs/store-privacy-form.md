@@ -69,7 +69,7 @@ Tick **Website content** only.
 
 > Website content: the lyric lines of the song on Spotify's page are sent to Google Translate
 > to be translated and romanized, and, when AI translations are on (the default; a switch in
-> the popup turns them off), to Spotify Karaoke's own translation server, which sends them to
+> the popup turns them off), to Singable's own translation server, which sends them to
 > an AI model and keeps the translation so the next listener of that song gets it without
 > sending the lines. A song's title, artist and length are sent to LRCLIB and YouTube Music
 > to find lyrics. None of it is tied to the user: no account, no identifier, no cookies.

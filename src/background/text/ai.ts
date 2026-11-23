@@ -1,4 +1,4 @@
-// AI translations, from Spotify Karaoke's translation server (server/ in this repository):
+// AI translations, from Singable's translation server (server/ in this repository):
 // DeepSeek, which in a blind test (2026-11-11) read far better than Google on Tamil and Hindi
 // and better on Korean, Japanese and Spanish. Each song is translated once for everyone and
 // cached there.
