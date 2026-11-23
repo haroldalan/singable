@@ -2,9 +2,11 @@
 // another (a Devanagari phrase in a Tamil line), each run goes to its script's engine, and
 // Latin words (English, mostly) stay inside their run, as written. Local engines first (instant, offline);
 // Google's romanization for scripts without a good local engine (Arabic-script languages,
-// Hebrew, ...), and for Japanese lines the dictionary can't read. Generic transliteration
+// asked for by their pieces from a named language (arabic.ts); Hebrew, ...), and for Japanese
+// lines the dictionary can't read. Generic transliteration
 // is the last resort.
 import { pinyin } from 'pinyin-pro';
+import { arabicLetters, romanizeArabic } from './arabic';
 import { romanizeCyrillic } from './cyrillic';
 import { romanize as romanizeTamil } from 'tamil-romanizer';
 import { transliterate } from 'transliteration';
@@ -14,8 +16,11 @@ import { romanizeJapanese } from './japanese';
 import { romanizeKorean } from './korean';
 import { romanizeThaiLine } from './thai';
 
-/** Scripts Google romanizes better than any local engine we have. */
-export const GOOGLE_PREFERRED = new Set<Script>(['Arab', 'Hebr', 'Laoo', 'Khmr', 'Mymr', 'Sinh', 'Ethi']);
+/**
+ * Scripts Google romanizes better than any local engine we have, from the song's shared request.
+ * Arabic script too, but from a request of its own (deps.arabic): see arabic.ts.
+ */
+export const GOOGLE_PREFERRED = new Set<Script>(['Hebr', 'Laoo', 'Khmr', 'Mymr', 'Sinh', 'Ethi']);
 
 function stripMarks(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036F]/g, '').normalize('NFC');
@@ -27,7 +32,12 @@ const UNREAD_KANJI = /\p{Script=Han}/u;
 export interface RomanizeDeps {
   /** Google romanization for lines; null when unavailable. */
   google: (lines: string[]) => Promise<(string | null)[] | null>;
+  /** Google romanization of Arabic-script pieces, from their language (arabic.ts). */
+  arabic?: (pieces: string[]) => Promise<(string | null)[] | null>;
 }
+
+/** The stand-in when nothing better answered: letter by letter. */
+const stopgap = (script: Script) => (l: string) => (script === 'Arab' ? arabicLetters(l) : transliterate(l));
 
 /** Japanese: local by word; Google for lines with an unread kanji, or all lines without the dictionary. */
 async function japanese(lines: string[], deps: RomanizeDeps): Promise<(string | null)[] | null> {
@@ -116,12 +126,13 @@ export function lineScript(line: string, songScript: Script): Script | null {
  * transliteration, Google unreachable for a script that needs it, kanji left unread).
  */
 async function romanizeGroup(lines: string[], script: Script, deps: RomanizeDeps): Promise<{ result: (string | null)[]; complete: boolean }> {
+  if (script === 'Arab' && deps.arabic) return romanizeArabic(lines, deps.arabic);
   let result: (string | null)[] | null = null;
   if (GOOGLE_PREFERRED.has(script)) {
     result = await deps.google(lines).catch(() => null);
     // Google answered but has no romanization for this language: generic transliteration is
     // the answer, and it is final (asking again gets the same nothing).
-    if (result && !result.some(Boolean)) return { result: lines.map((l) => transliterate(l)), complete: true };
+    if (result && !result.some(Boolean)) return { result: lines.map(stopgap(script)), complete: true };
     if (result) result = result.map((r) => (r ? stripMarks(r) : r));
   }
   if (!result) {
@@ -132,7 +143,7 @@ async function romanizeGroup(lines: string[], script: Script, deps: RomanizeDeps
     }
   }
   if (!result) result = await deps.google(lines).catch(() => null);
-  if (!result) return { result: lines.map((l) => transliterate(l)), complete: false };
+  if (!result) return { result: lines.map(stopgap(script)), complete: false };
   // Japanese with a kanji still unread means Google couldn't be asked: worth another try.
   const complete = !(script === 'Jpan' && result.some((r) => r && UNREAD_KANJI.test(r)));
   return { result, complete };

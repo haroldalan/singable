@@ -1,5 +1,5 @@
 {
- "version": 8,
+ "version": 9,
  "outputs": {
   "Deva": [
    "mera dil tera hai",
@@ -58,6 +58,11 @@
   "Hani": [
    "wǒ ài nǐ",
    "qíng tiān"
+  ],
+  "Arab": [
+   "al-arbiya",
+   "ya hbibi",
+   "la qyud"
   ]
  }
 }

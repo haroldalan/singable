@@ -465,12 +465,14 @@ describe('romanization from Google', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('answers an Arabic song with transliteration, final, when Google has no romanization for it', async () => {
+  // Google romanizes Arabic when asked from Arabic (arabic.ts): an answer with nothing in it is
+  // the odd case (one Persian letter can empty it), so the letters stand in and it is asked again.
+  it('answers an Arabic song letter by letter, not final, when Google sends no romanization', async () => {
     vi.stubGlobal('fetch', noTranslit);
     const { processLines } = await import('../../src/background/text/process');
     const out = await processLines({ lines: ['مرحبا', 'شكرا'], language: 'ar', romanize: true, translateTo: 'en' });
-    expect(out.romanized?.every(Boolean)).toBe(true);
-    expect(out.incomplete).toBeUndefined();
+    expect(out.romanized).toEqual(['mrhba', 'shkra']);
+    expect(out.incomplete).toBe(true);
     vi.unstubAllGlobals();
   });
 

@@ -6,6 +6,7 @@ import { hash } from '../../shared/hash';
 import { cacheGet, cacheSet, once } from '../cache';
 import { RateLimited, googleLines, type GoogleResult } from './google';
 import { GOOGLE_PREFERRED, romanizeLinesDetailed } from './romanize';
+import { arabicSource, forGoogle } from './arabic';
 import { expectedScript, lineHas, songScript } from '../../shared/scripts';
 import { isEnglishLine } from '../../shared/english';
 
@@ -26,8 +27,10 @@ export interface ProcessRequest {
  * tests/unit/romanizerVersion.test.ts fails when the output changes and this doesn't.
  * 6: each script in a line by its own engine; "chh" (not "chhh"); Gurmukhi addak doubles.
  * 8: Korean by our own engine (korean.ts): "eopseo", "piryo", "kkuminga".
+ * 9: Arabic-script pieces from Google in their own language (arabic.ts), and a letter table
+ *    where it can't be asked ("al-arbiya", not "laarby@").
  */
-export const ROMANIZER_VERSION = 8;
+export const ROMANIZER_VERSION = 9;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 
@@ -120,6 +123,12 @@ export async function processLines(req: ProcessRequest): Promise<Processed> {
               out.forEach((v, k) => { if (v === undefined) out[k] = more.romanized[q++] ?? null; });
             }
             return out as (string | null)[];
+          },
+          arabic: async (pieces) => {
+            const source = arabicSource(req.language, pieces);
+            const res = await googleLines(forGoogle(pieces, source), req.translateTo ?? 'en', true, fetch, { translation: false, source });
+            if (res.romanizationLost) throw new Error("Google's romanization couldn't be put back line by line");
+            return res.romanized;
           },
         });
         // Stopgaps (transliteration, unread kanji, Google unreachable) are retried next time,
