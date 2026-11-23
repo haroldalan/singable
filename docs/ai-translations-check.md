@@ -123,7 +123,10 @@ With one sentence added to the prompt (which script to write in, whatever langua
 in): 0 of 12, 0 of 6, 3 of 6, 0 of 3, 0 of 6. What is left is caught by the server
 (`inTargetLanguage` in `server/src/languages.ts`): an answer that changes nothing, or isn't in
 the target language's letters, is asked for again and never kept, so the listener keeps Google's.
-Chinese into Korean still fails this way most of the time.
+Chinese into Korean still fails this way most of the time. A song given up on after three tries is
+remembered by its key for a week and refused at once meanwhile (409), so it costs the AI six
+calls a week, not six for every listener who opens it (checked on the local server: refused in
+6 ms, the AI not asked).
 
 **Every language the extension offers** (one English verse into all 133, the prompt as it was):
 132 answered every line in the language's script; Serbian came in Latin letters (accepted:

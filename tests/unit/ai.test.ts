@@ -84,6 +84,18 @@ describe('the AI client', () => {
     expect(s.f).toHaveBeenCalledTimes(1);
   });
 
+  it('takes a song the AI couldn\'t translate (409) as that song\'s own: no pause, not asked again', async () => {
+    const s = server(409, { error: 'the AI could not translate this song' });
+    const o = { server: SERVER, fetch: s.fetch };
+    expect(await aiTranslate({ lines, target: 'ko', language: 'zh' }, o)).toMatchObject({ unavailable: 'refused' });
+    expect(await aiTranslate({ lines, target: 'ko', language: 'zh' }, o)).toMatchObject({ unavailable: 'refused' });
+    expect(await aiLookup({ lines, target: 'ko', language: 'zh' }, o)).toMatchObject({ unavailable: 'refused' });
+    expect(s.f).toHaveBeenCalledTimes(1);
+    // The next song is asked about as usual: the server isn't taken for failing.
+    const ok = server(200, { translations: ['다른 노래'] });
+    expect(await aiTranslate({ lines: ['innoru paadal'], target: 'ko', language: 'ta' }, { server: SERVER, fetch: ok.fetch })).toMatchObject({ translated: expect.any(Array) });
+  });
+
   it('remembers a song the server refuses, for that song only', async () => {
     const s = server(413, { error: 'too many lines' });
     expect(await aiTranslate({ lines, target: 'en' }, { server: SERVER, fetch: s.fetch })).toMatchObject({ unavailable: 'refused' });

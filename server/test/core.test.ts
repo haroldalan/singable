@@ -327,6 +327,12 @@ describe('HTTP', () => {
     const limited = await handle(post(song), env, { edge: null, read, submit: async () => ({ status: 429, error: 'daily limit for this address', retryAfter: 600 }) });
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBe('600');
+
+    // A song the AI couldn't translate: said plainly, with nothing to wait for.
+    const gaveUp = await handle(post(song), env, { edge: null, read, submit: async () => ({ status: 409, error: 'the AI could not translate this song' }) });
+    expect(gaveUp.status).toBe(409);
+    expect(gaveUp.headers.get('retry-after')).toBeNull();
+    expect(await gaveUp.json()).toEqual({ error: 'the AI could not translate this song' });
   });
 
   it('refuses websites and bad requests before any work', async () => {

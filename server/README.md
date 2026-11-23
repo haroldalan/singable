@@ -118,7 +118,7 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
 ## Look after it
 
 - **What happened:** `npm run stats` (the last week's backlog events: queued, translated,
-  busy, failed, dropped; usage; songs translated). `GET /v1/backlog` shows how many songs are
+  busy, failed, dropped, gave-up; usage; songs translated). `GET /v1/backlog` shows how many songs are
   waiting and being translated now. `npm run tail` streams the live log, where failures are
   explained. Songs served from the cache aren't counted (nothing is written for them):
   Cloudflare's dashboard shows request totals.
@@ -137,6 +137,10 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
   `src/core.ts` from its lines, then `DELETE FROM translations WHERE key = '…'`. Copies in
   Cloudflare's data-centre caches expire within a day, and on listeners' devices within a week. A song still waiting in the backlog
   leaves it within 30 days unless someone asks for it again.
+- **A song the AI can't translate** (it answers unusably three times running) is remembered
+  for a week by its key, with no lyrics, and refused with 409 meanwhile; the extension keeps
+  Google's translation. A new prompt version, or `DELETE FROM given_up` in the Durable
+  Object, has such songs tried again at once.
 - **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
   the change should retranslate songs already cached. The prompt names the script to write
   in: without that sentence the AI often answered in another language or script (measured

@@ -1,6 +1,6 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
-import { Backlog, KEEP_MS, MAX_TRIES, STALL_MS, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
+import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
 import { UpstreamError, type Config, type Translate } from '../src/core';
 
 export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
@@ -8,6 +8,7 @@ export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
   /** `day|who|key` -> the characters it charged. */
   const seen = new Map<string, number>();
   const usage = new Map<string, Usage>();
+  const givenUp = new Map<string, number>();
   const waiting = (except: Set<string>) =>
     [...jobs.values()].filter((j) => !except.has(j.key)).sort((a, b) => b.listeners - a.listeners || a.firstSeen - b.firstSeen);
   return {
@@ -32,8 +33,11 @@ export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
       const u = usage.get(d) ?? { songs: 0, input: 0, output: 0 };
       usage.set(d, { songs: u.songs + s, input: u.input + i, output: u.output + o });
     },
+    giveUp: (k, now) => { givenUp.set(k, now); },
+    gaveUpAt: (k) => givenUp.get(k) ?? null,
     forget: (day, before) => {
       for (const s of [...seen.keys()]) if (s.slice(0, 10) < day) seen.delete(s);
+      for (const [k, at] of [...givenUp]) if (at < before) givenUp.delete(k);
       let n = 0;
       for (const j of [...jobs.values()]) if (j.lastSeen < before) { jobs.delete(j.key); n++; }
       return n;
@@ -77,8 +81,9 @@ function setup(translate: Translate, c: Config = config, answerWithinMs?: number
   const store = memoryJobs();
   const { sink, done, events } = memorySink();
   const wakes: number[] = [];
-  const backlog = new Backlog(store, sink, translate, c, (at) => wakes.push(at), () => NOW, [1, 1], answerWithinMs);
-  return { store, backlog, done, events, wakes };
+  const clock = { now: NOW };
+  const backlog = new Backlog(store, sink, translate, c, (at) => wakes.push(at), () => clock.now, [1, 1], answerWithinMs);
+  return { store, backlog, done, events, wakes, clock };
 }
 
 describe('the backlog', () => {
@@ -192,7 +197,35 @@ describe('the backlog', () => {
     const two = setup(bad);
     for (let i = 0; i < MAX_TRIES; i++) await two.backlog.submit(song('two', `w${i}`));
     expect(two.store.get('two')).toBeNull();
-    expect(two.events).toContain('dropped');
+    expect(two.events).toContain('gave-up');
+  });
+
+  it('remembers a song the AI couldn\'t translate: refused for a week without asking the AI, then tried anew', async () => {
+    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1 }));
+    const { backlog, store, clock } = setup(bad);
+    for (let i = 0; i < MAX_TRIES; i++) await backlog.submit(song('two', `w${i}`));
+    const asked = bad.mock.calls.length;
+    // Anyone asking now is told so at once: the AI isn't asked, nothing is kept or counted.
+    expect(await backlog.submit(song('two', 'x'))).toEqual({ status: 409, error: 'the AI could not translate this song' });
+    expect(bad).toHaveBeenCalledTimes(asked);
+    expect(store.get('two')).toBeNull();
+    expect(store.seenToday('2026-11-11', 'x')).toBe(0);
+    // Other songs are translated as usual.
+    expect((await backlog.submit(song('three', 'x'))).status).toBe(202);
+    // A week on it gets its tries again (the model may have changed).
+    clock.now = NOW + GIVE_UP_MS + 1;
+    expect((await backlog.submit(song('two', 'y'))).status).toBe(202);
+    expect(bad.mock.calls.length).toBeGreaterThan(asked + 1);
+  });
+
+  it('doesn\'t hold an AI that failed outright against the song', async () => {
+    const down = vi.fn<Translate>(async () => { throw new UpstreamError('401'); });
+    const { backlog, store, events } = setup(down);
+    for (let i = 0; i < MAX_TRIES; i++) await backlog.submit(song('two', `w${i}`));
+    expect(events).toContain('dropped');
+    expect(store.gaveUpAt('two')).toBeNull();
+    // Asked for again, it waits its turn again.
+    expect((await backlog.submit(song('two', 'x'))).status).toBe(202);
   });
 
   it('shares one translation between listeners asking at the same moment', async () => {

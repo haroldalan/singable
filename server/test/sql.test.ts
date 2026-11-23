@@ -108,7 +108,14 @@ describe('the backlog\'s storage (Durable Object SQLite)', () => {
     jobs.put(job('old', 5, 100, { lastSeen: 999 }));
     jobs.put(job('older', 1, 50, { lastSeen: 10 }));
     jobs.put(job('kept', 1, 100, { lastSeen: 1000 }));
+    jobs.giveUp('hopeless', 999);
+    jobs.giveUp('lately', 1000);
+    jobs.giveUp('lately', 1001); // given up on again: the later time stands
+    expect(jobs.gaveUpAt('lately')).toBe(1001);
+    expect(jobs.gaveUpAt('never')).toBeNull();
     expect(jobs.forget(DAY, 1000)).toBe(2);
+    expect(jobs.gaveUpAt('hopeless')).toBeNull();
+    expect(jobs.gaveUpAt('lately')).toBe(1001);
     expect(jobs.next(10, new Set()).map((j) => j.key)).toEqual(['kept']);
     expect(jobs.seenToday('2026-11-10', 'a')).toBe(0);
     expect(jobs.seenToday(DAY, 'a')).toBe(1);

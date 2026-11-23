@@ -16,6 +16,8 @@ CREATE INDEX IF NOT EXISTS jobs_turn ON jobs (listeners DESC, first_seen ASC);
 -- Who asked for what today (a salted daily fingerprint, never an address); kept one day.
 -- chars: what a new song charged the listener who added it (0 for a song already waiting).
 CREATE TABLE IF NOT EXISTS seen (day TEXT NOT NULL, who TEXT NOT NULL, key TEXT NOT NULL, chars INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who, key));
+-- Songs the AI couldn't translate, by key alone (no lyrics): refused for a week (backlog.ts).
+CREATE TABLE IF NOT EXISTS given_up (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, songs INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL);
 `;
 
@@ -92,8 +94,15 @@ export function sqlStore(sql: SqlStorage): JobStore {
         day, songs, input, output,
       );
     },
+    giveUp(key, now) {
+      sql.exec('INSERT OR REPLACE INTO given_up (key, at) VALUES (?, ?)', key, now);
+    },
+    gaveUpAt(key) {
+      return sql.exec<{ at: number }>('SELECT at FROM given_up WHERE key = ?', key).toArray()[0]?.at ?? null;
+    },
     forget(day, before) {
       sql.exec('DELETE FROM seen WHERE day < ?', day);
+      sql.exec('DELETE FROM given_up WHERE at < ?', before);
       sql.exec('DELETE FROM usage WHERE day < ?', new Date(Date.parse(day) - 90 * 86_400_000).toISOString().slice(0, 10));
       return sql.exec('DELETE FROM jobs WHERE last_seen < ?', before).rowsWritten;
     },

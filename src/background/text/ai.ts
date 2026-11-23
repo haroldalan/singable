@@ -32,7 +32,7 @@ import { AI_SERVER } from '../../shared/ai';
  * again is quick, and a better prompt on the server reaches songs played before it.
  */
 const TTL = 7 * 24 * 3600_000;
-/** A song the server refuses (too long, no words): not asked about again for a day. */
+/** A song the server refuses (too long, no words, or one the AI couldn't translate): not asked about again for a day. */
 const REFUSED_TTL = 24 * 3600_000;
 /** A queued song is asked about again after this long at the soonest. */
 export const QUEUED_RECHECK_MS = 10 * 60_000;
@@ -235,7 +235,8 @@ export async function aiTranslate(req: Song, o: AiOptions = {}): Promise<AiResul
   if (res.status === 429 || res.status >= 500) return backOff(p, `translation server HTTP ${res.status}`, retryAfter(res));
   if (res.status === NOT_SERVED) return notServed(req.target, p);
   if (!res.ok) {
-    // The song itself is the problem (too long, nothing to translate): this song only.
+    // The song itself is the problem (too long, nothing to translate, or the AI couldn't
+    // translate it: 409): this song only.
     await cacheSet(`no:${key}`, true, REFUSED_TTL);
     return { unavailable: 'refused', detail: `HTTP ${res.status}` };
   }

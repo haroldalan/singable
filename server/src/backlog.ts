@@ -6,6 +6,11 @@
 // A song is translated at once when the worker is free and nothing waits ahead; otherwise it
 // waits its turn, most listeners first (each listener counted once a day), then the oldest.
 // Its lyrics are kept only until it is translated, or dropped with it after 30 days.
+//
+// A song the AI answers unusably time after time (for some pairs of languages it gives the
+// lines back unchanged, or writes another language) is dropped and remembered for a week, by
+// its key alone: asked for again meanwhile, it is refused at once, and the AI isn't asked.
+// Without that memory every request for such a song would start its tries over.
 import { askedChars, tomorrow, translateLines, utcDay, type Config, type Request, type Translate } from './core';
 
 export interface Job {
@@ -49,7 +54,14 @@ export interface JobStore {
   charsToday(day: string, who: string): number;
   usage(day: string): Usage;
   addUsage(day: string, input: number, output: number, songs: number): void;
-  /** Drops listener records from before `day`, and songs nobody has asked for since `before` (with their lyrics). */
+  /** Remembers, by its key alone, that the AI couldn't translate this song (at `now`). */
+  giveUp(key: string, now: number): void;
+  /** When the AI last couldn't translate this song; null if that never happened (or was forgotten). */
+  gaveUpAt(key: string): number | null;
+  /**
+   * Drops listener records from before `day`, and songs nobody has asked for since `before`
+   * (with their lyrics), and what was given up on before then. Returns the songs dropped.
+   */
   forget(day: string, before: number): number;
 }
 
@@ -63,10 +75,18 @@ export interface Sink {
 export type Submitted =
   | { status: 200; translations: (string | null)[] }
   | { status: 202; position: number }
+  /** The AI couldn't translate this song when it was last tried: not tried again for a while. */
+  | { status: 409; error: string }
   | { status: 429; error: string; retryAfter: number };
 
 /** Failed attempts before a song is dropped. */
 export const MAX_TRIES = 3;
+/**
+ * How long a song the AI couldn't translate is refused without asking the AI again. Then it
+ * gets its tries anew: the model or the service may have changed (a new prompt version asks
+ * at once, since it changes the song's key).
+ */
+export const GIVE_UP_MS = 7 * 86_400_000;
 /** Songs nobody asked for in this long leave the backlog, with their lyrics. */
 export const KEEP_MS = 30 * 86_400_000;
 /** How long one round of the worker runs before handing over to the next alarm. */
@@ -137,6 +157,9 @@ export class Backlog {
     if (t && t !== LATE) return { status: 200, translations: t };
 
     let job = this.store.get(req.key);
+    // Tried and given up on lately: refused before anything is counted, kept or asked.
+    const gaveUpAt = job ? null : this.store.gaveUpAt(req.key);
+    if (gaveUpAt !== null && now - gaveUpAt < GIVE_UP_MS) return { status: 409, error: 'the AI could not translate this song' };
     // Only a new song counts against its listener's day; joining one already waiting is free.
     const chars = job ? 0 : askedChars(req.lines);
     if (!job) {
@@ -201,7 +224,10 @@ export class Backlog {
       const tries = current.tries + 1;
       if (tries >= MAX_TRIES) {
         this.store.remove(job.key);
-        void this.sink.event(day, 'dropped').catch(() => {});
+        // The AI answered, unusably, to the last: the song itself is what it can't do. (An AI
+        // that failed outright, say a key that stopped working, says nothing about the song.)
+        if (r.why === 'bad') this.store.giveUp(job.key, now);
+        void this.sink.event(day, r.why === 'bad' ? 'gave-up' : 'dropped').catch(() => {});
       } else {
         this.store.put({ ...current, tries });
         void this.sink.event(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed').catch(() => {});

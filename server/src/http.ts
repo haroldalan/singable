@@ -205,5 +205,7 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
     return answer(out.translations, 'ai');
   }
   if (out.status === 202) return json(202, { queued: true, position: out.position }, headers);
+  // The AI couldn't translate this song: the extension keeps Google's and doesn't ask again for a day.
+  if (out.status === 409) return json(409, { error: out.error }, headers);
   return json(429, { error: out.error }, { ...headers, 'retry-after': String(out.retryAfter) });
 }
