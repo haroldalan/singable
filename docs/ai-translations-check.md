@@ -172,6 +172,13 @@ On screen: the Korean song playing with Japanese as the target showed the AI's J
 
 Not checked: songs judged by native speakers, and more than one song per pair.
 
+**Deployed 2026-11-23** (English and the 14 languages in `TARGETS`). Checked against the
+deployed server from the test Chrome: lookups answer 200 for each served language and 422 for
+others (Italian, Telugu); a Korean song came back in Spanish and in Japanese (kana), a Hindi
+song in English and Tamil, an English song in Hindi, in 3 to 6 s each with no line missing;
+Italian was refused once and remembered on the device; a Korean song played with Spanish as
+the target showed Spanish on all 60 worded lines, found by fingerprint in about 0.1 s.
+
 ## Matching songs across services (2026-11-11)
 
 Not AI-specific: how a Spotify track is matched to YouTube Music and LRCLIB, for missing
