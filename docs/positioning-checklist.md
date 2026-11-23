@@ -1,78 +1,99 @@
-# Positioning checklist: Spotify Karaoke becomes Singable
+# Positioning checklist: Singable for K-pop fans
 
-The plan, in one line: aim at **K-pop and J-pop fans first**, people who love songs in a script they
-can't read (they are who uses it today), and Indian-language listeners second; lead
-with **romanization**, then translation, then the real script; rename to **Singable**, "for Spotify".
+The plan, in one line: one segment, **K-pop fans abroad who play Spotify in a browser**; one
+sub-category, **romanized lyrics inside Spotify** (the fan's Han/Rom/Eng lyric video, in the
+player); one promise, **Sing along to K-pop on Spotify**. J-pop and anime fans are the second ring,
+Indian-language listeners a later campaign of their own. The name stays Singable.
 
-Why, in short: translation alone is now a commodity (Spotify translates on mobile; Translatify and
-others translate on the web), romanization inside Spotify's own lyrics is nearly unserved (Spotify's
-romanized-lyrics idea has 1,298 votes and no answer), Indian songs are the ones Spotify handles worst, and Spotify's guidelines say an app name "should not include
-'Spotify'" (Blockify's extension was disabled over its name until renamed).
+Why, in short: translating Spotify lyrics is crowded and closing (Translatify has 10,000 users,
+Spotify translates on phones and has a switched-off translation flag in its web player), while no
+Spotify extension above 100 users romanizes besides this one. The listing's visitors already
+cluster in Spotify's top K-pop countries. The reasoning, figures and sources are in the strategy
+doc: https://claude.ai/artifact/WAEDshGJu3n7n6niUVMRhK
 
-Branch: `positioning-singable`, from `ai-translations`. Ships with the store update already pending
-(docs/store-privacy-form.md and the rest of that list), never as a release of its own.
+Branch: `positioning-singable`. Ships with the store update already pending, never on its own.
 
 ## In the repository
 
-- [x] **Name, user-visible only**: manifest name and description (wxt.config.ts), the popup's title and
-      heading, the popup's AI line, the credit in Spotify's lyrics footer ("LRCLIB · Singable"), the
-      header LRCLIB sees, THIRD_PARTY_NOTICES, package.json's description.
-- [x] **Deliberately unchanged** (renaming them would break updates, open tabs or the AI server):
-      the Firefox add-on id `spotify-karaoke@example.com`, the store ids, message tags
-      (`spotify-karaoke-next`, `spotify-karaoke:takeover`, the dev kit's), the style id, console
-      prefixes, storage keys, the translation server's address and its D1 database, the npm package
-      name, and GitHub links (they redirect after the repository is renamed).
-- [x] **README**: new opening (one promise, the order romanize → translate → real script → the rest),
-      K-pop and J-pop first, "for Spotify" and "formerly Spotify Karaoke", the non-affiliation line kept.
-- [x] **llms.txt, index.md, _config.yml, PRIVACY_POLICY.md, SECURITY.md, CONTRIBUTING.md,
-      CODE_OF_CONDUCT.md, docs/**: the new name; history ("ported from Spotify Karaoke 3.1.6") kept.
-- [x] **Store listings drafted** in docs/store-listing.md: title, short description, full description,
-      screenshot order and captions, for Chrome, Edge and Firefox.
-- [x] **Icon**: keep the idea (a Tamil அ becoming an A), drop Spotify green on a black circle, which
-      Spotify's guidelines forbid. Indigo with a saffron அ and a white A (tools/brand/icon.swift);
-      Spotify's green stays only in the popup's switches, which follow Spotify's settings look.
-- [x] **Per-language counter on the server** (deployed 2026-11-23, version c22abd02): each new song adds one to
-      the day's count for its pair of languages (`song-ta-en`); `npm run stats` lists the last 30
-      days' pairs. It counts new songs, not plays (lookups carry only a fingerprint). It fills once this update reaches the stores: the store
-      version (4.0.0) doesn't use the AI server.
-- [x] **CHANGELOG**: the rename under Unreleased.
-- [x] Build for Chrome, Firefox and Edge; unit tests (431, server 65); Mozilla's checker (0 errors,
-      the 1 known warning).
-- [x] A live look at the popup and the lyrics footer in the test Chrome (while capturing the images).
+- [x] **Name line and summary** (wxt.config.ts): "Singable – K-pop & J-pop Romanized Lyrics for
+      Spotify" (53 of 75); "Sing along to K-pop and J-pop on Spotify: every line romanized, in its
+      own script and in your language, in time with the song." (126 of 132).
+- [x] **The same two lines in Indonesian, Spanish and Brazilian Portuguese** (`_locales`), about a
+      fifth of the listing's visitors. Spanish opens "Canta con Singable", which ties the name to
+      "sing" (see "The name in Spanish" below).
+- [ ] **README**: tagline "Sing along to K-pop on Spotify"; the opening about one listener; features
+      in the order all three lines, romanized, translated, then the rest. **Waiting on the owner**:
+      the working tree's README was put back to its "Spotify Karaoke" text on 2026-11-23 (the same
+      text as commit c05ca5e) and not committed; rewriting it replaces that.
+- [x] **llms.txt, index.md, _config.yml, package.json**: the same first sentence.
+- [x] **PROBLEM.md**: who it is for, as rings (K-pop, then J-pop and anime, then everyone else).
+- [x] **docs/store-listing.md**: title, summary, description, screenshot order and captions for
+      Chrome, Edge and Firefox; the three localized listings.
+- [x] **Icon**: the Korean 아 becoming an A (same idea and sound as the Tamil அ, read by the target).
+- [x] **Banner, tile, marquee, social preview**: the new tagline; Korean and Japanese first.
+- [x] **Screenshots 1, 2, 4 and 5** in the new order with the new captions, from captures already
+      taken (`../store-assets-singable/`; the earlier images are in `previous/`).
+- [ ] **Screenshot 3**, "In your language, not only English": a K-pop song translated into
+      Indonesian or Spanish. Needs a session on Spotify. The README's images of all three lines
+      and of a translation are Tamil and Telugu songs: K-pop captures for those in the same session.
+- [x] **Korean romanization checked on real songs, and its engine replaced**: 1,230 words from 23
+      K-pop songs (LRCLIB). The library wrote 없어 "eopsseo", 필요해 "pillyohae", 연인 "yeonnin",
+      꿈인가 "kkumninga", 확인 "hwakgin": sounds that aren't sung, in some of the commonest words of
+      lyrics. Korean is now romanized by our own engine (src/background/text/korean.ts,
+      tests/unit/korean.test.ts); it differs from the library on 35 of the 1,230 words, each read
+      and each a correction. ROMANIZER_VERSION is 8, so cached lines are made again.
+- [ ] **Japanese romanization checked on real songs**: not done. It needs the dictionary
+      (17 MB, loaded from a CDN in the browser) set up outside the browser, or a session on Spotify.
+- [x] **CHANGELOG**: the new description under Unreleased.
+- [x] Build for Chrome, Firefox and Edge; unit tests (441); typecheck; Mozilla's checker (0 errors,
+      the 1 known warning). Not yet loaded in a browser: the name now comes from `_locales`.
 
 ## For the owner (outside the repository)
 
-- [x] **Check the segment order first** (read 2026-11-23, the dashboard's last 30 days, about 1,800
-      weekly users, up 1.8%): by region the US 32%, Indonesia 12%, the Philippines 5%, the rest 51%
-      (India under 5%); by language English (US) 67%, English (UK) 9%, Spanish, the rest 19%;
-      Windows 84%. India is small next to K-pop markets, so the segments were swapped: K-pop and J-pop
-      first, Indian songs second. Caveat: today's users came through copy that led with K-pop and
-      J-pop, so this shows who the old listing reached, not who would value it most.
-- [x] The name: the owner confirmed "Singable" (2026-11-23).
-- [x] The icon: indigo with saffron (my pick; the owner left the images to me).
-- [x] New screenshots, banner, marquee, tile, social preview and README images: real captures in
-      the test Chrome, in ../store-assets-singable/ and assets/ (docs/store-listing.md, "Images").
-- [ ] Paste the new listings and images into the Chrome, Edge and Firefox dashboards: when we push to
-      the remote.
-- [ ] Rename the GitHub repository (old links redirect), its description and social preview: when we
-      push to the remote.
-- [x] Go-ahead to deploy the server's per-language counter (given and deployed 2026-11-23).
+- [ ] Paste the new listings and images into the Chrome, Edge and Firefox dashboards, with the
+      store update.
+- [ ] Rename the GitHub repository (old links redirect), its description and social preview.
+- [ ] Read each fan community's self-promotion rule before posting there. (Reddit is blocked for
+      Claude's browser, so these could not be read for you.)
+- [ ] Optional and free: ask on HiNative or WordReference how the English word "singable" sounds
+      to a Dominican or Venezuelan. A language question only, no product named.
 
-## After the update is live (promotion)
+## After the update is live
 
-- [ ] Answer the existing demand, saying you're the developer: the 1,298-vote romanized-lyrics idea
-      on Spotify Community, K-pop and J-pop help subreddits and fan Discords (Indonesian and Filipino
-      fan communities too); later the thread asking for Indian lyrics in their own script, and Indian
-      film-music and diaspora subreddits.
-- [ ] Short screen recordings (TikTok, Reels, Shorts) of a new K-pop comeback or anime opening
-      switching modes, timed to release day; Tamil, Telugu and Hindi releases in the second ring.
-- [ ] First users and reviews from your college network.
-- [ ] Product Hunt launch under the new name; a Show HN about the Indic romanization engine.
-- [ ] Watch installs by region and the per-script counter; move on to Indian listeners once
-      K-pop and J-pop fans are producing reviews.
+- [ ] **Ten reviews from K-pop and J-pop fans.** Today: 15 ratings on Chrome, none naming K-pop;
+      one one-star rating with no text on Firefox.
+- [ ] Answer Spotify's romanized-lyrics idea thread (1,298 votes, still open), saying you are the
+      developer.
+- [ ] A ten-second screen recording for each major comeback, on the day; Spotify Wrapped week in
+      early December.
+- [ ] A tip to fan media (allkpop, Koreaboo, Soompi); Product Hunt under the new name.
+- [ ] **The check on the target, two weeks after the update is live in Chrome**: `npm run stats`
+      in `server/`, new songs added up by source language. Korean and Japanese on top confirms the
+      target. Anything else on top means look closer, not that the target is wrong: the counter
+      sees each new song once, and only people who show translations with AI on, so it leans
+      against K-pop.
+- [ ] Move to the second ring (J-pop and anime in the headline) once the ten reviews are in.
+
+## Deliberately not done
+
+- No count of repeat plays: the privacy policy says nothing about a lookup is kept.
+- No new site and no new features: on Spotify the sub-category is empty; on YouTube Music Better
+  Lyrics has 80,000 users.
+- Nothing about earning (set aside by the owner, 2026-11-23).
+- No feature removed. Script restoration and missing lyrics stay; they leave the headline.
+
+## The name in Spanish
+
+"Singar" is vulgar in Cuba, the Dominican Republic and Venezuela (the Spanish Academy's
+dictionary) and Peru (the dictionary of Americanisms). Judged a minor risk from dictionaries and
+brand precedent (Singer, "Sing 2"), not by a native speaker: Cuba has no Spotify, and Venezuela
+and Peru are 1.4% of the listing's visitors. Spanish copy opens with "Canta con Singable".
 
 ## Claims to keep honest
 
-- The AI translation tests were judged by Claude, not native speakers: say "AI translations for
-  Indian languages", not "beats Google".
-- Spotify's own translations are confirmed on its mobile apps only; don't say Spotify has none.
+- Not "the only": MusicMax (69 users) romanizes Korean inside Spotify too.
+- Not "Spotify can't translate": it does on phones.
+- The AI translation tests were judged by Claude, not native speakers: no "beats Google".
+- The Indonesian, Spanish and Portuguese lines were written by Claude, not checked by native
+  speakers.
+- Never "karaoke", except in "formerly Spotify Karaoke".

@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Singable – Lirik Romanisasi K-pop & J-pop untuk Spotify",
+    "description": "The extension's name in the store and the browser (at most 75 characters)."
+  },
+  "extDescription": {
+    "message": "Ikut bernyanyi K-pop dan J-pop di Spotify: tiap baris dalam huruf Latin, aksara aslinya, dan bahasamu, seirama dengan lagunya.",
+    "description": "The store summary (at most 132 characters)."
+  }
+}

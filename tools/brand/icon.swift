@@ -1,9 +1,10 @@
-// Singable's icon: a Tamil அ becoming an A, on a rounded square (not Spotify's green, not a
-// circle). macOS only. The published icon:
+// Singable's icon: a Korean 아 becoming an A, on a rounded square (not Spotify's green, not a
+// circle). 아 is the sound "a", as the Tamil அ of the first icon and the Japanese あ are: the
+// letter is the first listeners' own (docs/positioning-checklist.md). macOS only. The published icon:
 //   swiftc -O tools/brand/icon.swift -o /tmp/icon
 //   for s in 16 48 128; do /tmp/icon public/icon$s.png $s 2E2A6B FFB547 FFFFFF; done
 import AppKit
-// icon <out.png> <size> <background> <அ colour> <A colour>, colours as RRGGBB.
+// icon <out.png> <size> <background> <아 colour> <A colour>, colours as RRGGBB.
 let a = CommandLine.arguments
 let out = a[1]; let size = CGFloat(Double(a[2])!)
 func color(_ h: String) -> NSColor {
@@ -16,10 +17,10 @@ NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 let rect = NSRect(x: 0, y: 0, width: size, height: size)
 color(a[3]).setFill()
 NSBezierPath(roundedRect: rect, xRadius: size * 0.22, yRadius: size * 0.22).fill()
-let tamil = NSFont(name: "TamilSangamMN-Bold", size: size * 0.50) ?? NSFont.systemFont(ofSize: size * 0.5)
+let hangul = NSFont(name: "AppleSDGothicNeo-ExtraBold", size: size * 0.50) ?? NSFont.systemFont(ofSize: size * 0.5, weight: .heavy)
 let latin = NSFont.systemFont(ofSize: size * 0.54, weight: .heavy)
 let s = NSMutableAttributedString()
-s.append(NSAttributedString(string: "அ", attributes: [.font: tamil, .foregroundColor: color(a[4])]))
+s.append(NSAttributedString(string: "아", attributes: [.font: hangul, .foregroundColor: color(a[4])]))
 s.append(NSAttributedString(string: "A", attributes: [.font: latin, .foregroundColor: color(a[5]), .kern: 0]))
 let b = s.boundingRect(with: rect.size, options: [.usesLineFragmentOrigin])
 let line = CTLineCreateWithAttributedString(s)

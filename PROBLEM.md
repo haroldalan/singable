@@ -5,11 +5,17 @@ abstraction or workaround does not serve one of the needs below, it does not go 
 
 ## Who it is for
 
-People who listen to music on **Spotify's web player** (open.spotify.com) in languages
-whose script they cannot read, or whose words they do not understand: K-pop, J-pop,
-Bollywood, Punjabi, Tamil, Thai, C-pop, Russian, Arabic listeners; diaspora kids who
-speak a language but cannot read its script; language learners; and anyone who wants
-to sing along.
+In rings, the first one first (docs/positioning-checklist.md says why):
+
+1. **K-pop fans** who play **Spotify's web player** (open.spotify.com) and can't read Hangul.
+   They want to sing along and to know what they are singing, without leaving the song for a
+   lyric video or a lyrics site. Decisions about wording, defaults, images and what gets
+   tested first are made for them.
+2. **J-pop and anime fans**, who have the same need with Japanese.
+3. Everyone else who listens in a script they cannot read or a language they do not
+   understand: Bollywood, Punjabi, Tamil, Thai, C-pop, Russian, Arabic listeners; diaspora
+   kids who speak a language but cannot read its script; language learners. Served by the
+   same features, not spoken to first.
 
 ## The needs, in priority order
 

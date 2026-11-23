@@ -11,13 +11,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **AI translations into nineteen more languages**: Spanish, Portuguese, French, German, Italian, Hindi, Tamil, Telugu, Malayalam, Kannada, Japanese, Korean, Vietnamese, Indonesian, Arabic, Russian, Turkish, and Chinese (Simplified and Traditional), each checked against Google's on whole songs. Which languages the translation server translates into is its own setting, so one can be added without an update of the extension; a language it doesn't serve shows Google's translations, and the popup says so.
 
 ### Changed
+- **The store listing says who it is for**: K-pop and J-pop fans first ("Sing along to K-pop and J-pop on Spotify"), and it shows in Indonesian, Spanish and Brazilian Portuguese to people whose browser is in those languages. The icon's letter is now the Korean 아 (it was the Tamil அ; both are "a"). Nothing in the extension works differently.
 - **Spotify Karaoke is now Singable**: the same extension, updated in place, with your settings. The name says what it's for (singing along to songs in any script), and no longer borrows Spotify's, which Spotify's guidelines ask extensions not to do. The lyrics footer now credits "LRCLIB · Singable".
 - **A song Spotify shows romanized isn't translated until its original script has been looked for**: the romanized lines used to be sent to be translated while the search was still on, then the original script again a moment later. Now the search is waited for (at most 12 seconds), and the lines say meanwhile that a translation is on its way.
 - **An AI "translation" that only spells the line in the other script** (a Tamil refrain letter for letter in Hindi letters) is no longer shown: Google's translation of that line is.
 - **"Translation isn’t available right now"** shows on the lyrics even when the switcher is hidden (in the popup, or by all three lines), and no longer while another attempt is being made or once the AI's translation is on screen.
 
 ### Fixed
-- **Korean romanized as it is sung**: the sound changes between syllables were left out ("gati", "johahae", "ilda"); now "gachi", "joahae", "ikda".
+- **Korean romanized as it is sung**: the sound changes between syllables were left out ("gati", "johahae", "ilda"); now "gachi", "joahae", "ikda". Common words keep their plain spelling: 없어 is "eopseo", 필요해 "piryohae", 연인 "yeonin", 꿈인가 "kkuminga" (a library added sounds that aren't sung: "eopsseo", "pillyohae", "yeonnin", "kkumninga").
 - **Russian ы**: written "y" ("ty", "vykhodila"), no longer "i" like и.
 - **Serbian, Macedonian, Bulgarian, Belarusian, Kazakh, Kyrgyz and Mongolian**: each read by its own letters ("Ljubav je njena", "Qazaqstan"); their letters used to stay in Cyrillic, and Bulgarian's ъ was dropped. A song is read as one language throughout.
 - **Another song's lyrics for a song Spotify has none for**: a title that only starts with the song's title ("Love" / "Love Story") is no longer taken for it. Lyrics an earlier version found are looked up again the next time their song plays, and kept if a source can't be reached.

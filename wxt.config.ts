@@ -8,6 +8,8 @@ import { defineConfig } from 'wxt';
  */
 const TEST = process.env.SK_TEST_BUILD === '1';
 const TEST_VERSION = process.env.SK_TEST_VERSION;
+/** The name of dev and test builds: the English extName of public/_locales/en/messages.json. */
+const STORE_NAME = 'Singable – K-pop & J-pop Romanized Lyrics for Spotify';
 
 export default defineConfig({
   // `npm run dev` builds .output/chrome-mv3-dev and reloads it on every change; load that folder
@@ -30,10 +32,16 @@ export default defineConfig({
   // Singable (formerly Spotify Karaoke). Updates land on the published listings by their ids
   // (the stores' ids, Firefox's gecko id below), not by name.
   manifest: ({ browser, mode }) => ({
-    // Dev kit builds say so in chrome://extensions (see src/devkit/protocol.ts).
-    name: (browser === 'firefox' ? 'Singable' : 'Singable – Romanized & Translated Lyrics for Spotify') + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : ''),
+    // The name and the store summary are in public/_locales (English, Indonesian, Spanish,
+    // Brazilian Portuguese): the stores show each visitor their own language's. Firefox's
+    // listing name is set on its dashboard, so its manifest says just "Singable". Dev kit and
+    // test builds say so in chrome://extensions (see src/devkit/protocol.ts), in English.
+    name: browser === 'firefox' || mode !== 'production' || TEST
+      ? (browser === 'firefox' ? 'Singable' : STORE_NAME) + (mode === 'production' ? '' : ` (${mode})`) + (TEST ? ' (test)' : '')
+      : '__MSG_extName__',
     ...(TEST && TEST_VERSION ? { version: TEST_VERSION } : {}),
-    description: 'Spotify lyrics in letters you can sing and words you understand, the real script restored: K-pop, J-pop, Indian songs and more.',
+    description: '__MSG_extDescription__',
+    default_locale: 'en',
     permissions: ['storage', 'unlimitedStorage', 'declarativeNetRequestWithHostAccess', 'scripting'],
     host_permissions: [
       'https://open.spotify.com/*',

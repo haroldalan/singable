@@ -5,13 +5,13 @@
 // Hebrew, ...), and for Japanese lines the dictionary can't read. Generic transliteration
 // is the last resort.
 import { pinyin } from 'pinyin-pro';
-import { romanize as romanizeHangul } from 'es-hangul';
 import { romanizeCyrillic } from './cyrillic';
 import { romanize as romanizeTamil } from 'tamil-romanizer';
 import { transliterate } from 'transliteration';
 import { charScript, lineHas, type Script } from '../../shared/scripts';
 import { romanizeIndic, supportsIndic } from './indic';
 import { romanizeJapanese } from './japanese';
+import { romanizeKorean } from './korean';
 import { romanizeThaiLine } from './thai';
 
 /** Scripts Google romanizes better than any local engine we have. */
@@ -69,8 +69,7 @@ function syncLines(lines: string[], script: Script): string[] | null {
     case 'Hani':
       return lines.map((l) => pinyin(l, { toneType: 'symbol', type: 'string', nonZh: 'consecutive' }).replace(/\s{2,}/g, ' ').trim());
     case 'Kore':
-      // The library throws on anything outside its ranges (emoji, "…"): romanize Hangul runs only.
-      return lines.map((l) => l.replace(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]+/g, (run) => romanizeHangul(run)));
+      return lines.map(romanizeKorean);
     case 'Cyrl':
       return romanizeCyrillic(lines);
     case 'Taml':

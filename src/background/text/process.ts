@@ -25,8 +25,9 @@ export interface ProcessRequest {
  * Bump when romanizer output changes, so stale cached romanizations are not reused.
  * tests/unit/romanizerVersion.test.ts fails when the output changes and this doesn't.
  * 6: each script in a line by its own engine; "chh" (not "chhh"); Gurmukhi addak doubles.
+ * 8: Korean by our own engine (korean.ts): "eopseo", "piryo", "kkuminga".
  */
-export const ROMANIZER_VERSION = 7;
+export const ROMANIZER_VERSION = 8;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 
