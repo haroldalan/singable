@@ -44,11 +44,28 @@ async function japanese(lines: string[], deps: RomanizeDeps): Promise<(string | 
   return local;
 }
 
+/**
+ * A line in Latin letters, at once: by the engines that need nothing loaded or fetched (so
+ * not Japanese). null where there is none for the script.
+ */
+export function romanizeNow(line: string, script: Script): string | null {
+  switch (script) {
+    case 'Latn':
+      return line;
+    case 'Jpan':
+      return null;
+    default:
+      return syncLines([line], script)?.[0] ?? null;
+  }
+}
+
 /** Local romanization for one script; null when no local engine handles it. */
 async function localLines(lines: string[], script: Script, deps: RomanizeDeps): Promise<(string | null)[] | null> {
+  return script === 'Jpan' ? japanese(lines, deps) : syncLines(lines, script);
+}
+
+function syncLines(lines: string[], script: Script): string[] | null {
   switch (script) {
-    case 'Jpan':
-      return japanese(lines, deps);
     case 'Hani':
       return lines.map((l) => pinyin(l, { toneType: 'symbol', type: 'string', nonZh: 'consecutive' }).replace(/\s{2,}/g, ' ').trim());
     case 'Kore':

@@ -2,14 +2,15 @@
 //
 // GET /v1/translation/<target>/<fingerprint>: is this song translated? Asked when a song's
 // lyrics load, by a one-way hash of its lines. Read only: it never sees the lines, never
-// starts a translation, never counts against a listener, and writes nothing.
+// starts a translation, never counts against a listener, and writes nothing about the song
+// or the listener (one request in fifty, of any kind, adds one to the day's tally).
 //
 // POST /v1/translate: the song's lines, asked when its lyrics are on screen. A song already
 // translated is answered from the data centre's cache or the database, with nothing written;
 // only a song without a translation goes on to the backlog's Durable Object (translator.ts).
 import type { Submitted } from './backlog';
 import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorId, type Request as Song } from './core';
-import { readTranslation } from './d1';
+import { d1Sink, readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 import { serves } from './languages';
 
@@ -99,7 +100,21 @@ const utf8Bytes = (text: string) => new TextEncoder().encode(text).byteLength;
 /** The backlog's single Durable Object. */
 const backlogOf = (env: Env) => env.TRANSLATOR.get(env.TRANSLATOR.idFromName('backlog'), { locationHint: 'apac' });
 
+/**
+ * One request in this many is counted: a tally for the day and nothing about the request, so
+ * that `npm run stats` shows how near a day comes to Cloudflare's free 100,000 requests (its
+ * dashboard is the only other place that says). Every request counts against that limit,
+ * lookups and refused ones included, so every request is sampled. At the limit this writes
+ * 2,000 rows a day, of the 100,000 the database allows.
+ */
+export const REQUEST_SAMPLE = 50;
+/** The tally's name among the day's events: multiply its count by REQUEST_SAMPLE. */
+export const REQUESTS_EVENT = `requests-1-in-${REQUEST_SAMPLE}`;
+
 export interface Overrides {
+  /** Counts a sampled request (the day's tally); and the dice, for tests. */
+  count?: (day: string) => Promise<void>;
+  random?: () => number;
   edge?: Edge | null;
   read?: (key: string) => Promise<(string | null)[] | null>;
   submit?: (req: Song & { key: string; who: string }) => Promise<Submitted>;
@@ -146,6 +161,9 @@ async function lookup(
 export async function handle(request: Request, env: Env, o: Overrides = {}, later: Later = (p) => void p.catch(() => {})): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get('origin');
+  if ((o.random ?? Math.random)() < 1 / REQUEST_SAMPLE) {
+    later((o.count ?? ((day: string) => d1Sink(env.DB).event(day, REQUESTS_EVENT)))(utcDay(o.now ?? Date.now())));
+  }
   if (!originAllowed(origin)) return json(403, { error: 'only the Spotify Karaoke extension may use this server' });
   const headers = cors(origin);
 

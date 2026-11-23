@@ -116,7 +116,7 @@ export class Pill {
   /** Where the switcher and the notice are (dev kit). */
   debugState() {
     const at = (el: HTMLElement) => (el.hidden ? null : { top: el.style.top, left: el.style.left });
-    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth };
+    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth, caption: this.switcherCaption.textContent ?? '', switcherButtons: !this.switcherCapsule.hidden };
   }
 
   /** Puts the controls in `container` (the lyrics view), or on body. */

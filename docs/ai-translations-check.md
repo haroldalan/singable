@@ -46,7 +46,7 @@ Status: ✅ pass · ❌ fail (then fixed, see the note) · ⚠️ works with a c
 | # | Case | Expect | Status | Notes |
 |:--|:--|:--|:--|:--|
 | D1 | Spotify's small lyrics card | AI lines there too | ✅ | Lyrics preview card switches with the setting |
-| D2 | Mini player (picture-in-picture) | AI lines there too | ⏳ | Not testable here: Spotify shows no mini-player control in the test browser (the window can't exceed the laptop screen) |
+| D2 | Mini player (picture-in-picture) | AI lines there too | ⚠️ | Spotify offers its mini player to Premium accounts only, and the test account is a free one (that, not the window's size, is why the button never showed; checked at an emulated 2400 px, 2026-11-23). Our half works: a picture-in-picture window opened from Spotify's page with the song's lyric lines in it got the style and the translations (60 of 63 lines, AI Spanish as the main line). Spotify's own mini player markup is still unseen |
 | D3 | Popup | Switch shown, wording right, status fine | ✅ | Switch and wording right (screenshot 2026-11-11) |
 
 ## Browsers, lifecycle, load
@@ -171,6 +171,52 @@ On screen: the Korean song playing with Japanese as the target showed the AI's J
 59 worded lines, none of Google's.
 
 Not checked: songs judged by native speakers, and more than one song per pair.
+
+### Telugu, Malayalam, Kannada, Italian, Vietnamese (2026-11-23)
+
+The same way, with the server's code as committed after the fixes below: seven songs into 17
+pairs (English into all five; Tamil and Hindi into the three South Indian languages; Korean
+into Vietnamese and Italian; Spanish into Italian; Japanese into Vietnamese). AI preferred
+in 17 of 17: huge from Tamil and Hindi (Google read a tree as a pulse and "night" as "rain"
+again), large from English (Google took "out of the blue" for the colour in Telugu and
+Kannada, and a drug withdrawal for a bank's in Italian and Vietnamese), moderate for Italian
+from English and Spanish. All in the right script, no line missing. AI slips: Tamil into
+Kannada kept a few Tamil-sounding words that mean something else in Kannada; Hindi into
+Malayalam named the wrong plant. Added to `TARGETS`.
+
+### The two faults seen on real songs, and what was done (2026-11-23)
+
+**A word brought over from the line before.** "...crying for me they saw you" / "For me
+they saw you": the second line came back with the crying in it, in 12 of 16 tries into
+French, German, Italian and English. It is a line that only repeats part of its neighbour,
+translated right after it. Such lines are now put to the AI at the end of the request
+(`askOrder` in `server/src/core.ts`): right in 15 of 16, and through the whole server in
+Italian, Portuguese and English. Tried and dropped: asking them first (who does what to whom
+came out wrong, 8 of 8 in French and German), and a second pass in which the AI checks its
+own lines. That pass fixed the fault only when the line sat late in the list it was given
+(8 of 8 in one order, 0 of 8 in another); made to state each line's meaning first it restyled
+good lines; one line at a time it changed 31 of 71 good lines and swapped "me" and "you" in
+7 of 16.
+
+**A refrain mistranslated, so the mistake repeats.** Tamil into Hindi gave the refrain
+either the wrong sense (once) or, far more often (7 of 7 later tries), the Tamil words
+spelled in Devanagari. The second is told on the device: a "translation" that sounds the
+same as its line when both are romanized is not taken, and Google's line shows for it
+(`src/background/text/respelled.ts`). The first is not caught: nothing found tells a wrong
+word from a right one without a reader who knows both languages.
+
+### Other checks that day
+
+- **Romanized lines while their original script is looked for** are no longer translated:
+  with the lyric sources slowed in the test Chrome (dev kit `breakNetwork`), Spotify's
+  romanized Tamil lines were held with nothing asked, then replaced, and only the Tamil-script
+  lines were translated. On time (2 s), the original script alone is translated, as before.
+- **"Translation isn't available right now"** with Google made unreachable: shown with the
+  switcher hidden, with it shown, and with all three lines on; no line marked as waiting; gone
+  once Google answered. Chrome and Firefox.
+- **The waiting effect in Firefox 160:** with Google slowed, 60 worded lines marked from 49 ms
+  until the translation came at 2.7 s; the main line animated (0.3 s delay, 1.4 s), the
+  original beneath it still.
 
 **Deployed 2026-11-23** (English and the 14 languages in `TARGETS`). Checked against the
 deployed server from the test Chrome: lookups answer 200 for each served language and 422 for

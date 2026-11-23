@@ -201,6 +201,31 @@ const OPS: Record<string, Op> = {
     return { pressingIn: delay };
   },
   toolbarResult: () => lastPress,
+  /**
+   * Makes the background's requests to some services fail, as if they were unreachable:
+   * every request whose address contains one of `match` (e.g. ['googleapis.com'] for Google
+   * Translate and its backup). With `delayMs` they are answered that much later instead (a slow
+   * service: ['music.youtube', 'lrclib'] with 4000 makes the original script arrive late).
+   * No argument, or an empty list: all requests go through again. Lasts until then, or until
+   * the background restarts.
+   */
+  breakNetwork(args) {
+    const match = Array.isArray(args?.match) ? (args!.match as unknown[]).map((m) => `${m}`).filter(Boolean) : [];
+    const delayMs = Math.max(0, Number(args?.delayMs) || 0);
+    const g = globalThis as { fetch: typeof fetch; __skRealFetch?: typeof fetch };
+    g.__skRealFetch ??= g.fetch.bind(globalThis);
+    const real = g.__skRealFetch;
+    g.fetch = match.length
+      ? (input, init) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          if (!match.some((m) => url.includes(m))) return real(input, init);
+          if (!delayMs) return Promise.reject(new TypeError('Failed to fetch (dev kit: breakNetwork)'));
+          return new Promise<void>((r) => setTimeout(r, delayMs)).then(() => real(input, init));
+        }
+      : real;
+    devLog(`dev breakNetwork ${match.join(', ') || 'off'}${delayMs ? ` +${delayMs} ms` : ''}`);
+    return delayMs ? { slowed: match, delayMs } : { failing: match };
+  },
   /** What the popup shows now (as opened from the toolbar), or null when it isn't open. */
   popupText: () => askPopup('text'),
   closePopup: async () => (await askPopup('close')) !== null,

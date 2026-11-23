@@ -38,6 +38,23 @@ describe('the AI client', () => {
     expect(s.f).toHaveBeenCalledTimes(1);
   });
 
+  it('doesn\'t take the line\'s own words spelled in the other script for a translation: Google\'s fills that line', async () => {
+    // A Tamil refrain given back letter for letter in Devanagari (a real song, 2026-11-23), a
+    // lullaby's syllables (rightly the same in any language), and a line really translated.
+    const tamil = ['கண்ணான கண்ணே, கண்ணான கண்ணே', 'ஆராரிராரோ-ராரோ-ராரோ, ஆராரிராரோ', 'என்மீது சாய வா'];
+    const s = server(200, { translations: ['कन्नान कन्ने, कन्नान कन्ने', 'आरारिरारो-रारो-रारो, आरारिरारो', 'मेरी ओर झुक कर आ'] });
+    expect(await aiTranslate({ lines: tamil, target: 'hi', language: 'ta' }, { server: SERVER, fetch: s.fetch }))
+      .toEqual({ translated: [null, null, 'मेरी ओर झुक कर आ'], gaps: 2 });
+    // The same line translated, in the wrong sense or the right one, is a translation: not this check's to judge.
+    const t = server(200, { translations: ['आँखों के तारे, आँखों के तारे', 'आरारिरारो', 'मुझ पर झुक जा'] });
+    expect(await aiTranslate({ lines: ['கண்ணான கண்ணே, கண்ணான கண்ணே', 'ஆரா', 'என்மீது சாய வா'], target: 'hi', language: 'ta' }, { server: SERVER, fetch: t.fetch }))
+      .toMatchObject({ translated: ['आँखों के तारे, आँखों के तारे', expect.anything(), 'मुझ पर झुक जा'] });
+    // Into English: a romanization is no translation either.
+    const e = server(200, { translations: ['Kannaana kanne, kannaana kanne', 'Come, lean on me'] });
+    expect(await aiTranslate({ lines: ['கண்ணான கண்ணே, கண்ணான கண்ணே', 'என்மீது சாய வா'], target: 'en', language: 'ta' }, { server: SERVER, fetch: e.fetch }))
+      .toEqual({ translated: [null, 'Come, lean on me'], gaps: 1 });
+  });
+
   it('asks nothing without a server', async () => {
     const s = server(200, {});
     expect(await aiTranslate({ lines, target: 'en' }, { server: '', fetch: s.fetch })).toEqual({ unavailable: 'off' });

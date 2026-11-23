@@ -30,6 +30,7 @@ await __skDev.notThisSong(true)         // the popup's Not this song (false: Und
 await __skDev.popup({ sk: 'reload', when: 'after-song' })
 await __skDev.race()                    // Google's translation and the AI's for the song on screen, asked at the same moment, uncached: ms each
 await __skDev.both({ target: 'es' })    // Google's translation and the AI's, in full, for the song on screen (or { id }): to compare
+await __skDev.breakNetwork(['googleapis.com']) // Google Translate unreachable (and its backup); breakNetwork() mends it
 await __skDev.seedNone()                // put the playing song into the "no lyrics anywhere" state (to test Search again)
 await __skDev.forget()                  // forget the playing song's cached results
 await __skDev.fresh()                   // forget() + reload the page: a first play, again

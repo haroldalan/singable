@@ -250,6 +250,16 @@ const handlers = {
     for (const p of close) await p.close().catch(() => {});
     return (await browser.pages()).map((p) => p.url());
   },
+  /**
+   * Has the Spotify page believe its window is this size ({"width": 2200, "height": 1200}), for
+   * layouts the laptop screen is too small for (Spotify shows its mini player button only in
+   * a wide window). No size: the real window again.
+   */
+  async viewport({ width, height = 1100 } = {}) {
+    const page = await spotifyPage();
+    await page.setViewport(width ? { width, height } : null);
+    return page.evaluate('[innerWidth, innerHeight]');
+  },
   /** The tabs open, in order, and which is in front (as the page itself sees it). */
   async tabs() {
     return Promise.all((await browser.pages()).map(async (p) => ({ url: p.url(), front: await p.evaluate('document.visibilityState === "visible"').catch(() => null) })));

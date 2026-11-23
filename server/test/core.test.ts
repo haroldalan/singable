@@ -1,11 +1,11 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
 import type { Submitted } from '../src/backlog';
-import { LIMITS, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
+import { LIMITS, askOrder, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
 import { deepseek, readTranslations } from '../src/deepseek';
 import { configFrom, type Env } from '../src/env';
 import { inTargetLanguage } from '../src/languages';
-import { handle, originAllowed, type Edge } from '../src/http';
+import { REQUESTS_EVENT, REQUEST_SAMPLE, handle, originAllowed, type Edge } from '../src/http';
 
 const targets = { targets: ['en'] };
 const fakeAi = () => vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
@@ -169,6 +169,30 @@ describe('one song through the AI', () => {
     expect((r as { translations: (string | null)[] }).translations[2]).toBeNull();
     expect(usable(['x', '', '', 'y', 'z'], ['a1', 'b1', 'c1', 'd1', 'e1'])).toBe(false);
     expect(whyUnusable(['x', 'y'], ['a1', 'b1', 'c1'])).toBe('2 translations for 3 lines');
+  });
+});
+
+describe('the order lines are asked in', () => {
+  // A made-up song: a line that repeats the end of the one before it.
+  const song = ['verse line one', 'they saw you crying for me', 'for me they saw you', 'another verse line', 'verse line one', 'the last line of it'];
+
+  it('is the song\'s, with a line that only repeats part of its neighbour moved to the end', () => {
+    expect(askOrder(uniqueLines(song), song)).toEqual(['verse line one', 'they saw you crying for me', 'another verse line', 'the last line of it', 'for me they saw you']);
+    // Nothing of the kind: the song's own order, untouched.
+    const plain = ['one line', 'another line', '♪', 'a third'];
+    expect(askOrder(uniqueLines(plain), plain)).toEqual(['one line', 'another line', 'a third']);
+    // A single word found in its neighbour is no such line ("Yeah" / "Oh yeah, come on").
+    expect(askOrder(['oh yeah come on', 'yeah'], ['oh yeah come on', 'yeah'])).toEqual(['oh yeah come on', 'yeah']);
+    // The longer line stays where it is, whichever comes first.
+    const other = ['for me they saw you', 'they saw you crying for me', 'a verse'];
+    expect(askOrder(other, other)).toEqual(['they saw you crying for me', 'a verse', 'for me they saw you']);
+  });
+
+  it('never changes which translation goes with which line', async () => {
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `X(${l})`), input: 1, output: 1 }));
+    const r = await translateLines({ target: 'en', language: 'es', lines: song }, ai);
+    expect(ai.mock.calls[0]![0].lines.at(-1)).toBe('for me they saw you');
+    expect((r as { translations: string[] }).translations).toEqual(song.map((l) => `X(${l})`));
   });
 });
 
@@ -417,6 +441,25 @@ describe('HTTP', () => {
     expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: '150000' } as Env).dailyCharsPerVisitor).toBe(150_000);
     expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: '0' } as Env).dailyCharsPerVisitor).toBe(0);
     expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: 'lots' } as Env).dailyCharsPerVisitor).toBe(0);
+  });
+
+  it('counts one request in fifty for the day\'s tally, whatever it is, and keeps nothing about it', async () => {
+    const days: string[] = [];
+    const count = async (day: string) => { days.push(day); };
+    const now = Date.UTC(2026, 10, 23, 12);
+    const fp = 'a'.repeat(64);
+    const lookup = () => new Request(`https://server.example/v1/translation/en/${fp}`, { headers: { origin: ORIGIN } });
+    // The dice below the threshold: counted, even a request that is refused.
+    await handle(lookup(), env, { edge: null, read: async () => null, count, random: () => 0, now });
+    await handle(new Request('https://server.example/v1/translate', { method: 'POST', body: '{}', headers: { origin: 'https://example.com' } }), env, { count, random: () => 1 / REQUEST_SAMPLE - 0.001, now });
+    expect(days).toEqual(['2026-11-23', '2026-11-23']);
+    // Above it: not counted.
+    await handle(lookup(), env, { edge: null, read: async () => null, count, random: () => 1 / REQUEST_SAMPLE, now });
+    expect(days).toHaveLength(2);
+    expect(REQUESTS_EVENT).toBe('requests-1-in-50');
+    // A tally that can't be written never fails a request.
+    const res = await handle(lookup(), env, { edge: null, read: async () => null, count: async () => { throw new Error('database down'); }, random: () => 0, now });
+    expect(res.status).toBe(200);
   });
 
   it('shows the backlog\'s size', async () => {

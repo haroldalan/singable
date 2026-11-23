@@ -2,8 +2,8 @@
 // While a song is being romanized or translated, the lines that will change say so (a band of
 // light across the main line, STYLE's data-sk-wait), and when a translation can't be had the
 // page says that instead. One status, three states: on its way, can't be had, nothing to say.
-import { describe, expect, it } from 'vitest';
-import { LineStore, type AiProcessor, type Processor } from '../../src/content/lineStore';
+import { describe, expect, it, vi } from 'vitest';
+import { HOLD_MS, LineStore, type AiLookup, type AiProcessor, type Processor } from '../../src/content/lineStore';
 import { View, willChange } from '../../src/content/view';
 import { STYLE } from '../../src/content/decorate';
 import { Pill } from '../../src/content/pill';
@@ -204,5 +204,85 @@ describe('the caption that says a translation can\'t be had', () => {
     const pill = new Pill(() => {});
     pill.update({ ...state, visible: false, captionAlone: false, caption: 'Translation isn’t available right now' });
     expect(pill.debugState().switcher).toBeNull();
+  });
+});
+
+describe('romanized lines whose original script is still being looked for', () => {
+  const romanized = ['kannaana kanne', 'en meethu saaya vaa'];
+  const native = ['கண்ணான கண்ணே', 'என்மீது சாய வா'];
+  function setup() {
+    const asked: string[][] = [];
+    const process: Processor = async (req) => { asked.push(req.lines); return { script: 'Taml', romanized: null, translated: req.lines.map((l) => `EN(${l})`) }; };
+    const ai: AiProcessor = async (req) => { asked.push(req.lines); return { translated: null }; };
+    const lookup: AiLookup = async (req) => { asked.push(req.lines); return { translated: null }; };
+    const store = new LineStore(process, settings({ mode: 'translated', aiTranslations: true }), ai, lookup);
+    let settle!: (replaced: boolean) => void;
+    const original = new Promise<boolean>((r) => { settle = r; });
+    return { store, asked, original, settle };
+  }
+
+  it('are not sent anywhere meanwhile, and say a translation is on its way', async () => {
+    const { store, asked, original } = setup();
+    const song = store.addSong(romanized, 'ta', original);
+    store.touch(song, true); // on screen
+    await flush();
+    expect(asked).toEqual([]);
+    expect(store.status(song)).toMatchObject({ pending: true, translating: true });
+    // A settings change doesn't send them either.
+    store.setSettings(settings({ mode: 'translated', targetLang: 'fr', aiTranslations: true }));
+    await flush();
+    expect(asked).toEqual([]);
+  });
+
+  it('are never translated once the original script has taken their place: it is, instead', async () => {
+    const { store, asked, original, settle } = setup();
+    const song = store.addSong(romanized, 'ta', original);
+    const restored = store.addRestored(romanized, native, 'ta');
+    settle(true);
+    await flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((lines) => lines[0] === native[0])).toBe(true);
+    expect(store.status(song)).toEqual({ pending: false, romanizing: false, translating: false });
+    // The lines on screen (still Spotify's romanized ones) are the restored song's.
+    expect(store.songFor(romanized)).toBe(restored);
+    store.touch(song, true);
+    await flush();
+    expect(asked.every((lines) => lines[0] === native[0])).toBe(true);
+  });
+
+  it('are translated as they are when no original script is found, or the search never answers', async () => {
+    const none = setup();
+    none.store.addSong(romanized, 'ta', none.original);
+    none.settle(false);
+    await flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(none.asked.some((lines) => lines[0] === romanized[0])).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      const never = setup();
+      const song = never.store.addSong(romanized, 'ta', never.original);
+      await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+      expect(never.asked).toEqual([]);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(never.asked.some((lines) => lines[0] === romanized[0])).toBe(true);
+      // An answer that comes after all changes nothing.
+      never.settle(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(song.replaced).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('are translated at once when the song is already known (nothing to wait for)', async () => {
+    const { store, asked, original } = setup();
+    store.addSong(romanized, 'ta');
+    await flush();
+    const before = asked.length;
+    expect(before).toBeGreaterThan(0);
+    const again = store.addSong(romanized, 'ta', original);
+    expect(again.held).toBeFalsy();
   });
 });

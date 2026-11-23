@@ -29,9 +29,9 @@
     // The languages translated into: the extension's codes (../src/shared/languages.ts), or
     // "*" for all of them. The extension keeps no list, so a change here needs no update of
     // it. These are the ones checked blind against Google's translations (English 2026-11-11,
-    // the rest 2026-11-23, docs/ai-translations-check.md). Every other language answered in
+    // the rest 2026-11-23, docs/ai-translations-check.md), on whole real songs. Every other language answered in
     // its own script in a sweep the same day, but nobody has judged how well.
-    "TARGETS": "en,es,pt,fr,de,hi,ta,ja,ko,id,ar,ru,tr,zh-CN,zh-TW",
+    "TARGETS": "en,es,pt,fr,de,it,hi,ta,te,ml,kn,ja,ko,vi,id,ar,ru,tr,zh-CN,zh-TW",
     // Output tokens per UTC day, everyone together. A song takes about 300.
     "DAILY_OUTPUT_TOKENS": "900000",
     // Songs one address may ask about per UTC day before they're translated (translated ones don't count).

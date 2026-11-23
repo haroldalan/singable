@@ -24,6 +24,7 @@ import { fingerprint } from '../../shared/fingerprint';
 import { recordHealth } from '../health';
 import { loadPause, nextPause, savePause, type Pause } from './pause';
 import { sentenceCase, translationNeeded } from './process';
+import { respelled } from './respelled';
 import type { AiResult } from '../../shared/types';
 import { AI_SERVER } from '../../shared/ai';
 
@@ -127,12 +128,15 @@ const retryAfter = (res: Response) => {
 /**
  * The server's answer for a song, line for line, as it is shown and kept. A line the AI kept
  * as it is (an English line in a Korean song) has no translation. `gaps`: lines with words
- * the AI gave nothing for; a song with gaps still needs Google's translation, to fill them.
+ * the AI gave nothing for, or only spelled out in the other script (respelled.ts); a song with
+ * gaps still needs Google's translation, to fill them.
  */
 function keep(key: string, answer: unknown[], lines: string[]): Promise<Kept> {
   let gaps = 0;
   const out = answer.map((x, i) => {
-    const text = typeof x === 'string' ? x.trim() : '';
+    let text = typeof x === 'string' ? x.trim() : '';
+    // The line's own words in other letters: no translation, and Google's shows for it.
+    if (text && respelled(text, lines[i])) text = '';
     if (!text && /\p{L}/u.test(lines[i])) gaps++;
     return text && !sameWords(text, lines[i]) ? sentenceCase(text) : null;
   });

@@ -8,9 +8,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - **Lines that are about to change say so**: while a song is being romanized or translated, a band of light crosses the main line of each line that will change, until it does. It starts after a third of a second, so a song that is ready at once shows nothing; with reduced motion on, the line dims instead.
 - **The toolbar button goes to Spotify**: clicked on any other tab, it brings up the Spotify tab that is playing (else the one used last), or opens Spotify when no tab has it, and opens the popup there, in one click. No new permissions.
-- **AI translations into more languages than English**: which languages the translation server translates into is now the server's setting, so a language can be added without an update of the extension. A language it doesn't serve yet shows Google's translations, and the popup says so.
+- **AI translations into nineteen more languages**: Spanish, Portuguese, French, German, Italian, Hindi, Tamil, Telugu, Malayalam, Kannada, Japanese, Korean, Vietnamese, Indonesian, Arabic, Russian, Turkish, and Chinese (Simplified and Traditional), each checked against Google's on whole songs. Which languages the translation server translates into is its own setting, so one can be added without an update of the extension; a language it doesn't serve shows Google's translations, and the popup says so.
 
 ### Changed
+- **A song Spotify shows romanized isn't translated until its original script has been looked for**: the romanized lines used to be sent to be translated while the search was still on, then the original script again a moment later. Now the search is waited for (at most 12 seconds), and the lines say meanwhile that a translation is on its way.
+- **An AI "translation" that only spells the line in the other script** (a Tamil refrain letter for letter in Hindi letters) is no longer shown: Google's translation of that line is.
 - **"Translation isn’t available right now"** shows on the lyrics even when the switcher is hidden (in the popup, or by all three lines), and no longer while another attempt is being made or once the AI's translation is on screen.
 
 ### Fixed

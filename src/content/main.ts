@@ -193,11 +193,19 @@ export async function startContent(): Promise<void> {
     return p;
   };
 
+  /**
+   * Songs whose original script is being looked for now: whether it took the place of
+   * Spotify's romanized lines on screen. Lines drawn meanwhile aren't translated until this
+   * is known (LineStore.addSong).
+   */
+  const restoring = new Map<string, Promise<boolean>>();
+
   const bridge = new Bridge(
     {
       findLyrics: find,
-      restoreNative: (req) =>
-        call('restoreNative', req).then(
+      restoreNative: (req) => {
+        const id = req.meta.id;
+        const found = call('restoreNative', req).then(
           (r) => {
             if (!r) return r;
             // Too late for the page: Spotify already drew its romanized lines. A copy that
@@ -211,7 +219,12 @@ export async function startContent(): Promise<void> {
             return r;
           },
           () => null,
-        ),
+        );
+        const replaced = found.then(() => kinds.get(id)?.kind === 'restored');
+        restoring.set(id, replaced);
+        void replaced.then(() => { if (restoring.get(id) === replaced) restoring.delete(id); });
+        return found;
+      },
       onMeta(meta) {
         pageSeenAt = Date.now();
         metas.set(meta.id, meta);
@@ -231,7 +244,9 @@ export async function startContent(): Promise<void> {
         if (kinds.size > 300) kinds.delete(kinds.keys().next().value!);
         // A restored copy on screen is a song in its own script: our romanization of it is the
         // main line, not Spotify's romanized lines.
-        remember(l.id, store.addSong(l.lines, l.language));
+        // Spotify's romanized lines, drawn while their original script is still being looked for:
+        // not translated until that search answers.
+        remember(l.id, store.addSong(l.lines, l.language, (l.kind ?? 'spotify') === 'spotify' ? restoring.get(l.id) : undefined));
       },
       onMissing: (m) => {
         pageSeenAt = Date.now();

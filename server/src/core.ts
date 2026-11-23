@@ -164,6 +164,35 @@ export function uniqueLines(lines: string[]): string[] {
 /** How much a song asks of the AI, for the per-listener daily limit: the characters of its distinct worded lines. */
 export const askedChars = (lines: string[]) => uniqueLines(lines).reduce((n, l) => n + l.length, 0);
 
+const wordsOf = (line: string) => new Set(line.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []);
+
+/**
+ * The order a song's distinct lines are put to the AI in: the song's own, but with every line
+ * that only repeats part of the line before or after it moved to the end.
+ *
+ * Asked right after the line it repeats, such a line is translated with that line's words in
+ * it: "...they saw you crying for me" / "For me they saw you" came back with the crying in
+ * both (a real song, 2026-11-23; 12 of 16 tries into French, German, Italian and English).
+ * Asked at the end, once the rest of the song is translated, it came back right in 15 of 16,
+ * and still agrees with the song (who is speaking, to whom). Asked first, with nothing before
+ * it, it got those wrong; a second pass in which the AI checks its own lines fixed it only
+ * when the line happened to sit late in the list, and restyled good lines.
+ */
+export function askOrder(unique: string[], lines: string[]): string[] {
+  const worded = lines.filter(hasLetters);
+  const last = new Set<string>();
+  worded.forEach((l, i) => {
+    const mine = wordsOf(l);
+    if (mine.size < 2) return;
+    for (const other of [worded[i - 1], worded[i + 1]]) {
+      if (!other || other === l) continue;
+      const theirs = wordsOf(other);
+      if (theirs.size > mine.size && [...mine].every((w) => theirs.has(w))) last.add(l);
+    }
+  });
+  return last.size ? [...unique.filter((l) => !last.has(l)), ...unique.filter((l) => last.has(l))] : unique;
+}
+
 /** How long to wait for a busy AI before asking again. */
 export const BUSY_WAITS_MS = [1500, 4000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -173,12 +202,13 @@ export type Translated =
   | { ok: false; why: 'busy' | 'failed' | 'bad'; input: number; output: number };
 
 /**
- * One song through the AI: its distinct lines asked once, the answer put back line for line.
+ * One song through the AI: its distinct lines asked once (in askOrder), the answer put back
+ * line for line.
  * A busy AI is waited for twice; an unusable answer (a wrong count, too many empty lines, not
  * a translation into the target language) is asked for once more.
  */
 export async function translateLines(req: Request, translate: Translate, busyWaitsMs = BUSY_WAITS_MS): Promise<Translated> {
-  const unique = uniqueLines(req.lines);
+  const unique = askOrder(uniqueLines(req.lines), req.lines);
   let input = 0;
   let output = 0;
   let waits = 0;

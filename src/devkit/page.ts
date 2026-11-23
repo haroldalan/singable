@@ -45,6 +45,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     sources: () => request('sources'),
     process: (lines: string[], language: string | null = null, translateTo = 'en') => request('process', { lines, language, translateTo }),
     race: () => request('race'),
+    breakNetwork: (match: string[] = [], delayMs = 0) => request('breakNetwork', { match, delayMs }),
     both: (o: { id?: string; target?: string; waitMs?: number } = {}) => request('both', o),
     forget: (id?: string) => request('forget', { id }),
     fresh: async () => {

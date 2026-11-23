@@ -89,7 +89,11 @@ page (MAIN world, document_start)        content (isolated world)            bac
 - AI translations: which languages the translation server translates into is the server's
   setting (`TARGETS` in `server/wrangler.jsonc`), never a list in the extension. The
   extension asks for the listener's language; a server that doesn't serve it answers 422
-  once, remembered per language for a day (`src/background/text/ai.ts`).
+  once, remembered per language for a day (`src/background/text/ai.ts`). An AI line that only
+  respells its line in the other script is not taken (`respelled.ts`): Google's shows.
+- Romanized lines drawn while their original script is still being looked for are held, not
+  translated (`LineStore.addSong`'s `original`): the search's answer decides whether they
+  are replaced (the lines in their own script are translated) or translated as they are.
 - Waiting: `LineStore.status` is the one place that says where a song stands (on its way,
   can't be had, nothing to say); the lines (`data-sk-wait`, drawn by `decorate.ts`), the
   switcher's pulse and the caption all read it.

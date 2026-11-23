@@ -53,7 +53,7 @@ Durable Object (src/translator.ts, src/backlog.ts)
   listener about 30 requests a minute to `/v1/translate`, cached songs included; beyond that,
   429 with `Retry-After: 60`. Cloudflare counts it per location and approximately, so the daily
   limits remain the exact ones. Remove the block and nothing is rate-limited; the code doesn't
-  need it. **Not enforced in production as of 2026-11-14**: Cloudflare accepted the binding
+  need it. **Not enforced in production as of 2026-11-23** (checked again that day: 195 requests in under a minute from one address, none refused): Cloudflare accepted the binding
   and the Worker calls it, but 45 requests in a few seconds with one key at one location (and
   some 200 over ten minutes) were all answered `{"success": true}` (it limits as configured
   under `wrangler dev`). A known Cloudflare bug, open and unanswered since 2026-10-06, reported
@@ -120,11 +120,15 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
 - **What happened:** `npm run stats` (the last week's backlog events: queued, translated,
   busy, failed, dropped, gave-up; usage; songs translated). `GET /v1/backlog` shows how many songs are
   waiting and being translated now. `npm run tail` streams the live log, where failures are
-  explained. Songs served from the cache aren't counted (nothing is written for them):
-  Cloudflare's dashboard shows request totals.
+  explained. Songs served from the cache aren't counted (nothing is written for them).
+  **Requests** are: one in fifty adds to the day's `requests-1-in-50`, so that count times
+  50 is about the day's requests, of every kind (lookups, refused ones). Cloudflare's
+  dashboard has the exact totals.
 - **The free plan's limits** (Workers & Pages > spotify-karaoke-translate > Metrics in
   Cloudflare's dashboard; the account's plan page lists the limits). The one to watch is
-  **requests: 100,000 a day**, which lookups count against. Nothing is billed at the limit:
+  **requests: 100,000 a day**, which lookups count against: every listener whose language is
+  in `TARGETS` makes one per song (`requests-1-in-50` in `npm run stats`, times 50; worth a
+  look when it passes 1,000, half the limit). Nothing is billed at the limit:
   Cloudflare stops answering until midnight UTC, and the extension falls back to Google's
   translations (it pauses asking, 1 to 30 minutes at a time). When the daily total nears the
   limit, the levers that cost nothing are the two memories that keep lookups down: how long
@@ -141,6 +145,9 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
   for a week by its key, with no lyrics, and refused with 409 meanwhile; the extension keeps
   Google's translation. A new prompt version, or `DELETE FROM given_up` in the Durable
   Object, has such songs tried again at once.
+- **The order lines are asked in** is the song's, except that a line which only repeats part
+  of its neighbour goes last (`askOrder` in `src/core.ts`): asked right after that
+  neighbour, it was translated with the neighbour's words in it.
 - **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
   the change should retranslate songs already cached. The prompt names the script to write
   in: without that sentence the AI often answered in another language or script (measured

@@ -48,6 +48,13 @@ export interface Song {
   stopgap?: boolean;
   /** Shown in a lyrics view at least once (Spotify fetches the next song's lyrics ahead of time). */
   onScreen?: boolean;
+  /**
+   * Romanized lines whose original script is still being looked for: nothing is asked for
+   * them meanwhile (see LineStore.addSong).
+   */
+  held?: boolean;
+  /** The original script arrived and took these lines' place: nothing is ever asked for them. */
+  replaced?: boolean;
 }
 
 /** A line on screen, resolved against its song. */
@@ -85,6 +92,12 @@ const SETTINGS_BATCH = 3;
  */
 export const LOOKUP_WAIT_MS = 500;
 /**
+ * How long romanized lines wait for the search for their original script before they are
+ * translated as they are: as long as the page itself waits for a song fetched ahead of time
+ * (hook.ts nativeAheadMs). A search that never answers doesn't leave a song untranslated.
+ */
+export const HOLD_MS = 12_000;
+/**
  * Scripts whose AI translations are still checked against Google's: the AI sometimes returns
  * two neighbouring lines swapped in Korean and Japanese (shared/align.ts puts them back,
  * judged against Google's line-by-line translation), so Google is asked for these songs
@@ -119,8 +132,18 @@ export class LineStore {
     return this.songs.size;
   }
 
-  /** Registers a song's lines (from Spotify, from us, or read off the screen). */
-  addSong(rawLines: string[], language: string | null = null): Song {
+  /**
+   * Registers a song's lines (from Spotify, from us, or read off the screen).
+   *
+   * `original`: these are Spotify's romanized lines, drawn because the search for the song's
+   * original script hadn't answered in time, and that search is still on. Nothing is asked
+   * for them until it answers: translating them now would be thrown away a moment later
+   * (the lines in their own script are translated instead, and far better), and would have
+   * the AI guess at a romanization for everyone who plays the song. Resolves true when the
+   * original script took their place (addRestored), false when it didn't: then, or after
+   * HOLD_MS, the lines are translated as they are.
+   */
+  addSong(rawLines: string[], language: string | null = null, original?: Promise<boolean>): Song {
     const lines = rawLines.map(normalizeLine);
     const key = hash(lines.join('\n'));
     let song = this.songs.get(key);
@@ -132,9 +155,24 @@ export class LineStore {
       this.songs.set(key, song);
       this.indexSong(song);
       this.evict();
+      if (original) this.hold(song, original);
     }
     this.ensure(song);
     return song;
+  }
+
+  private hold(song: Song, original: Promise<boolean>) {
+    song.held = true;
+    const release = (replaced: boolean) => {
+      if (!song.held) return;
+      clearTimeout(timer);
+      song.held = false;
+      song.replaced = replaced;
+      if (!replaced && !this.stopped && this.songs.get(song.key) === song) this.ensure(song);
+      this.changed();
+    };
+    const timer = setTimeout(() => release(false), HOLD_MS);
+    original.then((replaced) => release(replaced === true), () => release(false));
   }
 
   /**
@@ -158,6 +196,8 @@ export class LineStore {
       lines: s.lines.length,
       first: s.lines.find((l) => /\p{L}/u.test(l)) ?? '',
       restored: !!s.shown,
+      held: !!s.held,
+      replaced: !!s.replaced,
       romanize: s.romanizeState,
       translate: s.translateState,
       ai: s.aiState,
@@ -276,7 +316,8 @@ export class LineStore {
     const t = want.translateTo;
     const aiOn = this.settings.aiTranslations;
     const shown = !!t && (!!song.translated[t] || (aiOn && song.aiState[t] === 'done' && !!song.ai[t]));
-    const translating = !!t && !shown && (song.translateState[t] === 'pending' || !!song.deciding || (aiOn && song.aiState[t] === 'pending'));
+    // Held for its original script: its translation is on its way all the same, by another road.
+    const translating = !!t && !shown && (song.translateState[t] === 'pending' || !!song.deciding || !!song.held || (aiOn && song.aiState[t] === 'pending'));
     const romanizing = want.romanize && song.romanizeState === 'pending';
     const failed = !!t && !shown && !translating && song.translateState[t] === 'failed';
     return { pending: romanizing || translating, romanizing, translating, ...(failed && song.translateError ? { translateError: song.translateError } : {}) };
@@ -320,7 +361,7 @@ export class LineStore {
    */
   private ensure(song: Song, retry = true) {
     if (!song.lines.some((l) => l)) return;
-    if (song.deciding) return;
+    if (song.deciding || song.held || song.replaced) return;
     const target = this.wants().translateTo;
     if (!target || !this.lookup || !this.settings.aiTranslations || this.stopped || song.aiLooked[target] || song.ai[target]) {
       this.ask(song, retry);
