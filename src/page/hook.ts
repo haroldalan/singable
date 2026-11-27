@@ -4,6 +4,7 @@
 //  - answer Spotify's 404 for a song without lyrics with lyrics we found elsewhere;
 //  - upgrade unsynced lyrics, and restore the original script of romanized lyrics.
 // It never touches the DOM.
+import { sungLanguage } from '../shared/sungLanguage';
 import { pairByTime } from '../shared/pairByTime';
 import { TAG, isDown, type Down, type PageConfig, type Up } from './channel';
 import { buildColorLyrics, classify, harvestTracks, parseColorLyrics, parseMeta, type TrackHint } from './spotifyFormat';
@@ -254,12 +255,12 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           const same = songScript(theirs) === songScript(l.lines, l.language) && sameLyrics(l.lines, theirs);
           note(`upgrade ${id} ${same ? 'taken' : 'refused: not the same words'} ${found.source}`);
           if (same) {
-            emit('lyrics', { id, lines: theirs, language: l.language, source: found.source, kind: 'upgraded' });
+            emit('lyrics', { id, lines: theirs, language: sungLanguage(l.language, meta?.languages), source: found.source, kind: 'upgraded' });
             return json(buildColorLyrics(found, l.language, raw), res);
           }
         }
       }
-      emit('lyrics', { id, lines: l.lines, language: l.language, source: 'spotify', kind: 'spotify' });
+      emit('lyrics', { id, lines: l.lines, language: sungLanguage(l.language, meta?.languages), source: 'spotify', kind: 'spotify' });
       return null;
     }
     if (res.status !== 404) return null;
