@@ -3,12 +3,12 @@
 // of it is dimmed. Drawn like the "about to change" band (decorate.ts): a mask on each part,
 // animated by the browser, so nothing runs per frame. When Spotify marks a line (the moment the
 // song reaches it), the line gets one animation, from its start to its end, of a single number
-// (--sk-p, 0 to 1) that each part's mask follows row by row; its pace is even, or follows the
-// words' own times as a linear() curve when the lyrics have them (Unison's). Where the rows are
-// comes from the browser: a copy of each part's text, set unseen in the same font and width.
-// Held while the song is paused.
+// (--sk-p, 0 to 1) that each part's mask follows row by row, at the pace of the words' own
+// times (a linear() curve). Only lines with word times sweep (Unison's, wordAlign.ts): a pace
+// guessed from a line's length was often visibly wrong, and the owner preferred none to a
+// guess (2026-11-28). Where the rows are comes from the browser: a copy of each part's text,
+// set unseen in the same font and width. Held while the song is paused.
 import type { TimedWord } from '../shared/types';
-import { sungFor } from './sweepMath';
 
 export const SWEEP_ATTR = 'data-sk-sweep';
 /** Lyrics read best a little before they're heard (Better Lyrics found the same). */
@@ -18,12 +18,12 @@ const FEATHER = 12;
 
 export interface SweepLine {
   el: HTMLElement;
-  /** The line's own text (Spotify's), whose length paces a sweep without word times. */
+  /** The line's own text (Spotify's). */
   text: string;
   startMs: number;
   nextStartMs: number | null;
-  /** The words of the line in the lyrics' own script, with their times (when known). */
-  words?: TimedWord[];
+  /** The words of the line in the lyrics' own script, with their times. */
+  words: TimedWord[];
 }
 
 /**
@@ -81,10 +81,8 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
   }
   const swept = masks(doc, el);
   if (!swept.length) return;
-  // One pace for every part: the words' own times, or the line's length.
-  const durationMs = line.words?.length
-    ? Math.max(200, line.words[line.words.length - 1].endMs - line.startMs)
-    : sungFor(line.text, line.nextStartMs != null ? line.nextStartMs - line.startMs : 4000);
+  // One pace for every part: the words' own times.
+  const durationMs = Math.max(200, line.words[line.words.length - 1].endMs - line.startMs);
   el.style.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
   el.style.setProperty('--sk-sweep-ease', easing(line, durationMs));
   // Already some way into the line (the page reloaded, the lyrics were reopened, the song was

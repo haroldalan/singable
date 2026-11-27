@@ -1,11 +1,11 @@
-import { linkCredit } from './credit';
+import { creditTiming, linkCredit } from './credit';
 import { call } from '../shared/messages';
 import { loadSettings, loadSpotifyOnly, onSettingsChanged, onSpotifyOnlyChanged, saveSettings, setSpotifyOnly } from '../shared/settings';
 import type { FoundLyrics, LyricsCredit, Mode, TimedWord, TrackMeta } from '../shared/types';
 import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
-import { STYLE, lineText, viewScroller } from './decorate';
+import { LINE_SELECTOR, STYLE, lineText, viewScroller } from './decorate';
 import { pauseState, pauseSweep, sweep, type SweepLine } from './sweep';
 import { ALL_MODES, plainSong, switchFor } from './modes';
 import { LineStore, normalizeLine, type Song } from './lineStore';
@@ -182,7 +182,23 @@ export async function startContent(): Promise<void> {
    * Each track's lyrics as the page last gave them: where they came from, their credit, and for
    * the word sweep (sweep.ts) their lines with their start times and, when known, word times.
    */
-  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][] }>();
+  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][]; timing?: LyricsCredit }>();
+  /**
+   * Word timing from Unison for a song's lyrics that came without it (Spotify's own, most
+   * often), while Word by word is on: kept with the lyrics it was laid onto, and dropped with
+   * them when the page gives the song's lyrics again.
+   */
+  const timeWords = (id: string) => {
+    const k = kinds.get(id);
+    const meta = metas.get(id);
+    if (!settings.wordSweep || !k?.times || !k.lines || k.words || !meta) return;
+    const lines = k.lines.map((text, i) => ({ text, startMs: k.times![i] }));
+    void call('wordTiming', { meta, lines }).then((r) => {
+      if (!r || kinds.get(id) !== k) return;
+      kinds.set(id, { ...k, words: r.words, timing: r.credit });
+      render();
+    }).catch(() => {});
+  };
   /** Track id -> its lyrics in the store (for the popup's row). */
   const songOf = new Map<string, Song>();
   const remember = (id: string, song: Song) => {
@@ -263,6 +279,7 @@ export async function startContent(): Promise<void> {
                 kind: 'restored', source: r.source, ...(r.credit ? { credit: r.credit } : {}),
                 lines: r.lines.map((x) => x.text), ...(r.synced ? { times: r.lines.map((x) => x.startMs) } : {}), ...(r.words ? { words: r.words } : {}),
               });
+              timeWords(req.meta.id);
             }
             return r;
           },
@@ -277,6 +294,8 @@ export async function startContent(): Promise<void> {
         pageSeenAt = Date.now();
         metas.set(meta.id, meta);
         if (metas.size > 300) metas.delete(metas.keys().next().value!);
+        // Lyrics that came just before their song's details: their word timing is asked for now.
+        timeWords(meta.id);
         // Japanese needs a dictionary: load it while the song starts, not when its lines arrive.
         // (Only when romanization is wanted: in Original mode the dictionary, 18 MB, isn't needed.)
         if (meta.languages.includes('ja') && (settings.mode !== 'original' || settings.allLines)) void call('warm', { language: 'ja' }).catch(() => {});
@@ -290,6 +309,7 @@ export async function startContent(): Promise<void> {
         missing.delete(l.id);
         kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source, ...(l.credit ? { credit: l.credit } : {}), lines: l.lines, ...(l.times ? { times: l.times } : {}), ...(l.words ? { words: l.words } : {}) });
         if (kinds.size > 300) kinds.delete(kinds.keys().next().value!);
+        timeWords(l.id);
         // A restored copy on screen is a song in its own script: our romanization of it is the
         // main line, not Spotify's romanized lines.
         // Spotify's romanized lines, drawn while their original script is still being looked for:
@@ -453,7 +473,10 @@ export async function startContent(): Promise<void> {
     if (j < 0) j = index;
     const startMs = ours.times[j];
     if (startMs == null) return null;
-    return { el, text, startMs, nextStartMs: ours.times[j + 1] ?? null, ...(ours.words?.[j]?.length ? { words: ours.words[j] } : {}) };
+    // No word times for this line: no sweep (a guessed pace was often wrong).
+    const words = ours.words?.[j];
+    if (!words?.length) return null;
+    return { el, text, startMs, nextStartMs: ours.times[j + 1] ?? null, words };
   }
 
   function render() {
@@ -469,6 +492,9 @@ export async function startContent(): Promise<void> {
     const playing = currentMeta();
     const ours = playing ? kinds.get(playing.id) : undefined;
     linkCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
+    // Word timing taken from Unison: credited at the end of that footer.
+    const lastLine = onLyrics ? [...(lastView.container?.querySelectorAll(LINE_SELECTOR) ?? [])].pop() ?? null : null;
+    creditTiming(onLyrics ? lastView.container : null, lastLine, settings.wordSweep ? ours?.timing ?? null : null);
     // The word sweep on the line being sung.
     const line = onLyrics && settings.wordSweep ? sweepLine(lastView.current, ours) : null;
     sweep(document, line, swept);
@@ -513,7 +539,9 @@ export async function startContent(): Promise<void> {
 
   onSettingsChanged((s) => {
     if (signal.aborted) return;
+    const sweepTurnedOn = s.wordSweep && !settings.wordSweep;
     settings = s;
+    if (sweepTurnedOn) { const p = currentMeta(); if (p) timeWords(p.id); }
     if (s.mode !== 'translated') lastPlain = s.mode;
     store.setSettings(s);
     view.setSettings(s);

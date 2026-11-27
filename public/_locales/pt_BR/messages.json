@@ -364,10 +364,13 @@
   "submittedBy": {
     "message": "enviada por {1}"
   },
+  "wordTimingFrom": {
+    "message": "sincronização por palavra de {1}"
+  },
   "wordSweep": {
     "message": "Palavra por palavra"
   },
   "wordSweepDesc": {
-    "message": "A linha se preenche enquanto é cantada"
+    "message": "Preenche ao ser cantada, se a música permitir"
   }
 }

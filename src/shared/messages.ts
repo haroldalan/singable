@@ -1,5 +1,5 @@
 // The whole extension-internal protocol, content script -> background, in one table.
-import type { AiResult, FoundLyrics, NativeResult, Processed, TrackMeta } from './types';
+import type { AiResult, FoundLyrics, LyricsCredit, NativeResult, Processed, TimedWord, TrackMeta } from './types';
 import type { Palette } from './palette';
 
 export interface Api {
@@ -7,6 +7,8 @@ export interface Api {
   findLyrics: (meta: TrackMeta) => FoundLyrics | null;
   /** The song's lyrics in its own script, when Spotify serves them romanized. */
   restoreNative: (req: { meta: TrackMeta; lines: string[]; times: number[]; synced: boolean }) => NativeResult | null;
+  /** Word timing for lyrics without it, from Unison, per line (empty: that line has none). null: none. */
+  wordTiming: (req: { meta: TrackMeta; lines: { startMs: number; text: string }[] }) => { words: TimedWord[][]; credit: LyricsCredit } | null;
   /** "Search again" for one song: forgets earlier results and asks the sources now. */
   retryLyrics: (meta: TrackMeta) => FoundLyrics | null;
   /** Bytes stored on this device. */

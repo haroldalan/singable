@@ -72,7 +72,8 @@ Tick **Website content** only.
 > the popup turns them off), to Singable's own translation server, which sends them to
 > an AI model and keeps the translation so the next listener of that song gets it without
 > sending the lines. A song's title, artist and length (and its ISRC code) are sent to LRCLIB,
-> YouTube Music and Unison to find lyrics. None of it is tied to the user: no account, no identifier, no cookies.
+> YouTube Music and Unison to find lyrics, and to Unison for word-by-word timing while Word by
+> word is on. None of it is tied to the user: no account, no identifier, no cookies.
 
 Left unticked, and why:
 

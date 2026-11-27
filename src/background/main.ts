@@ -7,6 +7,7 @@ import { getHealth } from './health';
 import { ensurePauseLoaded, googleBlockedUntil } from './text/google';
 import { japaneseAnalyzer } from './text/japanese';
 import { restoreNative } from './lyrics/native';
+import { wordTiming } from './lyrics/timing';
 import { processLines } from './text/process';
 import { aiLookup, aiTranslate, aiServes } from './text/ai';
 import { installHeaderRules } from './net';
@@ -60,6 +61,7 @@ export function startBackground(): void {
       return { sources: await getHealth(), googleBlockedUntil: googleBlockedUntil() };
     },
     restoreNative: (req) => restoreNative(req),
+    wordTiming: (req) => wordTiming(req),
     process: (req) => processLines(req),
     aiLookup: (req) => aiLookup(req),
     aiTranslate: (req) => aiTranslate(req),

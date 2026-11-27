@@ -364,10 +364,13 @@
   "submittedBy": {
     "message": "dikirim oleh {1}"
   },
+  "wordTimingFrom": {
+    "message": "sinkronisasi per kata dari {1}"
+  },
   "wordSweep": {
     "message": "Kata demi kata"
   },
   "wordSweepDesc": {
-    "message": "Baris terisi saat dinyanyikan"
+    "message": "Terisi saat dinyanyikan, jika lagunya mendukung"
   }
 }

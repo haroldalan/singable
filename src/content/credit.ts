@@ -27,6 +27,37 @@ function submittedBy(doc: Document, by: string, href?: string): (string | Node)[
   return [before, link(doc, by, href), after];
 }
 
+export const TIMING_ATTR = 'data-sk-timing';
+
+/**
+ * Credits word timing taken from Unison for lyrics that came without it, at the end of the
+ * footer's line under the lines (`after`: the last lyric line): "Lyrics provided by Musixmatch
+ * · word timing from [Unison] · submitted by [Name]". Removed when there's no timing credit
+ * (another song, or Word by word turned off).
+ */
+export function creditTiming(container: Element | null, after: Element | null, credit: LyricsCredit | null, doc: Document = document): void {
+  const old = container?.querySelector(`[${TIMING_ATTR}]`) ?? doc.querySelector(`[${TIMING_ATTR}]`);
+  const want = credit ? `${credit.url}\n${credit.by ?? ''}` : null;
+  if (old && old.getAttribute(TIMING_ATTR) === want && container?.contains(old)) return;
+  old?.remove();
+  if (!container || !after || !credit || !want) return;
+  // The footer: the first text after the last line that isn't ours.
+  const walker = doc.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let footer: Element | null = null;
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    if (!n.data.trim() || !(after.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) || after.contains(n)) continue;
+    if (n.parentElement?.closest(`[${CREDIT_ATTR}]`)) continue;
+    footer = n.parentElement;
+    break;
+  }
+  if (!footer) return;
+  const span = doc.createElement('span');
+  span.setAttribute(TIMING_ATTR, want);
+  const [before, rest = ''] = t('wordTimingFrom', '\u0001').split('\u0001');
+  span.append(' · ', before, link(doc, 'Unison', credit.url), rest, ...(credit.by ? [' · ', ...submittedBy(doc, credit.by, credit.byUrl)] : []));
+  footer.append(span);
+}
+
 /**
  * Links the credit in Spotify's footer of the lyrics in `container` (the lyrics view), for
  * lyrics from `source` with `credit`; does nothing without one, or when the footer isn't
