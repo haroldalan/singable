@@ -204,7 +204,7 @@ not checked by native speakers.
 
 > Singable – Letras romanizadas de K-pop e J-pop para o Spotify
 
-> Cante K-pop e J-pop no Spotify: cada verso romanizado, na escrita original e no seu idioma, no ritmo da música.
+> Cante K-pop e J-pop no Spotify: cada linha romanizada, na escrita original e no seu idioma, no ritmo da música.
 
 > Letras de K-pop romanizadas, dentro do Spotify. E, com um clique, o significado em português.
 >
