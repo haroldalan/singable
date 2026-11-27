@@ -68,14 +68,28 @@ export function setClock(next: { ms: number; playing: boolean; rate: number; at:
   const before = clockMs();
   const was = clock;
   clock = next;
-  return !was || was.playing !== next.playing || before == null || Math.abs(before - next.ms) > DRIFT_MS * 2;
+  const moved = !was || was.playing !== next.playing || was.rate !== next.rate || before == null || Math.abs(before - next.ms) > DRIFT_MS * 2;
+  // Firefox moves a media element's time in steps of about 40 ms, so a reading is up to that
+  // old (never ahead): while it plays on, the freshest of the last few readings is the best.
+  if (moved || !next.playing) readings = [];
+  readings.push({ ms: next.ms, at: next.at });
+  readings = readings.filter((r) => next.at - r.at <= READINGS_MS);
+  return moved;
 }
+
+/** The clock's recent readings while playing on (see setClock). */
+let readings: { ms: number; at: number }[] = [];
+const READINGS_MS = 2500;
 
 /** The clock's time now, extrapolated while playing; null when it can't be trusted. */
 export function clockMs(doc?: Document): number | null {
   if (!clock) return null;
   const age = Date.now() - clock.at;
-  if (clock.playing) return age <= CLOCK_FRESH_MS ? clock.ms + age * clock.rate : null;
+  if (clock.playing) {
+    if (age > CLOCK_FRESH_MS) return null;
+    const now = Date.now();
+    return Math.max(clock.ms + age * clock.rate, ...readings.map((r) => r.ms + (now - r.at) * clock!.rate));
+  }
   // Paused here: trusted while the player bar agrees (the song may go on on another device).
   if (doc) {
     const shown = seconds(doc.querySelector('[data-testid="playback-position"]')?.textContent ?? '');

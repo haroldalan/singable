@@ -334,6 +334,7 @@ export async function startContent(): Promise<void> {
       // The song's clock: on a play, pause or seek, the sweep is put on it now.
       onClock(c) {
         if (setClock(c)) render();
+        else aimLitTimer();
       },
       onAlive() {
         pageSeenAt ||= Date.now();
@@ -483,11 +484,22 @@ export async function startContent(): Promise<void> {
   let litDebug: Record<string, unknown> | null = null;
   /** The line last swept (dev kit). */
   let sweptLine: SweepLine | null = null;
-  /** The next line change by the song's clock. */
+  /** The next line change by the song's clock: when (song time), and its timer. */
   let litTimer: ReturnType<typeof setTimeout> | undefined;
+  let nextChangeAt: number | null = null;
+  /** Aims the timer at the next line change by the clock as now read (each reading is fresher). */
+  function aimLitTimer() {
+    clearTimeout(litTimer);
+    const now = clockMs(document);
+    if (nextChangeAt == null || now == null || !clockPlaying()) return;
+    litTimer = setTimeout(render, Math.max(0, nextChangeAt - now + 2));
+  }
 
+  /** Passes made (dev kit: how busy the page keeps us). */
+  let renders = 0;
   function render() {
     if (signal.aborted) return;
+    renders++;
     const st = store.status(lastView.song);
     const translating = settings.mode === 'translated' || settings.allLines;
     const caption = translating && st.translateError
@@ -513,12 +525,17 @@ export async function startContent(): Promise<void> {
     if (DEVKIT) litDebug = { nowMs: nowMs == null ? null : Math.round(nowMs), j: lit?.j ?? null, els: els.length, placed: place.filter((p) => p != null).length, first: place.find((p) => p != null) ?? null, at: Date.now(), looks: Object.keys(litLooks()).join(','), attrs: els.map((e, i) => e.getAttribute('data-sk-lit') ? `${i}${e.getAttribute('data-sk-lit')}` : '').filter(Boolean).join(' ') };
     if (!timed || !els.length) unlight(lastView.container ?? document);
     clearTimeout(litTimer);
+    nextChangeAt = null;
     if (timed && els.length && !looksKnown()) {
-      // Spotify's looks not all read yet (a line fading in or out): another pass soon.
+      // Spotify's classes not all learned yet: another pass soon.
       litTimer = setTimeout(render, 250);
-    } else if (nowMs != null && clockPlaying()) {
-      const next = starts[(lit?.j ?? -1) + 1];
-      if (next != null) litTimer = setTimeout(render, Math.max(10, next - LEAD_MS - nowMs + 5));
+    } else if (nowMs != null) {
+      // The next line start after the clock's time (not after the line lit: a line not on screen
+      // is lit as the one before it, whose next start has passed, and the timer would fire on
+      // and on: seen 2026-11-29 as Firefox freezing for seconds).
+      const next = starts.find((t) => t - LEAD_MS > nowMs);
+      if (next != null) nextChangeAt = next - LEAD_MS;
+      aimLitTimer();
     }
     // The word sweep on that line.
     // Only by the song's clock: without it (the song playing on another device, or not played
@@ -688,7 +705,7 @@ export async function startContent(): Promise<void> {
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),
-          sweep: { current: lastView.current?.index ?? null, line: sweptLine && { startMs: sweptLine.startMs, next: sweptLine.nextStartMs, words: sweptLine.words.length, text: sweptLine.text.slice(0, 20) }, swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState(), lit: litDebug },
+          sweep: { current: lastView.current?.index ?? null, line: sweptLine && { startMs: sweptLine.startMs, next: sweptLine.nextStartMs, words: sweptLine.words.length, text: sweptLine.text.slice(0, 20) }, swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState(), lit: litDebug, renders },
           songs: store.summary(),
         };
       },

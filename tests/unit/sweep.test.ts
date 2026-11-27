@@ -58,3 +58,22 @@ describe("the sweep by the song's clock", () => {
     now.mockRestore();
   });
 });
+
+describe('a clock that moves in steps (Firefox)', () => {
+  it('takes the freshest of its recent readings while playing on', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+    // True time: 10 000 ms at 100 000. Readings up to 40 ms old.
+    mod.setClock({ ms: 10_000, playing: true, rate: 1, at: 100_000 });
+    now.mockReturnValue(100_250);
+    expect(mod.setClock({ ms: 10_215, playing: true, rate: 1, at: 100_250 })).toBe(false);
+    now.mockReturnValue(100_500);
+    mod.setClock({ ms: 10_470, playing: true, rate: 1, at: 100_500 });
+    now.mockReturnValue(100_600);
+    expect(mod.clockMs()).toBe(10_600);
+    // A pause starts afresh.
+    mod.setClock({ ms: 10_600, playing: false, rate: 1, at: 100_600 });
+    mod.setClock({ ms: 10_590, playing: true, rate: 1, at: 100_600 });
+    expect(mod.clockMs()).toBe(10_590);
+    now.mockRestore();
+  });
+});
