@@ -185,11 +185,12 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
     labelChangedAt = now;
   }
   if (time !== shownTime) {
-    // The first look tells nothing about moving.
-    if (shownTime) {
+    // Playing: the time ticks on by one second. A seek (playing or paused) jumps it anywhere,
+    // and a pause sets it once more to where it stopped: neither is a sign of playing.
+    const ticked = seconds(time) - seconds(shownTime) === 1;
+    if (ticked) {
       timeMovedAt = now;
-      // Learned while the button has held still: on a pause, Spotify sets the time once more
-      // (to where it stopped) just as the button changes, which is no sign of playing.
+      // Learned while the button has held still (a pause changes both at once).
       if (now - labelChangedAt >= 1500) playingLabel = label;
     }
     shownTime = time;
@@ -206,6 +207,12 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
     syncToSong(doc, el, SEEK_MS);
   }
   recheck = setTimeout(() => pauseSweep(doc, el), 400);
+}
+
+/** "1:05" or "1:02:03" as seconds; NaN for anything else. */
+function seconds(t: string): number {
+  if (!/^\d+(:\d{1,2}){1,2}$/.test(t.trim())) return NaN;
+  return t.trim().split(':').reduce((n, part) => n * 60 + Number(part), 0);
 }
 
 /** What the pause watch knows (dev kit). */

@@ -19,6 +19,11 @@ describe('the sweep while paused', () => {
     time.textContent = '0:41';
     pauseSweep(document, line);
     expect(line.hasAttribute('data-sk-paused')).toBe(false);
+    // A seek while paused jumps the time: no sign of playing.
+    now.mockReturnValue(5500);
+    time.textContent = '1:30';
+    pauseSweep(document, line);
+    time.textContent = '0:41';
     // Paused again: still for more than 1.3 s.
     now.mockReturnValue(6500);
     vi.advanceTimersByTime(400);
@@ -30,12 +35,12 @@ describe('the sweep while paused', () => {
     time.textContent = '0:42';
     pauseSweep(document, line);
     now.mockReturnValue(9000);
-    time.textContent = '0:44';
+    time.textContent = '0:43';
     pauseSweep(document, line);
     expect(line.hasAttribute('data-sk-paused')).toBe(false);
     // Paused: the label changes, and Spotify sets the time once more as it does.
     button.setAttribute('aria-label', 'Play');
-    time.textContent = '0:45';
+    time.textContent = '0:44';
     now.mockReturnValue(9100);
     pauseSweep(document, line);
     expect(line.hasAttribute('data-sk-paused')).toBe(true);
