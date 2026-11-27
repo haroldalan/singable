@@ -51,6 +51,8 @@ let shownTime = '';
 let timeMovedAt = -Infinity;
 /** How long the time may stand still before the song counts as paused. */
 const STILL_MS = 1300;
+/** The fill this far from the song: a seek (the progress bar itself is up to a second off while playing). */
+const SEEK_MS = 1500;
 let recheck: ReturnType<typeof setTimeout> | undefined;
 /**
  * The play button's label while the time was seen moving (playing, in the page's language):
@@ -137,16 +139,20 @@ function masks(doc: Document, el: HTMLElement): Slot[] {
 /**
  * Puts the fill where the song is: on a pause or a resume, when Spotify's position is exact
  * (while playing it moves in one-second steps), so a paused line shows the same point however
- * it is shown again (the page reloaded, the lyrics reopened).
+ * it is shown again (the page reloaded, the lyrics reopened); and after a seek, when the fill
+ * is more than `onlyBeyondMs` from the song.
  */
-function syncToSong(doc: Document, el: HTMLElement): void {
+function syncToSong(doc: Document, el: HTMLElement, onlyBeyondMs = 0): void {
   const pos = songPosition(doc);
   const start = Number(el.dataset.skSweepStart);
   const anim = el.getAnimations?.().find((a) => (a as CSSAnimation).animationName === 'sk-sweep');
   if (pos == null || !Number.isFinite(start) || !anim?.effect) return;
   // The animation's active time is its current time less its (negative) delay.
   const delay = Number(anim.effect.getTiming().delay) || 0;
-  anim.currentTime = Math.max(0, pos - start + LEAD_MS) + delay;
+  const want = Math.max(0, pos - start + LEAD_MS);
+  const now = Number(anim.currentTime ?? 0) - delay;
+  if (onlyBeyondMs && Math.abs(want - now) <= onlyBeyondMs) return;
+  anim.currentTime = want + delay;
 }
 
 /**
@@ -194,6 +200,10 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
   if (paused !== el.hasAttribute('data-sk-paused')) {
     el.toggleAttribute('data-sk-paused', paused);
     syncToSong(doc, el);
+  } else if (!paused) {
+    // A seek: the song is somewhere else than the fill says (by more than the progress bar's
+    // one-second steps): the fill jumps there.
+    syncToSong(doc, el, SEEK_MS);
   }
   recheck = setTimeout(() => pauseSweep(doc, el), 400);
 }
