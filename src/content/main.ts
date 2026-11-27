@@ -436,42 +436,24 @@ export async function startContent(): Promise<void> {
   let swept: HTMLElement | null = null;
 
   /**
-   * The line being sung, for the sweep: the slot to sweep and its text, and its times in the
-   * lyrics the page gave (found by its text near its place in the list). The main line when it
-   * is the original or the romanized one; under a translation, the line sung along to beneath
-   * it: the romanized one when it is shown, else the original. None for unsynced lyrics or a line
-   * still waiting for its romanization.
+   * The line being sung, for the sweep (every part of it shown fills in): its times in the
+   * lyrics the page gave, found by its text near its place in the list. None for unsynced
+   * lyrics or a line still waiting for its romanization or translation.
    */
   function sweepLine(current: ViewState['current'], ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] } | undefined): SweepLine | null {
     if (!current || !ours?.times || !ours.lines) return null;
     const { el, index } = current;
     if (el.hasAttribute('data-sk-wait')) return null;
-    const big = el.getAttribute('data-sk-big');
-    const a = el.getAttribute('data-sk-a');
-    const romanized = a && lastView.song ? store.resolve(lastView.song, lineText(el))?.info.romanized : null;
-    // The slot drawn before Spotify's text holds the romanized line (not, on a copy put over
-    // Spotify's lines, a translation shown as the main line).
-    const romShown = !!a && a === romanized;
-    const originalShown = !el.hasAttribute('data-sk-hide');
-    let slot: 'a' | 'c';
-    if (big === 'a') {
-      if (!romShown) return null;
-      slot = 'a';
-    } else if (big === 'b') {
-      if (romShown) slot = 'a';
-      else if (originalShown) slot = 'c';
-      else return null;
-    } else slot = 'c';
-    const text = slot === 'a' ? a ?? '' : lineText(el);
+    const text = lineText(el);
     if (!/\p{L}/u.test(text)) return null;
     // Its place in the page's lyrics: the same text nearest its place in the list, else its place.
-    const own = normalizeLine(lineText(el));
+    const own = normalizeLine(text);
     let j = -1;
     ours.lines.forEach((l, i) => { if (normalizeLine(l) === own && (j < 0 || Math.abs(i - index) < Math.abs(j - index))) j = i; });
     if (j < 0) j = index;
     const startMs = ours.times[j];
     if (startMs == null) return null;
-    return { el, slot, text, startMs, nextStartMs: ours.times[j + 1] ?? null, ...(ours.words?.[j]?.length ? { words: ours.words[j] } : {}) };
+    return { el, text, startMs, nextStartMs: ours.times[j + 1] ?? null, ...(ours.words?.[j]?.length ? { words: ours.words[j] } : {}) };
   }
 
   function render() {
@@ -644,7 +626,7 @@ export async function startContent(): Promise<void> {
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),
-          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { slot: l.slot, startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState() },
+          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState() },
           songs: store.summary(),
         };
       },

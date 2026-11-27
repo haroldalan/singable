@@ -93,16 +93,16 @@ ${L} { overflow-anchor: none; }
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
 /* The word sweep on the line being sung (sweep.ts): one animation of --sk-p from 0 to 1 (how
-   much of the line is sung), which the mask on its main slot follows row by row; held while
+   much of the line is sung), which the mask on each part of it shown follows row by row; held while
    paused. A plain number: Firefox doesn't resolve a var() in a keyframe, so it can't be a length
    taken from one. */
 @property --sk-p { syntax: '<number>'; inherits: true; initial-value: 0; }
 @keyframes sk-sweep { from { --sk-p: 0; } to { --sk-p: 1; } }
 ${L}[data-sk-sweep] { animation: sk-sweep var(--sk-sweep-ms) var(--sk-sweep-ease) var(--sk-sweep-delay) both; }
 ${L}[data-sk-sweep][data-sk-paused] { animation-play-state: paused; }
-${L}[data-sk-sweep="a"]::before, ${L}[data-sk-sweep="c"] > * {
-  mask-image: var(--sk-sweep-img); mask-size: var(--sk-sweep-size); mask-position: var(--sk-sweep-pos); mask-repeat: no-repeat;
-}
+${L}[data-sk-sweep~="a"]::before { mask-image: var(--sk-sweep-img-a); mask-size: var(--sk-sweep-size-a); mask-position: var(--sk-sweep-pos-a); mask-repeat: no-repeat; }
+${L}[data-sk-sweep~="b"]::after { mask-image: var(--sk-sweep-img-b); mask-size: var(--sk-sweep-size-b); mask-position: var(--sk-sweep-pos-b); mask-repeat: no-repeat; }
+${L}[data-sk-sweep~="c"] > * { mask-image: var(--sk-sweep-img-c); mask-size: var(--sk-sweep-size-c); mask-position: var(--sk-sweep-pos-c); mask-repeat: no-repeat; }
 /* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). Above the
    clear strip Spotify keeps along the bottom of the lyrics view, which the footer sits under
    once the lyrics are scrolled to their end (it took the clicks, 2026-11-28). */
