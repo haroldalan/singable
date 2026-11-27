@@ -102,8 +102,41 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
     : sungFor(line.text, line.nextStartMs != null ? line.nextStartMs - line.startMs : 4000);
   el.style.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
   el.style.setProperty('--sk-sweep-ease', easing(line, durationMs));
-  el.style.setProperty('--sk-sweep-delay', `${-LEAD_MS}ms`);
+  // Already some way into the line (the page reloaded, the lyrics were reopened, the song was
+  // paused mid-line): the fill starts there, not at the line's start.
+  const at = songPosition(doc);
+  const into = at != null && at >= line.startMs && (line.nextStartMs == null || at < line.nextStartMs) ? at - line.startMs : 0;
+  el.style.setProperty('--sk-sweep-delay', `${-Math.round(into + LEAD_MS)}ms`);
+  el.dataset.skSweepStart = String(line.startMs);
   el.setAttribute(SWEEP_ATTR, swept.join(' '));
+}
+
+/**
+ * Puts the fill where the song is: on a pause or a resume, when Spotify's position is exact
+ * (while playing it moves in one-second steps), so a paused line shows the same point however
+ * it is shown again (the page reloaded, the lyrics reopened).
+ */
+function syncToSong(doc: Document, el: HTMLElement): void {
+  const pos = songPosition(doc);
+  const start = Number(el.dataset.skSweepStart);
+  const anim = el.getAnimations?.().find((a) => (a as CSSAnimation).animationName === 'sk-sweep');
+  if (pos == null || !Number.isFinite(start) || !anim?.effect) return;
+  // The animation's active time is its current time less its (negative) delay.
+  const delay = Number(anim.effect.getTiming().delay) || 0;
+  anim.currentTime = Math.max(0, pos - start + LEAD_MS) + delay;
+}
+
+/**
+ * Where the song is, in ms: Spotify's progress bar draws it as a share of the song's length (a
+ * custom property with many decimals), on a range input whose max is the length. Its value
+ * itself is rounded to 5 s steps; its text, to seconds. null when it can't be read.
+ */
+function songPosition(doc: Document): number | null {
+  const bar = doc.querySelector('[data-testid="playback-progressbar"]');
+  const max = Number(bar?.querySelector('input[type="range"]')?.getAttribute('max'));
+  const drawn = bar?.querySelector<HTMLElement>('[style*="--progress-bar-transform"]')?.style.getPropertyValue('--progress-bar-transform');
+  const share = parseFloat(drawn ?? '');
+  return Number.isFinite(max) && max > 0 && Number.isFinite(share) ? (share / 100) * max : null;
 }
 
 /**
@@ -135,7 +168,10 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
   if (!el?.isConnected || !el.hasAttribute(SWEEP_ATTR)) return;
   // The button, once its playing label is known (at once, both ways); until then, the time.
   const paused = playingLabel != null ? label !== playingLabel : now - timeMovedAt >= STILL_MS;
-  el.toggleAttribute('data-sk-paused', paused);
+  if (paused !== el.hasAttribute('data-sk-paused')) {
+    el.toggleAttribute('data-sk-paused', paused);
+    syncToSong(doc, el);
+  }
   recheck = setTimeout(() => pauseSweep(doc, el), 400);
 }
 
@@ -145,6 +181,7 @@ export const pauseState = () => ({ shownTime, sinceMovedMs: Math.round(performan
 export function clearSweep(el: HTMLElement): void {
   el.removeAttribute(SWEEP_ATTR);
   el.removeAttribute('data-sk-paused');
+  delete el.dataset.skSweepStart;
   for (const p of ['img-a', 'size-a', 'pos-a', 'img-b', 'size-b', 'pos-b', 'img-c', 'size-c', 'pos-c', 'ms', 'ease', 'delay']) el.style.removeProperty(`--sk-sweep-${p}`);
 }
 
