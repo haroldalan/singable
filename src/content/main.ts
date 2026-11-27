@@ -5,9 +5,10 @@ import type { FoundLyrics, LyricsCredit, Mode, TimedWord, TrackMeta } from '../s
 import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
-import { STYLE, viewScroller } from './decorate';
+import { STYLE, lineText, viewScroller } from './decorate';
+import { pauseSweep, sweep, type SweepLine } from './sweep';
 import { ALL_MODES, plainSong, switchFor } from './modes';
-import { LineStore, type Song } from './lineStore';
+import { LineStore, normalizeLine, type Song } from './lineStore';
 import { Pill, type Notice } from './pill';
 import { View, type ViewState } from './view';
 import { DEVKIT } from '../devkit/protocol';
@@ -319,6 +320,12 @@ export async function startContent(): Promise<void> {
   style.dataset.skBuild = BUILD;
   style.textContent = STYLE;
   (document.head ?? document.documentElement).append(style);
+  // The animated lengths our stylesheet declares with @property: Firefox may not take that from
+  // an added stylesheet (Better Lyrics found), so they are registered here too (the second
+  // registration of a name throws, harmlessly).
+  for (const [name, syntax, initialValue] of [['--sk-x', '<length>', '0px'], ['--sk-dim', '<number>', '1']]) {
+    try { CSS.registerProperty({ name, syntax, inherits: name === '--sk-x', initialValue }); } catch { /* registered already */ }
+  }
 
   const view = new View(store, settings);
   let lastView: ViewState = { lineCount: 0, anchor: null, container: null, song: null };
@@ -425,6 +432,32 @@ export async function startContent(): Promise<void> {
     return { key: meta.id, caption: mine?.caption || said, actions: mine?.caption ? [search, { ...add, primary: true }] : [{ ...search, primary: true }, add] };
   }
 
+  /** The line the word sweep is on. */
+  let swept: HTMLElement | null = null;
+
+  /**
+   * The line being sung, for the sweep: its main slot and text, and its times in the lyrics the
+   * page gave (found by its text near its place in the list). None for unsynced lyrics, a
+   * translation shown as the main line, or a line still waiting for its romanization.
+   */
+  function sweepLine(current: ViewState['current'], ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] } | undefined): SweepLine | null {
+    if (!current || !ours?.times || !ours.lines) return null;
+    const { el, index } = current;
+    const big = el.getAttribute('data-sk-big');
+    if (big === 'b' || el.hasAttribute('data-sk-wait')) return null;
+    const slot = big === 'a' ? 'a' : 'c';
+    const text = slot === 'a' ? el.getAttribute('data-sk-a') ?? '' : lineText(el);
+    if (!/\p{L}/u.test(text)) return null;
+    // Its place in the page's lyrics: the same text nearest its place in the list, else its place.
+    const own = normalizeLine(lineText(el));
+    let j = -1;
+    ours.lines.forEach((l, i) => { if (normalizeLine(l) === own && (j < 0 || Math.abs(i - index) < Math.abs(j - index))) j = i; });
+    if (j < 0) j = index;
+    const startMs = ours.times[j];
+    if (startMs == null) return null;
+    return { el, slot, text, startMs, nextStartMs: ours.times[j + 1] ?? null, ...(ours.words?.[j]?.length ? { words: ours.words[j] } : {}) };
+  }
+
   function render() {
     if (signal.aborted) return;
     const st = store.status(lastView.song);
@@ -438,6 +471,11 @@ export async function startContent(): Promise<void> {
     const playing = currentMeta();
     const ours = playing ? kinds.get(playing.id) : undefined;
     linkCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
+    // The word sweep on the line being sung.
+    const line = onLyrics ? sweepLine(lastView.current, ours) : null;
+    sweep(document, line, swept);
+    swept = line?.el ?? null;
+    pauseSweep(document, swept);
     pill.update({
       mode: sw?.mode ?? settings.mode,
       modes: sw?.modes ?? ALL_MODES,
@@ -589,6 +627,7 @@ export async function startContent(): Promise<void> {
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),
+          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { slot: l.slot, startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null },
           songs: store.summary(),
         };
       },

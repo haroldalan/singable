@@ -92,6 +92,15 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
+/* The word sweep on the line being sung (sweep.ts): one animation of --sk-x from the line's
+   start to its end, which the mask on its main slot follows row by row; held while paused. */
+@property --sk-x { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@keyframes sk-sweep { from { --sk-x: 0px; } to { --sk-x: var(--sk-sweep-len); } }
+${L}[data-sk-sweep] { animation: sk-sweep var(--sk-sweep-ms) var(--sk-sweep-ease) var(--sk-sweep-delay) both; }
+${L}[data-sk-sweep][data-sk-paused] { animation-play-state: paused; }
+${L}[data-sk-sweep="a"]::before, ${L}[data-sk-sweep="c"] > * {
+  mask-image: var(--sk-sweep-img); mask-size: var(--sk-sweep-size); mask-position: var(--sk-sweep-pos); mask-repeat: no-repeat;
+}
 /* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). Above the
    clear strip Spotify keeps along the bottom of the lyrics view, which the footer sits under
    once the lyrics are scrolled to their end (it took the clicks, 2026-11-28). */
@@ -211,7 +220,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-cut'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-cut', 'data-sk-sweep', 'data-sk-paused'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

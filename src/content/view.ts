@@ -36,6 +36,8 @@ export interface ViewState {
   container: Element | null;
   /** The song of the visible lyrics list, when known. */
   song: Song | null;
+  /** The line being sung in that list, and its place in it. */
+  current?: { el: HTMLElement; index: number } | null;
 }
 
 /** Spotify's small lyrics card in the Now Playing sidebar: a preview, never the lyrics view. */
@@ -68,10 +70,12 @@ export class View {
     this.settings = settings;
     const win = doc.defaultView ?? window;
     this.observer = new win.MutationObserver((records) => {
-      // Our own attribute writes trigger nothing (attributes aren't observed), except
-      // Spotify's media switch, which says whether the view shows lyrics.
+      // Our own attribute writes trigger nothing (only these attributes are observed):
+      // Spotify's media switch, which says whether the view shows lyrics, and a lyric line's
+      // class, which Spotify changes as the song reaches the line (it keeps the element).
       for (const r of records) {
         if (r.type === 'characterData' || r.addedNodes.length || r.attributeName === 'aria-checked') return this.schedule();
+        if (r.attributeName === 'class' && (r.target as Element).matches?.(LINE_SELECTOR)) return this.schedule();
       }
     });
     if (typeof win.ResizeObserver === 'function') this.resizeObserver = new win.ResizeObserver(this.onResize);
@@ -80,7 +84,7 @@ export class View {
 
   start() {
     this.stopped = false;
-    this.observer.observe(this.doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-checked'] });
+    this.observer.observe(this.doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-checked', 'class'] });
     (this.doc.defaultView ?? window).addEventListener('resize', this.onResize);
     this.doc.addEventListener('transitionend', this.onFade, true);
     this.schedule();
@@ -175,7 +179,7 @@ export class View {
     const sung = main ? currentLine(main.els) : null;
     this.store.playing(main?.song ?? null, main && sung ? main.els.indexOf(sung) : null);
     const spot = !this.wantAnchor ? null : main ? this.anchorFor(main.line) : this.emptyViewAnchor();
-    for (const fn of this.listeners) fn({ lineCount, anchor: spot?.anchor ?? null, container: spot?.container ?? null, song: main?.song ?? null });
+    for (const fn of this.listeners) fn({ lineCount, anchor: spot?.anchor ?? null, container: spot?.container ?? null, song: main?.song ?? null, current: main && sung ? { el: sung as HTMLElement, index: main.els.indexOf(sung) } : null });
   }
 
   /**
