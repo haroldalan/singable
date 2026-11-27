@@ -36,12 +36,16 @@
     "description": "Mode: the lyrics translated."
   },
   "keysHint": {
-    "message": "Tekan O, R, atau T di lirik",
-    "description": "Under the modes."
+    "message": "O (Asli), R, T di lirik",
+    "description": "Under the modes: the keys that pick the main line while the lyrics are on screen (a link to the browser's shortcuts follows). The letters are those of the English mode names: say which mode each is where they differ."
   },
-  "shortcutsLink": {
-    "message": "Pintasan Alt+Shift",
-    "description": "Link to the browser's shortcut settings."
+  "keysAnywhere": {
+    "message": "{1} di mana pun",
+    "description": "After the keys hint, a link: the browser shortcuts assigned to the three modes. {1}: such as Alt+Shift+O/R/T."
+  },
+  "setShortcuts": {
+    "message": "Atur pintasan",
+    "description": "After the keys hint, a link to the browser's shortcut settings, when no shortcut is assigned."
   },
   "shortcutsTitle": {
     "message": "Membuka pengaturan pintasan browser",
@@ -54,6 +58,10 @@
   "searchLanguages": {
     "message": "Cari bahasa",
     "description": "Placeholder of the language search."
+  },
+  "langYours": {
+    "message": "Bahasamu",
+    "description": "Group at the top of the language list: the browser's languages and the ones chosen lately."
   },
   "langCommon": {
     "message": "Umum",
@@ -72,8 +80,8 @@
     "description": "Switch."
   },
   "aiDesc": {
-    "message": "Lebih alami, dari server Singable",
-    "description": "Under the AI switch."
+    "message": "Lebih alami. Lirik dikirim ke server Singable. Mati: hanya Google Terjemahan.",
+    "description": "Under the AI switch: what it does on and off, and where the lines go."
   },
   "aiNotInto": {
     "message": "Belum menerjemahkan ke {1}: memakai Google.",
@@ -88,8 +96,8 @@
     "description": "Switch."
   },
   "twoDesc": {
-    "message": "Lirik asli di bawah baris utama",
-    "description": "Under the Two lines switch."
+    "message": "Lirik asli di bawah Romanisasi/Terjemahan",
+    "description": "Under the Two lines switch: in Romanized and Translated modes, the original lyrics beneath the main line (Original mode shows Spotify's lyrics as they are)."
   },
   "twoIncluded": {
     "message": "Sudah termasuk dalam tiga baris",
@@ -104,8 +112,8 @@
     "description": "Under the All three lines switch."
   },
   "showSwitcher": {
-    "message": "Tampilkan pengalih",
-    "description": "Switch."
+    "message": "Tampilkan tombol mode",
+    "description": "Switch: the small control on the lyrics that picks the main line."
   },
   "pillDesc": {
     "message": "Pilih baris utama di lirik",
@@ -131,9 +139,17 @@
     "message": "Lirik, romanisasi, dan terjemahan yang tersimpan",
     "description": "Tooltip."
   },
-  "clickAgain": {
-    "message": "Klik lagi",
-    "description": "The button asks for a second click."
+  "clearConfirm": {
+    "message": "Hapus lirik dan terjemahan yang tersimpan? Semuanya akan diambil lagi saat diperlukan.",
+    "description": "Question before the cache is cleared."
+  },
+  "clear": {
+    "message": "Hapus",
+    "description": "Button: clears the cache."
+  },
+  "cacheEmpty": {
+    "message": "kosong",
+    "description": "Size of a cache with nothing in it."
   },
   "cleared": {
     "message": "Terhapus",
@@ -163,11 +179,15 @@
     "description": "Button."
   },
   "starTitle": {
-    "message": "Beri bintang proyek ini di GitHub",
-    "description": "Link to the repository."
+    "message": "Beri bintang di GitHub",
+    "description": "Footer link to the repository, beside a star."
+  },
+  "privacy": {
+    "message": "Privasi",
+    "description": "Footer link to the privacy policy."
   },
   "madeBy": {
-    "message": "Dibuat dengan ❤️ oleh Harold Alan",
+    "message": "Dibuat dengan ♥︎ oleh Harold Alan",
     "description": "Footer."
   },
   "openingSpotify": {
@@ -183,8 +203,12 @@
     "description": "Status."
   },
   "working": {
-    "message": "Berjalan",
+    "message": "Aktif",
     "description": "Status: all is well."
+  },
+  "workingDot": {
+    "message": "Aktif di tab Spotify ini",
+    "description": "Tooltip and screen-reader name of the green dot by the song playing."
   },
   "pausedUntil": {
     "message": "Terjemahan dijeda sampai {1}",
@@ -224,7 +248,7 @@
   },
   "oursAgainAfterReload": {
     "message": "Lirik dari Singable tampil lagi setelah dimuat ulang",
-    "description": "Note."
+    "description": "Note: the song was sent back to Singable's lyrics."
   },
   "showingSpotifys": {
     "message": "Menampilkan lirik dari Spotify untuk lagu ini.",
@@ -266,17 +290,41 @@
     "message": "Aksara asli dipulihkan, dari {1}.",
     "description": "{1}: a source."
   },
+  "spotifysLyrics": {
+    "message": "Lirik dari Spotify.",
+    "description": "Note in the song row: the lyrics on screen are Spotify's own."
+  },
+  "translatedByAi": {
+    "message": "Terjemahan: AI.",
+    "description": "Note in the song row, after where the lyrics are from."
+  },
+  "translatedByGoogle": {
+    "message": "Terjemahan: Google Terjemahan.",
+    "description": "Note in the song row, after where the lyrics are from."
+  },
+  "translatedByBoth": {
+    "message": "Terjemahan: Google, lalu AI.",
+    "description": "Note in the song row: lines already sung kept Google's translation, the rest are the AI's."
+  },
   "wrongLyrics": {
-    "message": "Lirik salah?",
-    "description": "Link: send the song back to Spotify's lyrics."
+    "message": "Bukan lirik lagu ini?",
+    "description": "Link after where the lyrics are from: for lyrics of another song, or wrong words (not a wrong romanization); sends the song back to Spotify's lyrics."
+  },
+  "wrongLyricsTitle": {
+    "message": "Tampilkan lirik dari Spotify untuk lagu ini",
+    "description": "Tooltip of that link."
   },
   "alreadyIn": {
-    "message": "Sudah dalam {1}: ditampilkan apa adanya.",
+    "message": "Lirik sudah dalam bahasa {1}: ditampilkan apa adanya.",
     "description": "{1}: a language name."
   },
   "alreadyLatin": {
     "message": "Sudah dalam huruf Latin: tidak perlu romanisasi.",
     "description": "Note."
+  },
+  "inLatinLetters": {
+    "message": "Dalam huruf Latin: aksara {1} tidak ditemukan.",
+    "description": "Note: the lyrics are in Latin (English) letters, and the song's own script wasn't found. {1}: a language name, such as Tamil."
   },
   "openLyricsHint": {
     "message": "Buka liriknya dengan tombol Lirik di Spotify.",
@@ -287,12 +335,12 @@
     "description": "Label for screen readers."
   },
   "addLyricsLrclib": {
-    "message": "Tambahkan lirik sendiri",
-    "description": "Button."
+    "message": "Tambahkan liriknya ke LRCLIB (membuka tab baru)",
+    "description": "Button on the no-lyrics notice: opens LRCLIB, the free lyrics library the extension searches, in a new tab, to add this song's lyrics."
   },
   "addedSearchAgain": {
-    "message": "Sudah ditambahkan? Cari lagi untuk menampilkannya.",
-    "description": "Note."
+    "message": "Sudah menambahkannya di tab LRCLIB? Cari lagi untuk menampilkannya.",
+    "description": "Note after the LRCLIB tab was opened."
   },
   "spotifyInstrumental": {
     "message": "Spotify mencatat lagu ini sebagai instrumental.",

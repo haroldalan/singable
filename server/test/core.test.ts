@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Submitted } from '../src/backlog';
 import { LIMITS, askOrder, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
-import { deepseek, readTranslations } from '../src/deepseek';
+import { deepseek, readTranslations, systemPrompt } from '../src/deepseek';
 import { configFrom, type Env } from '../src/env';
 import { inTargetLanguage } from '../src/languages';
 import { REQUESTS_EVENT, REQUEST_SAMPLE, handle, originAllowed, type Edge } from '../src/http';
@@ -143,6 +143,8 @@ describe('one song through the AI', () => {
     expect(inTargetLanguage(['Рекла си заувек', 'Давно ћу отићи', 'трећи ред'], lines, 'sr')).toBe(true);
     // A line kept in Latin letters (a name, a hook) says nothing; most of a song kept that way is fine.
     expect(inTargetLanguage(['line one', 'line two', 'மூன்றாம் வரி'], lines, 'ta')).toBe(true);
+    // English words a fan keeps inside a translated line (the prompt asks for that) are fine too.
+    expect(inTargetLanguage(['baby என்னோடு நட', 'இன்று இரவு my girl'], ['baby 나랑 같이 걸어', '오늘 밤 my girl'], 'ta')).toBe(true);
     // A line kept in another script is not a translation: Chinese lines given back for Korean.
     const chinese = ['你走了以后', '城市变得很安静', '我还在老地方等'];
     expect(inTargetLanguage(chinese, chinese, 'ko')).toBe(false);
@@ -201,6 +203,20 @@ describe('the AI client', () => {
     expect(readTranslations('{"translations":["a","b"]}')).toEqual(['a', 'b']);
     expect(readTranslations('```json\n{"translations":["a"]}\n```')).toEqual(['a']);
     expect(readTranslations('Sure! Here you go')).toEqual([]);
+  });
+
+  it('asks for the words of a song in that language, not of a notice', () => {
+    const p = systemPrompt('id');
+    expect(p).toMatch(/into Indonesian/);
+    // One register, as a song would have it: the familiar "you" and "I", kept all through the song.
+    expect(p).toMatch(/song in Indonesian would/);
+    expect(p).toMatch(/familiar "you" and "I"/);
+    expect(p).toMatch(/all through the song/);
+    expect(p).toMatch(/full stop only if its line ends with one/);
+    expect(p).toMatch(/stay in English/);
+    expect(p).toMatch(/never add one/);
+    // Sent with every song: it stays short.
+    expect(p.length).toBeLessThan(1700);
   });
 
   it('asks without thinking, with the lines as data, and tells busy from broken', async () => {

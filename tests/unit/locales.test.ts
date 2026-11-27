@@ -32,6 +32,7 @@ describe('locales', () => {
   it('fall back to English, with substitutions, where the browser has no i18n', () => {
     expect(t('mainLine')).toBe('Main line');
     expect(t('alreadyIn', 'English')).toBe('Already in English: shown as it is.');
+    expect(t('inLatinLetters', 'Tamil')).toBe('In English letters: the Tamil script wasn’t found.');
     expect(t('storageInfo', '2 KB', '1.2 MB')).toBe('Settings 2 KB · Cache 1.2 MB');
   });
 });

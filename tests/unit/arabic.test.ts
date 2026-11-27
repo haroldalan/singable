@@ -74,6 +74,6 @@ describe('romanizeArabic', () => {
       google: async () => null,
       arabic: async (p) => p.map(() => 'alearabia'),
     });
-    expect(out).toEqual({ lines: ['so alearabia of'], complete: true });
+    expect(out).toEqual({ lines: ["so al'arabia of"], complete: true });
   });
 });

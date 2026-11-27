@@ -86,6 +86,28 @@ describe('the switcher as a radio group', () => {
     expect(latin.picked).toEqual(['translated']);
   });
 
+  it('keeps its arrow keys from Spotify\'s own listener, which seeks the song', () => {
+    const { radios, picked, pill } = setup();
+    const ours = (e: KeyboardEvent) => void pill.takeKey(e);
+    const spotifys: string[] = [];
+    const seek = (e: KeyboardEvent) => spotifys.push(e.key);
+    window.addEventListener('keydown', ours, true); // main.ts adds it at document_start, first
+    window.addEventListener('keydown', seek, true);
+    try {
+      radios[1].focus();
+      radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+      expect(picked).toEqual(['translated']);
+      expect(spotifys).toEqual([]);
+      // Any other key, and the arrow keys anywhere else, are Spotify's as before.
+      radios[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, composed: true }));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect(spotifys).toEqual(['r', 'ArrowRight']);
+    } finally {
+      window.removeEventListener('keydown', ours, true);
+      window.removeEventListener('keydown', seek, true);
+    }
+  });
+
   it('leaves other keys, and clicks, as they were', () => {
     const { radios, picked, key } = setup();
     expect(key(radios[1], 'r')).toBe(true); // not cancelled: the page's O / R / T still hear it

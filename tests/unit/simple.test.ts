@@ -15,6 +15,12 @@ describe('the switcher offers what changes something', () => {
   it('every mode for a song in another script', () => {
     expect(switchFor(song(['보고 싶다'], 'ko'), s())).toEqual({ modes: ['original', 'romanized', 'translated'], mode: 'romanized' });
   });
+  it('Original and Romanized for a song in another script already in the language translations go into', () => {
+    expect(switchFor(song(['நீ என் கனவு'], 'ta'), s({ targetLang: 'ta' }))).toEqual({ modes: ['original', 'romanized'], mode: 'romanized' });
+    expect(switchFor(song(['நீ என் கனவு'], 'ta'), s({ targetLang: 'ta', mode: 'translated' }))?.mode).toBe('romanized');
+    // Unknown language: every mode, as before.
+    expect(switchFor(song(['நீ என் கனவு'], null), s({ targetLang: 'ta' }))?.modes).toEqual(['original', 'romanized', 'translated']);
+  });
   it('Original and Translated for a Latin-script song in another language, Original in effect', () => {
     expect(switchFor(song(['te quiero tanto'], 'es'), s())).toEqual({ modes: ['original', 'translated'], mode: 'original' });
     expect(switchFor(song(['te quiero tanto'], 'es'), s({ mode: 'translated' }))?.mode).toBe('translated');

@@ -7,6 +7,7 @@ import { cacheGet, cacheSet, once } from '../cache';
 import { RateLimited, googleLines, type GoogleResult } from './google';
 import { GOOGLE_PREFERRED, romanizeLinesDetailed } from './romanize';
 import { arabicSource, forGoogle } from './arabic';
+import { isCantonese } from './chinese';
 import { expectedScript, lineHas, songScript } from '../../shared/scripts';
 import { isEnglishLine } from '../../shared/english';
 
@@ -31,7 +32,7 @@ export interface ProcessRequest {
  *    where it can't be asked ("al-arbiya", not "laarby@").
  * 10: Japanese demonstratives in kanji the dictionary splits: 其処 "soko" (not "其 sho"), 其れ, 此れ, 此の.
  */
-export const ROMANIZER_VERSION = 10;
+export const ROMANIZER_VERSION = 11;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 
@@ -70,7 +71,9 @@ export async function processLines(req: ProcessRequest): Promise<Processed> {
   const key = hash(lines.join('\n'));
   // The script (decided with the language: kanji-only lines are Japanese in a Japanese song)
   // is part of the key, so a song first seen without its language can't keep the wrong reading.
-  const rmKey = `rm${ROMANIZER_VERSION}:${script}:${key}`;
+  // A Cantonese song is told apart from a Mandarin one by its language as well as its lines.
+  const reading = script === 'Hani' && isCantonese(lines, req.language) ? 'Hani-yue' : script;
+  const rmKey = `rm${ROMANIZER_VERSION}:${reading}:${key}`;
   const trKey = req.translateTo ? `tr:${req.translateTo}:${key}` : null;
 
   // Already in the target language (Spotify's or the track's tag agrees with the script):
@@ -124,6 +127,13 @@ export async function processLines(req: ProcessRequest): Promise<Processed> {
               out.forEach((v, k) => { if (v === undefined) out[k] = more.romanized[q++] ?? null; });
             }
             return out as (string | null)[];
+          },
+          language: req.language,
+          // Cantonese: Google's Jyutping, asked for from Cantonese (chinese.ts).
+          cantonese: async (subset) => {
+            const res = await googleLines(subset, req.translateTo ?? 'en', true, fetch, { translation: false, source: 'yue' });
+            if (res.romanizationLost) throw new Error("Google's romanization couldn't be put back line by line");
+            return res.romanized;
           },
           arabic: async (pieces) => {
             const source = arabicSource(req.language, pieces);

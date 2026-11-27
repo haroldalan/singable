@@ -93,7 +93,7 @@ describe('Japanese: words, not morphemes', () => {
     expect(romanizeJapaneseTokens(tok([
       ['「', '記号', '括弧開', '「'], ['好き', '名詞', '形容動詞語幹', '好き', 'スキ'], ['」', '記号', '括弧閉', '」'],
       ['Baby', '名詞', '固有名詞', '*'], [' ', '記号', '空白', '*'], ['どこ', '名詞', '代名詞', 'どこ', 'ドコ'], ['？', '記号', '一般', '？'],
-    ]))).toBe('"suki" Baby doko?');
+    ]))).toBe('\u201Csuki\u201D Baby doko?');
   });
 
   it('reads demonstratives written in kanji: soko, sore, kore, kono', () => {

@@ -76,7 +76,7 @@ describe('Indic romanization', () => {
     expect(hi('हाँ')).toBe('haan');
   });
   it('converts Malayalam final consonants', () => {
-    expect(romanizeIndic('ഞാൻ നിന്നെ', 'Mlym')).toBe('njan ninne');
+    expect(romanizeIndic('ഞാൻ നിന്നെ', 'Mlym')).toBe('njaan ninne');
     expect(romanizeIndic('അവൾ', 'Mlym')).toBe('aval');
     expect(romanizeIndic('ഇവർ', 'Mlym')).toBe('ivar');
   });
@@ -183,7 +183,7 @@ describe('romanization by script run', () => {
 
   it('romanizes each script with its own engine in one line: a Devanagari phrase inside a Tamil line', async () => {
     const [out] = await romanizeLines(['நான் வந்தேன் चल, तू'], 'Taml', noGoogle);
-    expect(out).toMatch(/^naan vandhaen chal, tu$/);
+    expect(out).toMatch(/^naan vandhen chal, tu$/);
   });
 
   it('keeps Latin words as written (an engine that lowercases them is corrected)', async () => {

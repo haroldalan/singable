@@ -14,7 +14,7 @@ export const LANGUAGES: [string, string][] = [
   ['mk', 'Macedonian'], ['mai', 'Maithili'], ['mg', 'Malagasy'], ['ms', 'Malay'], ['ml', 'Malayalam'], ['mt', 'Maltese'], ['mi', 'Maori'],
   ['mr', 'Marathi'], ['mni-Mtei', 'Meiteilon (Manipuri)'], ['lus', 'Mizo'], ['mn', 'Mongolian'], ['my', 'Myanmar (Burmese)'], ['ne', 'Nepali'],
   ['no', 'Norwegian'], ['ny', 'Nyanja (Chichewa)'], ['or', 'Odia (Oriya)'], ['om', 'Oromo'], ['ps', 'Pashto'], ['fa', 'Persian'],
-  ['pl', 'Polish'], ['pt', 'Portuguese'], ['pa', 'Punjabi'], ['qu', 'Quechua'], ['ro', 'Romanian'], ['ru', 'Russian'], ['sm', 'Samoan'],
+  ['pl', 'Polish'], ['pt', 'Portuguese (Brazil)'], ['pa', 'Punjabi'], ['qu', 'Quechua'], ['ro', 'Romanian'], ['ru', 'Russian'], ['sm', 'Samoan'],
   ['sa', 'Sanskrit'], ['gd', 'Scots Gaelic'], ['nso', 'Sepedi'], ['sr', 'Serbian'], ['st', 'Sesotho'], ['sn', 'Shona'], ['sd', 'Sindhi'],
   ['si', 'Sinhala'], ['sk', 'Slovak'], ['sl', 'Slovenian'], ['so', 'Somali'], ['es', 'Spanish'], ['su', 'Sundanese'], ['sw', 'Swahili'],
   ['sv', 'Swedish'], ['tl', 'Tagalog'], ['tg', 'Tajik'], ['ta', 'Tamil'], ['tt', 'Tatar'], ['te', 'Telugu'], ['th', 'Thai'], ['ti', 'Tigrinya'],
@@ -34,4 +34,28 @@ export function rankByQuery<T extends [string, string]>(langs: T[], query: strin
     return n.split(/[\s(),-]+/).some((w) => w.startsWith(query)) ? 1 : 2;
   };
   return langs.map((l, i) => [l, i] as const).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([l]) => l);
+}
+
+/**
+ * A Google Translate code as Intl knows it: Google's "iw" and "jw" are Hebrew's and Javanese's
+ * old codes, its "pt" is Brazilian Portuguese, and its two Chinese are the two scripts.
+ */
+export function intlCode(code: string): string {
+  return ({ iw: 'he', jw: 'jv', pt: 'pt-BR', 'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant', 'mni-Mtei': 'mni' } as Record<string, string>)[code] ?? code;
+}
+
+/**
+ * A language's name in that language ("தமிழ்" for Tamil, "Português (Brasil)"), or null where
+ * Intl doesn't know it (or knows it only by its code).
+ */
+export function nativeName(code: string): string | null {
+  if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return null;
+  const tag = intlCode(code);
+  try {
+    const n = new Intl.DisplayNames([tag], { type: 'language' }).of(tag);
+    if (!n || n.toLowerCase() === tag.toLowerCase() || n.toLowerCase() === code.toLowerCase()) return null;
+    return n.charAt(0).toLocaleUpperCase(tag) + n.slice(1);
+  } catch {
+    return null;
+  }
 }

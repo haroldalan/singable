@@ -14,6 +14,8 @@ import { serveDevkit, toBackground } from '../devkit/content';
 import { hash } from '../shared/hash';
 import { t } from '../shared/i18n';
 import { colourSource, watchSongColours } from './colours';
+import { expectedScript } from '../shared/scripts';
+import { isEnglishLine } from '../shared/english';
 
 /**
  * A reload Spotify needs before it shows a change: lyrics found by Search again, or the
@@ -38,8 +40,16 @@ export interface PageStatus {
     ours: { kind: Exclude<LyricsKind, 'spotify'>; source: string } | null;
     /** The listener sent this song back to Spotify ("Wrong lyrics?"). */
     spotifyOnly: boolean;
-    /** Lyrics the extension leaves as they are (see plainSong); null when it changes them or doesn't know yet. */
-    plain: 'latin' | 'same' | null;
+    /**
+     * Lyrics the extension leaves as they are (see plainSong); null when it changes them or
+     * doesn't know yet. 'romanized': in Latin letters though the song's language is written in
+     * another script (its original script wasn't found), whatever plainSong says.
+     */
+    plain: 'latin' | 'same' | 'romanized' | null;
+    /** The song's language, as far as is known (the popup romanizes its title with it). */
+    language: string | null;
+    /** Who translated the lines shown for the target language: the AI, Google, Google then the AI, or none yet. */
+    translator: 'ai' | 'google' | 'both' | null;
   } | null;
   /** Lyrics found, or a choice made, that Spotify shows after a reload. */
   reload: ReloadOffer;
@@ -48,6 +58,29 @@ export interface PageStatus {
   /** Last time lyrics went past (ms), 0 when never. */
   lyricsSeenAt: number;
   linesOnScreen: number;
+}
+
+/**
+ * The popup's word on lyrics shown as they are (PageStatus.current.plain). Lyrics in Latin
+ * letters for a song whose language has a script of its own (Tamil, Korean) are a romanized
+ * copy whose original script wasn't found: never "already in Tamil". The song's language is
+ * the lyrics' own, failing that the track's; lines that read as English are English, whatever
+ * the tag says.
+ */
+export function plainStatus(song: Song, meta: TrackMeta, targetLang: string): 'latin' | 'same' | 'romanized' | null {
+  const plain = plainSong(song, targetLang);
+  if (!plain) return null;
+  const worded = song.lines.filter((l) => /\p{L}/u.test(l));
+  const english = worded.filter(isEnglishLine).length >= worded.length * 0.6;
+  const script = english ? null : expectedScript(song.language ? [song.language] : meta.languages);
+  return script ? 'romanized' : plain;
+}
+
+/** Who translated the lines on screen for the target language (lineStore's resolve: the AI's over Google's). */
+export function translatorOf(song: Song, s: { targetLang: string; aiTranslations: boolean }): 'ai' | 'google' | 'both' | null {
+  const t = s.targetLang;
+  if (s.aiTranslations && song.ai[t]) return (song.aiFrom?.[t] ?? 0) > 0 && song.translated[t] ? 'both' : 'ai';
+  return song.translated[t] ? 'google' : null;
 }
 
 /** Popup → page requests. */
@@ -113,6 +146,10 @@ export async function startContent(): Promise<void> {
   document.dispatchEvent(new CustomEvent(TAKEOVER));
   const life = new AbortController();
   const { signal } = life;
+  // Before Spotify's own listeners (this runs at document_start): the switcher's arrow keys are
+  // its own, never Spotify's seeking too.
+  let pillKeys: Pill | null = null;
+  window.addEventListener('keydown', (e) => void pillKeys?.takeKey(e), { capture: true, signal });
   // A newer copy may announce itself while this one still loads its settings: it must be heard.
   let takenOver = false;
   document.addEventListener(TAKEOVER, () => { takenOver = true; }, { once: true });
@@ -248,7 +285,10 @@ export async function startContent(): Promise<void> {
         // main line, not Spotify's romanized lines.
         // Spotify's romanized lines, drawn while their original script is still being looked for:
         // not translated until that search answers.
-        remember(l.id, store.addSong(l.lines, l.language, (l.kind ?? 'spotify') === 'spotify' ? restoring.get(l.id) : undefined));
+        // A restored copy that matches Spotify's lines one for one keeps them alongside (their
+        // English words stay English in our romanization).
+        if (l.kind === 'restored' && l.shown?.length === l.lines.length) remember(l.id, store.addRestored(l.shown, l.lines, l.language));
+        else remember(l.id, store.addSong(l.lines, l.language, (l.kind ?? 'spotify') === 'spotify' ? restoring.get(l.id) : undefined));
       },
       onMissing: (m) => {
         pageSeenAt = Date.now();
@@ -283,6 +323,7 @@ export async function startContent(): Promise<void> {
     if (next !== settings.mode) void saveSettings({ mode: next });
   }
   const pill = new Pill(pick);
+  pillKeys = pill;
 
   /** The song now playing, by title and artist (the player bar carries no track id). */
   function currentMeta(): TrackMeta | null {
@@ -349,7 +390,8 @@ export async function startContent(): Promise<void> {
     const meta = [...missing.values()].reverse().find((m) => isNowPlaying(m, np));
     if (!meta || spotifyOnly.has(meta.id)) return null;
     const search = { label: t('searchAgain'), run: () => void searchAgain(meta) };
-    const add = { label: t('addLyricsLrclib'), href: lrclibUploadUrl(meta), run: () => { added.add(meta.id); } };
+    // Opens LRCLIB in a new tab; the notice says at once what to do on coming back.
+    const add = { label: t('addLyricsLrclib'), href: lrclibUploadUrl(meta), run: () => { added.add(meta.id); render(); } };
     const mine = notice?.id === meta.id ? notice : null;
     if (mine?.found && reload && reloadFor === meta.id) {
       return {
@@ -360,15 +402,17 @@ export async function startContent(): Promise<void> {
     }
     // The two buttons keep their places in every state: only which one is highlighted changes.
     // Searching shows on the button that was pressed.
-    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: t('searching'), busy: true, primary: true }, add] };
+    const isInstrumental = meta.languages.includes('zxx') || instrumental.has(meta.id);
+    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: t('searching'), busy: true, primary: true }, ...(isInstrumental ? [] : [add])] };
     // Back from adding lyrics: searching is the next step.
     if (added.has(meta.id)) return { key: meta.id, caption: t('addedSearchAgain'), actions: [{ ...search, primary: true }, add] };
     // Spotify's own message already says there are no lyrics: only the ways forward here.
-    // An instrumental, by Spotify's word (no linguistic content) or LRCLIB's: said, and both ways
-    // forward stay, in case it isn't one.
+    // An instrumental, by Spotify's word (no linguistic content) or LRCLIB's: said, and only
+    // searching again stays, in case it isn't one (adding lyrics to a piano piece makes no sense).
     const said = meta.languages.includes('zxx')
       ? t('spotifyInstrumental')
       : instrumental.has(meta.id) ? t('lrclibInstrumental') : '';
+    if (isInstrumental) return { key: meta.id, caption: mine?.caption || said, actions: [search] };
     // Searching is the first step; once a search has found nothing, adding them is.
     return { key: meta.id, caption: mine?.caption || said, actions: mine?.caption ? [search, { ...add, primary: true }] : [{ ...search, primary: true }, add] };
   }
@@ -456,7 +500,9 @@ export async function startContent(): Promise<void> {
             instrumental: instrumental.has(m.id) || m.languages.includes('zxx'),
             ours: k && k.kind !== 'spotify' ? { kind: k.kind, source: k.source } : null,
             spotifyOnly: spotifyOnly.has(m.id),
-            plain: songOf.has(m.id) ? plainSong(songOf.get(m.id)!, settings.targetLang) : null,
+            plain: songOf.has(m.id) ? plainStatus(songOf.get(m.id)!, m, settings.targetLang) : null,
+            language: songOf.get(m.id)?.language ?? m.languages.find((l) => l !== 'zxx') ?? null,
+            translator: songOf.has(m.id) ? translatorOf(songOf.get(m.id)!, settings) : null,
           }
         : null;
       // An offer made for another song is not this song's: its Undo would act on the wrong one.
@@ -526,7 +572,8 @@ export async function startContent(): Promise<void> {
           spotifyOnly: [...spotifyOnly],
           notice,
           reload,
-          view: { lineCount: lastView.lineCount, anchor: lastView.anchor, song: lastView.song?.key ?? null },
+          // The anchor's band holds Spotify's header element, which can't be sent: its edges only.
+          view: { lineCount: lastView.lineCount, anchor: lastView.anchor && { ...lastView.anchor, band: lastView.anchor.band && { left: lastView.anchor.band.left, right: lastView.anchor.band.right, top: lastView.anchor.band.top, bottom: lastView.anchor.band.bottom } }, song: lastView.song?.key ?? null },
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),

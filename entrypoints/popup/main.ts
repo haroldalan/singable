@@ -1,6 +1,7 @@
-import { LANGUAGES, rankByQuery } from '../../src/shared/languages';
+import { LANGUAGES, intlCode, nativeName, rankByQuery } from '../../src/shared/languages';
 import { call } from '../../src/shared/messages';
-import { loadSettings, onSettingsChanged, resetSettings, saveSettings } from '../../src/shared/settings';
+import { loadRecentLanguages, loadSettings, onSettingsChanged, rememberLanguage, resetSettings, saveSettings } from '../../src/shared/settings';
+import { MODE_COMMANDS, needsRomanizing, shortcutsInBrief, yourLanguages } from './lists';
 import type { Mode, Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
 import { AI_SERVER } from '../../src/shared/ai';
@@ -32,7 +33,7 @@ for (const label of document.querySelectorAll<HTMLLabelElement>('.seg label')) {
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
 for (const r of modeInputs) r.addEventListener('change', () => void saveSettings({ mode: r.value as Mode }));
 
-// ── Translate into: common languages first, then all, searchable ──
+// ── Translate into: the listener's own languages first, then common ones, then all, searchable ──
 const QUICK = ['en', 'es', 'zh-CN', 'hi', 'fr', 'de', 'ja', 'ko', 'pt', 'ru'];
 const langButton = $<HTMLButtonElement>('#lang-button');
 const langName = $('#lang-name');
@@ -41,6 +42,9 @@ const search = $<HTMLInputElement>('#lang-search');
 const list = $<HTMLUListElement>('#lang-list');
 let current = 'en';
 let active = -1;
+/** The languages chosen lately, most recent first (settings.ts). */
+let recent: string[] = [];
+void loadRecentLanguages().then((r) => { recent = r; });
 
 const englishName = (code: string) => LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
 /** Language names in the popup's own language (Intl's names); English names in English. */
@@ -52,25 +56,44 @@ const names = (() => {
 /** A language's name, as it reads in a sentence ("inglés" in Spanish). */
 const nameOf = (code: string) => {
   try {
-    const n = names?.of(code);
-    if (n && n.toLowerCase() !== code.toLowerCase()) return n;
+    const n = names?.of(intlCode(code));
+    if (n && n.toLowerCase() !== intlCode(code).toLowerCase()) return n;
   } catch { /* a code Intl doesn't know: its English name */ }
   return englishName(code);
 };
 /** A language's name as a label ("Inglés"). */
 const labelOf = (code: string) => { const n = nameOf(code); return n.charAt(0).toLocaleUpperCase(uiLanguage()) + n.slice(1); };
+/** Each language's name in itself ("தமிழ்"), worked out once, when the list first opens; null where it reads as the label. */
+let natives: Map<string, string | null> | null = null;
+const nativeOf = (code: string) => {
+  natives ??= new Map(LANGUAGES.map(([c]) => {
+    const n = nativeName(c);
+    return [c, n && n.toLowerCase() !== labelOf(c).toLowerCase() ? n : null];
+  }));
+  return natives.get(code) ?? null;
+};
+/** Other names people look for a language by. */
+const ALSO_CALLED: Record<string, string> = { 'zh-CN': 'mandarin', 'zh-TW': 'mandarin cantonese', fil: 'tagalog', ms: 'melayu' };
+
+/** The browser's languages, as tags: the one the extension speaks, then the web content ones. */
+const browserTags = () => [uiLanguage(), ...(navigator.languages?.length ? navigator.languages : [navigator.language])];
 
 function fillLanguages() {
   const f = search.value.trim().toLowerCase();
-  // Found by its name in the popup's language or in English, or by its code.
+  // Found by its name in the popup's language, in English or in itself, or by its code.
   const labelled = LANGUAGES.map(([code]) => [code, labelOf(code)] as [string, string]);
   const match = ([code, name]: [string, string]) =>
-    !f || name.toLowerCase().includes(f) || englishName(code).toLowerCase().includes(f) || code.toLowerCase() === f;
-  const common = rankByQuery(QUICK.map((c) => labelled.find(([code]) => code === c)).filter((l): l is [string, string] => !!l).filter(match), f);
-  const rest = rankByQuery(labelled.filter(([c]) => !QUICK.includes(c)).filter(match), f);
+    !f || name.toLowerCase().includes(f) || englishName(code).toLowerCase().includes(f) || code.toLowerCase() === f ||
+    !!nativeOf(code)?.toLowerCase().includes(f) || !!ALSO_CALLED[code]?.includes(f);
+  const byCode = (codes: string[]) => codes.map((c) => labelled.find(([code]) => code === c)).filter((l): l is [string, string] => !!l);
+  const mine = yourLanguages([current, ...recent], browserTags());
+  const common = QUICK.filter((c) => !mine.includes(c));
+  const yours = rankByQuery(byCode(mine).filter(match), f);
+  const quick = rankByQuery(byCode(common).filter(match), f);
+  const rest = rankByQuery(labelled.filter(([c]) => !mine.includes(c) && !common.includes(c)).filter(match), f);
   const nodes: HTMLLIElement[] = [];
   let i = 0;
-  for (const [label, langs] of [[t('langCommon'), common], [t('langAll'), rest]] as const) {
+  for (const [label, langs] of [[t('langYours'), yours], [t('langCommon'), quick], [t('langAll'), rest]] as const) {
     if (!langs.length) continue;
     const g = document.createElement('li');
     g.className = 'group';
@@ -83,6 +106,15 @@ function fillLanguages() {
       li.role = 'option';
       li.dataset.code = code;
       li.textContent = name;
+      // Its own name beside it ("Tamil · தமிழ்"), isolated so a right-to-left name stays whole.
+      const own = nativeOf(code);
+      if (own) {
+        const n = document.createElement('bdi');
+        n.className = 'native';
+        n.lang = intlCode(code);
+        n.textContent = own;
+        li.append(' · ', n);
+      }
       li.setAttribute('aria-selected', String(code === current));
       nodes.push(li);
     }
@@ -126,6 +158,7 @@ function choose(code: string | undefined) {
   current = code;
   langName.textContent = labelOf(code);
   void saveSettings({ targetLang: code });
+  void rememberLanguage(code).then((r) => { recent = r; }, () => {});
   openLanguages(false);
 }
 
@@ -266,27 +299,54 @@ function setSummary(state: 'ok' | 'bad' | 'idle', text: string) {
   summary.textContent = text;
 }
 
-type Action = { label: string; run: () => void; primary?: boolean; link?: boolean };
+type Action = { label: string; run: () => void; primary?: boolean; link?: boolean; title?: string };
 
 function button(a: Action, group: HTMLElement): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = a.label;
+  if (a.title) b.title = a.title;
   if (a.primary) b.className = 'primary';
   if (a.link) b.className = 'link';
   b.addEventListener('click', () => { for (const x of group.querySelectorAll('button')) x.disabled = true; a.run(); }, { once: true });
   return b;
 }
 
+const FROM: Record<string, MessageKey> = { found: 'lyricsFrom', upgraded: 'syncedFrom', restored: 'restoredFrom' };
+
+let lastPage: PageStatus | null = null;
+let lastNote = '';
+
 /**
- * The song row: its title, then one line of text (with an inline link, e.g. Undo) and at
- * most two buttons.
+ * The song row: its title, with any part in another script romanized beside it ("봄날
+ * (Bomnal) · BTS"; the green dot before it when all is well: see renderStatus), then one line
+ * of text (with an inline link, e.g. Undo) and at most two buttons.
  */
-function songRow(title: string, text: string, actions: Action[], inline?: Action) {
-  const t = document.createElement('div');
-  t.className = 'title';
-  t.textContent = title;
-  t.title = title; // cut short when long: the whole of it on hover
+function songRow(c: NonNullable<PageStatus['current']>, text: string, actions: Action[], inline?: Action) {
+  const head = document.createElement('div');
+  head.className = 'title';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.role = 'img';
+  dot.ariaLabel = t('workingDot');
+  dot.title = t('workingDot');
+  const name = document.createElement('span');
+  name.className = 'name';
+  const roman = romanTitle(c);
+  const parts = [c.name, ...c.artists];
+  parts.forEach((part, i) => {
+    if (i) name.append(i === 1 ? ' · ' : ', ');
+    name.append(part);
+    const r = roman[i];
+    if (r) {
+      const span = document.createElement('span');
+      span.className = 'roman';
+      span.textContent = ` (${r})`;
+      name.append(span);
+    }
+  });
+  name.title = name.textContent ?? ''; // cut short when long: the whole of it on hover
+  head.append(dot, name);
   const line = document.createElement('div');
   line.className = 'line';
   const label = document.createElement('span');
@@ -296,37 +356,60 @@ function songRow(title: string, text: string, actions: Action[], inline?: Action
   if (inline) label.append(' ', button({ ...inline, link: true }, song));
   for (const a of actions) buttons.append(button(a, song));
   line.append(label, buttons);
-  song.replaceChildren(t, ...(text || actions.length ? [line] : []));
+  song.replaceChildren(head, ...(text || actions.length ? [line] : []));
   song.classList.toggle('stacked', actions.length > 1);
   song.hidden = false;
-  songHasActions = actions.length > 0 || !!inline;
-  crowd();
 }
 
-/** The song row has buttons, or the reset confirmation is open: the star line steps aside so the popup stays within its 600 px. */
-let songHasActions = false;
-function crowd() {
-  document.body.classList.toggle('crowded', songHasActions || !$('#confirm').hidden);
+/**
+ * The title and artists of a song, each romanized where it is in another script (Hangul,
+ * kana...), by the background as lyrics are ('process'): null for a part in Latin letters, or
+ * while its romanization is on its way, or when there is none.
+ */
+const romanTitles = new Map<string, (string | null)[]>();
+function romanTitle(c: NonNullable<PageStatus['current']>): (string | null)[] {
+  const parts = [c.name, ...c.artists];
+  const known = romanTitles.get(c.id);
+  if (known) return known;
+  romanTitles.set(c.id, []);
+  if (!parts.some(needsRomanizing)) return [];
+  const one = async (text: string) => {
+    if (!needsRomanizing(text)) return null;
+    const r = (await call('process', { lines: [text], language: c.language, romanize: true, translateTo: null })).romanized?.[0]?.trim();
+    return r && r !== text ? r.charAt(0).toLocaleUpperCase() + r.slice(1) : null;
+  };
+  void Promise.all(parts.map((p) => one(p).catch(() => null))).then((out) => {
+    romanTitles.set(c.id, out);
+    if (lastPage?.current?.id === c.id) renderSong(lastPage, lastNote);
+  });
+  return [];
 }
-
-const FROM: Record<string, MessageKey> = { found: 'lyricsFrom', upgraded: 'syncedFrom', restored: 'restoredFrom' };
-
-let lastPage: PageStatus | null = null;
-let lastNote = '';
 
 /** What the extension does to a song it shows as it is, or '' when it changes it. */
 function plainText(c: NonNullable<PageStatus['current']>): string {
+  if (c.plain === 'romanized') return t('inLatinLetters', nameOf((c.language ?? current).split(/[-_]/)[0]!));
   if (c.plain === 'same') return t('alreadyIn', nameOf(current));
   if (c.plain === 'latin' && settings?.mode !== 'translated' && !settings?.allLines) return t('alreadyLatin');
   return '';
 }
 
+/** Who translated the lines on screen, when a translation is on screen. */
+function translatorText(c: NonNullable<PageStatus['current']>): string {
+  if (!(settings?.mode === 'translated' || settings?.allLines) || c.plain === 'same') return '';
+  return c.translator === 'ai' ? t('translatedByAi')
+    : c.translator === 'google' ? t('translatedByGoogle')
+    : c.translator === 'both' ? t('translatedByBoth')
+    : '';
+}
+
+/** Two sentences of the song row as one. */
+const both = (...parts: string[]) => parts.filter(Boolean).join(' ');
+
 function renderSong(page: PageStatus, note = '') {
   lastPage = page;
   lastNote = note;
   const c = page.current;
-  if (!c) { song.hidden = true; songHasActions = false; crowd(); return; }
-  const title = `${c.name} · ${c.artists.join(', ')}`;
+  if (!c) { song.hidden = true; return; }
   /** Sends the song back to Spotify, or undoes that. */
   const choose = (on: boolean) => () => void ask({ sk: 'not-this-song', on, id: c.id }).then(() => refresh());
   if (page.reload) {
@@ -334,7 +417,7 @@ function renderSong(page: PageStatus, note = '') {
     // A choice made for this song can be undone until the reload.
     const undo = page.reload.reason === 'choice' ? { label: t('undo'), run: choose(!c.spotifyOnly) } : undefined;
     if (page.reload.scheduled) {
-      songRow(title, t('reloadsWhenEnds'), [
+      songRow(c, t('reloadsWhenEnds'), [
         { label: t('dontReload'), run: () => void ask({ sk: 'reload', when: 'cancel' }).then(() => refresh()) },
         reloadNow,
       ], undo);
@@ -343,22 +426,22 @@ function renderSong(page: PageStatus, note = '') {
     const what = page.reload.reason === 'found'
       ? t('foundAfterReload')
       : c.spotifyOnly ? t('spotifysAfterReload') : t('oursAgainAfterReload');
-    songRow(title, t('whichStopsMusic', note || what), [
+    songRow(c, t('whichStopsMusic', note || what), [
       { label: t('afterThisSong'), run: () => void ask({ sk: 'reload', when: 'after-song' }).then(() => refresh()) },
       reloadNow,
     ], undo);
     return;
   }
   if (c.spotifyOnly) {
-    songRow(title, t('showingSpotifys'), [], { label: t('undo'), run: choose(false) });
+    songRow(c, t('showingSpotifys'), [], { label: t('undo'), run: choose(false) });
     return;
   }
   if (c.noLyrics) {
-    songRow(title, note || (c.instrumental ? t('instrumentalNone') : t('noLyricsFound')), [
+    songRow(c, note || (c.instrumental ? t('instrumentalNone') : t('noLyricsFound')), [
       {
         label: t('searchAgain'),
         run: () => {
-          songRow(title, t('searchingAgain'), []);
+          songRow(c, t('searchingAgain'), []);
           void ask<{ found: boolean }>({ sk: 'search-again', id: c.id }).then((r) => refresh(r?.found ? '' : t('stillNoLyrics')));
         },
       },
@@ -366,12 +449,14 @@ function renderSong(page: PageStatus, note = '') {
     return;
   }
   if (c.ours) {
-    songRow(title, t(FROM[c.ours.kind] ?? 'lyricsFrom', c.ours.source), [], { label: t('wrongLyrics'), run: choose(true) });
+    songRow(c, both(t(FROM[c.ours.kind] ?? 'lyricsFrom', c.ours.source), translatorText(c)), [],
+      { label: t('wrongLyrics'), title: t('wrongLyricsTitle'), run: choose(true) });
     return;
   }
-  // Nothing on screen yet: where to look (a first-time user doesn't know).
-  const text = page.linesOnScreen ? plainText(c) : t('openLyricsHint');
-  songRow(title, text, []);
+  // Nothing on screen yet: where to look (a first-time user doesn't know). Otherwise Spotify's
+  // own lyrics, and what the extension does with them.
+  const plain = plainText(c);
+  songRow(c, page.linesOnScreen ? both(plain || t('spotifysLyrics'), translatorText(c)) : t('openLyricsHint'), []);
 }
 
 async function refresh(note = '') {
@@ -429,6 +514,21 @@ let loadedAt = 0;
 
 // ── Storage, Clear cache and Reset data ──
 const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+/**
+ * The cache holds no lyrics, romanizations or translations: nothing in storage.local but the
+ * cache's own bookkeeping (src/background/cache.ts: its index, listing every entry, and the
+ * pauses Google asked for).
+ */
+async function cacheEmpty(bytes: number): Promise<boolean> {
+  if (bytes === 0) return true;
+  if (bytes >= 1024) return false;
+  try {
+    const index = (await chrome.storage.local.get('cache-index'))['cache-index'] as Record<string, number> | undefined;
+    return !index || Object.keys(index).length === 0;
+  } catch {
+    return false;
+  }
+}
 async function renderStorage() {
   let sync = 0;
   try {
@@ -438,58 +538,53 @@ async function renderStorage() {
       : new TextEncoder().encode(JSON.stringify(await chrome.storage.sync.get(null))).length;
   } catch { /* shown as 0 */ }
   const local = await call('storage', {}).catch(() => null);
-  $('#storage-info').textContent = t('storageInfo', kb(sync), local ? kb(local.bytes) : t('unknown'));
+  const cache = !local ? t('unknown') : (await cacheEmpty(local.bytes)) ? t('cacheEmpty') : kb(local.bytes);
+  $('#storage-info').textContent = t('storageInfo', kb(sync), cache);
 }
 
-const clear = $<HTMLButtonElement>('#clear');
 const announce = (text: string) => { $('#announce').textContent = text; };
-let armed = false;
-const disarm = () => { armed = false; clear.classList.remove('armed'); };
-clear.addEventListener('click', async () => {
-  if (!armed) {
-    armed = true;
-    clear.classList.add('armed');
-    clear.textContent = t('clickAgain');
-    announce(t('clickAgain'));
-    setTimeout(() => { if (armed) { disarm(); clear.textContent = t('clearCache'); } }, 4000);
-    return;
-  }
-  disarm();
-  clear.disabled = true;
-  await call('clearCache', {}).catch(() => null);
-  clear.textContent = t('cleared');
-  announce(t('cleared'));
-  void renderStorage();
-  setTimeout(() => { clear.disabled = false; clear.textContent = t('clearCache'); }, 1500);
-});
 
+// Clear cache and Reset data ask first, the same way: a question with Cancel and the action.
+interface Ask { from: HTMLButtonElement; question: MessageKey; action: MessageKey; run: () => Promise<void> }
 const confirmBox = $('#confirm');
-const showConfirm = (on: boolean) => {
-  confirmBox.hidden = !on;
-  crowd();
-  if (on) $<HTMLButtonElement>('#confirm-cancel').focus();
+const confirmOk = $<HTMLButtonElement>('#confirm-ok');
+let asking: Ask | null = null;
+function showConfirm(a: Ask | null, refocus = true) {
+  const was = asking;
+  asking = a;
+  confirmBox.hidden = !a;
+  if (a) {
+    $('#confirm-text').textContent = t(a.question);
+    confirmOk.textContent = t(a.action);
+    $<HTMLButtonElement>('#confirm-cancel').focus();
+  } else if (refocus) was?.from.focus();
+}
+const clearCache: Ask = {
+  from: $<HTMLButtonElement>('#clear'),
+  question: 'clearConfirm',
+  action: 'clear',
+  run: async () => { await call('clearCache', {}).catch(() => null); },
 };
-$('#reset').addEventListener('click', () => showConfirm(confirmBox.hidden));
-$('#confirm-cancel').addEventListener('click', () => { showConfirm(false); $('#reset').focus(); });
-confirmBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { showConfirm(false); $('#reset').focus(); } });
-$('#confirm-reset').addEventListener('click', async () => {
-  showConfirm(false);
-  await Promise.all([resetSettings(), call('clearCache', {}).catch(() => null)]);
-  render(await loadSettings());
-  void renderStorage();
-});
-
-// Shown whole: once the settings, the status, the storage line and the song's colours are in (at most 300 ms;
-// past that, whatever is still on its way arrives on screen).
-const REVEAL_MS = 300;
-void Promise.race([
-  Promise.allSettled([settingsShown, renderStatus(), renderStorage(), coloursShown]),
-  new Promise((r) => setTimeout(r, REVEAL_MS)),
-]).then(() => {
-  // Styles worked out with the real values, still without transitions, before turning them on:
-  // otherwise the switches would slide from their defaults.
-  void document.body.offsetHeight;
-  document.documentElement.classList.remove('loading');
+const resetData: Ask = {
+  from: $<HTMLButtonElement>('#reset'),
+  question: 'resetConfirm',
+  action: 'reset',
+  run: async () => {
+    await Promise.all([resetSettings(), call('clearCache', {}).catch(() => null)]);
+    recent = [];
+    render(await loadSettings());
+  },
+};
+for (const a of [clearCache, resetData]) a.from.addEventListener('click', () => showConfirm(asking === a ? null : a));
+$('#confirm-cancel').addEventListener('click', () => showConfirm(null));
+confirmBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') showConfirm(null); });
+confirmOk.addEventListener('click', async () => {
+  const a = asking;
+  if (!a) return;
+  showConfirm(null);
+  await a.run();
+  if (a === clearCache) announce(t('cleared'));
+  await renderStorage();
 });
 
 // Dev builds: the dev kit reads this popup's text and closes it (src/devkit/background.ts).
@@ -502,11 +597,37 @@ if (DEVKIT) {
 }
 
 $('#version').textContent = `v${chrome.runtime.getManifest().version}`;
-$('#shortcuts').addEventListener('click', (e) => {
+// ── Shortcuts: the keys assigned to the three modes, or a way to assign them ──
+const shortcutsLink = $<HTMLAnchorElement>('#shortcuts');
+shortcutsLink.addEventListener('click', (e) => {
   e.preventDefault();
   // Firefox opens its shortcut settings directly (a page tab may not be opened for about:addons);
   // Chrome and Edge have a page for them.
   const commands = chrome.commands as typeof chrome.commands & { openShortcutSettings?: () => Promise<void> };
   if (navigator.userAgent.includes('Firefox')) void commands.openShortcutSettings?.();
   else void chrome.tabs.create({ url: navigator.userAgent.includes('Edg/') ? 'edge://extensions/shortcuts' : 'chrome://extensions/shortcuts' });
+});
+/** "Alt+Shift+O/R/T anywhere" when the browser has keys for the modes, "Set shortcuts" when it has none. */
+async function renderShortcuts() {
+  let brief = '';
+  try {
+    // Firefox answers on browser.commands; Chrome and Edge on chrome.commands.
+    const api = (globalThis as { browser?: { commands?: typeof chrome.commands } }).browser?.commands ?? chrome.commands;
+    const all = await api.getAll();
+    brief = shortcutsInBrief(MODE_COMMANDS.map((name) => all.find((c) => c.name === name)?.shortcut));
+  } catch { /* no commands here: offered to set */ }
+  shortcutsLink.textContent = brief ? t('keysAnywhere', brief) : t('setShortcuts');
+}
+
+// Shown whole: once the settings, the status, the storage line and the song's colours are in (at most 300 ms;
+// past that, whatever is still on its way arrives on screen).
+const REVEAL_MS = 300;
+void Promise.race([
+  Promise.allSettled([settingsShown, renderStatus(), renderStorage(), coloursShown, renderShortcuts()]),
+  new Promise((r) => setTimeout(r, REVEAL_MS)),
+]).then(() => {
+  // Styles worked out with the real values, still without transitions, before turning them on:
+  // otherwise the switches would slide from their defaults.
+  void document.body.offsetHeight;
+  document.documentElement.classList.remove('loading');
 });

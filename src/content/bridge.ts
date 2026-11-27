@@ -8,7 +8,7 @@ export interface BridgeHandlers {
   findLyrics(meta: TrackMeta): Promise<FoundLyrics | null>;
   restoreNative(req: { meta: TrackMeta; lines: string[]; times: number[]; synced: boolean }): Promise<NativeResult | null>;
   onMeta(meta: TrackMeta): void;
-  onLyrics(l: { id: string; lines: string[]; language: string | null; source: string; kind: LyricsKind }): void;
+  onLyrics(l: { id: string; lines: string[]; language: string | null; source: string; kind: LyricsKind; shown?: string[] }): void;
   /** Spotify had no lyrics for a song and asked for them: whether we found any. */
   onMissing(m: { id: string; found: boolean }): void;
   onError(message: string): void;

@@ -64,6 +64,15 @@ Branch: `positioning-singable`. Ships with the store update already pending, nev
       the four store descriptions, the first two screenshots and the banner (its mock no longer
       shows a translation line under the switcher, which all three lines would hide).
 - [x] **CHANGELOG**: the new description under Unreleased.
+- [x] **Store copy after the user test** (2026-11-27, four personas: an Indonesian K-pop fan, a
+      J-pop fan, a Brazilian parent, a Tamil listener). K-pop still leads; what it cost the others
+      is softer: J-pop gets a concrete example (は as "wa") and no "too"; the fourth heading names
+      Tamil and Hindi; the 20 AI languages are named; every description says where lyric lines go
+      (Google Translate, Singable's server) and that the server keeps no IP address; Han/Rom/Eng
+      is explained where it first appears; the Indonesian and Portuguese wording the testers
+      tripped on is replaced (docs/store-listing.md).
+- [ ] **Screenshot captions 2, 4 and 5** rendered again with the captions in
+      docs/store-listing.md ("Captions for the next render").
 - [x] Build for Chrome, Firefox and Edge; unit tests (445); typecheck; Mozilla's checker (0 errors,
       the 1 known warning). The dev kit build ran in the test Chrome (romanizing, translating into
       Indonesian, all three lines). The store builds' name from `_locales` is seen first in the
@@ -122,3 +131,4 @@ and Peru are 1.4% of the listing's visitors. Spanish copy opens with "Canta con 
 - The Indonesian, Spanish and Portuguese lines were written by Claude, not checked by native
   speakers.
 - Never "karaoke", except in "formerly Spotify Karaoke".
+- The AI languages the listings name are the server's `TARGETS`: change both together.

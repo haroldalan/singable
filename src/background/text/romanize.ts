@@ -5,10 +5,10 @@
 // asked for by their pieces from a named language (arabic.ts); Hebrew, ...), and for Japanese
 // lines the dictionary can't read. Generic transliteration
 // is the last resort.
-import { pinyin } from 'pinyin-pro';
+import { romanizeChinese, romanizeMandarin, type ChineseDeps } from './chinese';
 import { arabicLetters, romanizeArabic } from './arabic';
 import { romanizeCyrillic } from './cyrillic';
-import { romanize as romanizeTamil } from 'tamil-romanizer';
+import { romanizeTamil } from './tamil';
 import { transliterate } from 'transliteration';
 import { charScript, lineHas, type Script } from '../../shared/scripts';
 import { romanizeIndic, supportsIndic } from './indic';
@@ -29,7 +29,7 @@ function stripMarks(s: string): string {
 /** A kanji left in a Japanese romanization: the dictionary had no reading for it. */
 const UNREAD_KANJI = /\p{Script=Han}/u;
 
-export interface RomanizeDeps {
+export interface RomanizeDeps extends ChineseDeps {
   /** Google romanization for lines; null when unavailable. */
   google: (lines: string[]) => Promise<(string | null)[] | null>;
   /** Google romanization of Arabic-script pieces, from their language (arabic.ts). */
@@ -77,13 +77,13 @@ async function localLines(lines: string[], script: Script, deps: RomanizeDeps): 
 function syncLines(lines: string[], script: Script): string[] | null {
   switch (script) {
     case 'Hani':
-      return lines.map((l) => pinyin(l, { toneType: 'symbol', type: 'string', nonZh: 'consecutive' }).replace(/\s{2,}/g, ' ').trim());
+      return lines.map(romanizeMandarin);
     case 'Kore':
       return lines.map(romanizeKorean);
     case 'Cyrl':
       return romanizeCyrillic(lines);
     case 'Taml':
-      return lines.map((l) => romanizeTamil(l));
+      return lines.map(romanizeTamil);
     case 'Thai':
       return lines.map((l) => romanizeThaiLine(l));
     case 'Grek': case 'Geor': case 'Armn':
@@ -126,6 +126,7 @@ export function lineScript(line: string, songScript: Script): Script | null {
  * transliteration, Google unreachable for a script that needs it, kanji left unread).
  */
 async function romanizeGroup(lines: string[], script: Script, deps: RomanizeDeps): Promise<{ result: (string | null)[]; complete: boolean }> {
+  if (script === 'Hani') return romanizeChinese(lines, deps);
   if (script === 'Arab' && deps.arabic) return romanizeArabic(lines, deps.arabic);
   let result: (string | null)[] | null = null;
   if (GOOGLE_PREFERRED.has(script)) {
@@ -196,9 +197,15 @@ export function scriptRuns(line: string, songScript: Script): Run[] {
 export function keepLatin(input: string, output: string): string {
   let out = output;
   let from = 0;
+  const letter = /[\p{L}\p{M}]/u;
   for (const m of input.matchAll(/\p{Script=Latin}[\p{Script=Latin}\p{M}'’-]*/gu)) {
     const w = m[0];
-    const at = out.toLowerCase().indexOf(w.toLowerCase(), from);
+    // The word on its own, never inside a romanized one: an English "I" in the line must not
+    // capitalise the i of "shisen" (2026-11-27).
+    const lower = out.toLowerCase();
+    const want = w.toLowerCase();
+    let at = lower.indexOf(want, from);
+    while (at >= 0 && (letter.test(out[at - 1] ?? '') || letter.test(out[at + w.length] ?? ''))) at = lower.indexOf(want, at + 1);
     if (at < 0) continue;
     out = out.slice(0, at) + w + out.slice(at + w.length);
     from = at + w.length;

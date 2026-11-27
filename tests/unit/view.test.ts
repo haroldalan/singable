@@ -160,6 +160,21 @@ describe('LineStore', () => {
     expect(store.songFor(['song 0'])).toBeNull();
   });
 
+  it('matches a few lines to the full song that holds them, not to those lines read off the card', () => {
+    const { store } = setup({ mode: 'romanized' });
+    const full = store.addSong(['line one', 'line two', 'line three', 'line four', 'line five'], null);
+    // Spotify's small card, read off the screen before the full song was known, used since.
+    const card = store.addSong(['line two', 'line three'], null);
+    store.touch(card);
+    expect(store.songFor(['line two', 'line three'])).toBe(full);
+    // Two different songs with the same lines: the one used last, as before.
+    const other = store.addSong(['line two', 'line three', 'other line'], null);
+    store.touch(full);
+    expect(store.songFor(['line two', 'line three'])).toBe(full);
+    store.touch(other);
+    expect(store.songFor(['line two', 'line three'])).toBe(other);
+  });
+
   it('tracks loading per song', async () => {
     let release!: () => void;
     const store = new LineStore(() => new Promise((r) => { release = () => r({ script: 'Hani', romanized: ['x'], translated: null }); }), { ...DEFAULT_SETTINGS, mode: 'romanized' });

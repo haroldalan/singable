@@ -16,6 +16,11 @@ export interface Anchor {
   /** The lyrics view's box, to tell the full view from a small card. */
   width: number;
   height: number;
+  /**
+   * The free stretch of Spotify's lyrics header between its title and its buttons, in viewport
+   * pixels, and the header itself: the switcher sits there when it fits, clear of the lines.
+   */
+  band?: { header: Element; left: number; right: number; top: number; bottom: number };
 }
 
 export interface ViewState {
@@ -192,7 +197,7 @@ export class View {
       if (header && view) {
         const h = header.getBoundingClientRect();
         const v = view.getBoundingClientRect();
-        return { anchor: { top: h.bottom + ANCHOR_GAP, centerX: v.left + v.width / 2, width: boxRect.width, height: boxRect.height }, container: view };
+        return { anchor: { top: h.bottom + ANCHOR_GAP, centerX: v.left + v.width / 2, width: boxRect.width, height: boxRect.height, band: headerBand(header, v.left + v.width / 2) }, container: view };
       }
     }
     return { anchor: { top: boxRect.top + ANCHOR_GAP, centerX: boxRect.left + boxRect.width / 2, width: boxRect.width, height: boxRect.height }, container: null };
@@ -231,6 +236,24 @@ export class View {
     this.doc.removeEventListener('transitionend', this.onFade, true);
     clear(this.doc);
   }
+}
+
+/**
+ * The free stretch of the lyrics header: from the right edge of what sits on its left (the
+ * title) to the left edge of what sits on its right (Spotify's buttons), judged by which side
+ * of the view's centre each child's middle is. Undefined when the header isn't laid out.
+ */
+function headerBand(header: Element, centre: number): Anchor['band'] {
+  const h = header.getBoundingClientRect();
+  if (h.width <= 0 || h.height <= 0) return undefined;
+  let left = h.left, right = h.right;
+  for (const child of header.children) {
+    const r = child.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (r.left + r.width / 2 < centre) left = Math.max(left, r.right);
+    else right = Math.min(right, r.left);
+  }
+  return { header, left, right, top: h.top, bottom: h.bottom };
 }
 
 /** Laid out and not transparent (itself or through an ancestor). */

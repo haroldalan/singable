@@ -8,8 +8,111 @@ import { hash } from '../shared/hash';
 import { unswap } from '../shared/align';
 import { normalizeLine } from '../shared/fingerprint';
 import { songScript } from '../shared/scripts';
+import { englishShare } from '../shared/english';
 
 export { normalizeLine };
+
+// Restored songs' English words. A song restored from Spotify's English-letter lines to its
+// own script keeps Spotify's line for each of ours. English words in it were written in the
+// song's script by the lyrics source, and romanizing them back gives a sound-spelling of
+// them ("bebi", "lav", "oy", "paays", "singin"). Where our word and Spotify's line up and
+// Spotify's is English, and ours sounds like it, Spotify's word is shown. Spotify's spelling
+// of the song's own words is never taken: a word that differs from ours only in vowel length
+// ("bad" for baad, "natu" for naatu) is ours, and so is one that isn't English.
+
+/** A word written the English way: a common English word (or its plural, -ing or -ed form), or English spelling ("trippy", "white", "night"). */
+function looksEnglish(word: string): boolean {
+  const w = word.toLowerCase().replace(/['’]s$/, '');
+  if (w.length < 2 && w !== 'i') return false;
+  const forms = [w, w.replace(/s$/, ''), w.replace(/ies$/, 'y'), w.replace(/(ing|ed)$/, ''), w.replace(/(ing|ed)$/, 'e')];
+  return forms.some((x) => x.length > 0 && (englishShare(x) === 1 || /[^aeiouy]y$|ing$|ck|wh|ea|tion|ght/.test(x)));
+}
+
+/** A word's consonants, roughly as heard: voicing, h and vowels ignored ("baby" and "bebi" are both "pp" -> "p"). */
+function skeleton(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/ph/g, 'f').replace(/ck|q/g, 'k').replace(/x/g, 'ks').replace(/ch/g, 'j').replace(/c/g, 'k')
+    .replace(/w/g, 'v').replace(/z/g, 's').replace(/b/g, 'p').replace(/d/g, 't').replace(/g/g, 'k')
+    .replace(/[^bcdfgjklmnpqrstvxz]/g, '')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function within1(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+
+/** Whether `ours` (romanized from the song's script) is a sound-spelling of `theirs`. */
+function soundsLike(ours: string, theirs: string): boolean {
+  const o = skeleton(ours);
+  // A w at the start is an o or u in Tamil and Telugu letters ("oy" for why, "oyttu" for white).
+  const ts = [skeleton(theirs), ...(/^w/i.test(theirs) && /^[aeiou]/i.test(ours) ? [skeleton(theirs.slice(1))] : [])];
+  return ts.some((t) => {
+    if (!o && !t) return [...ours.toLowerCase()].some((c) => theirs.toLowerCase().includes(c));
+    if (o === t) return true;
+    return Math.min(o.length, t.length) >= 3 && within1(o, t);
+  });
+}
+
+/** The same word, but for vowel length or a doubled letter ("baad" and "bad", "naatu" and "natu"). */
+function sameButLength(a: string, b: string): boolean {
+  const c = (w: string) => w.toLowerCase().replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/(.)\1+/g, '$1');
+  return c(a) === c(b);
+}
+
+const core = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+
+const merged = new Map<string, string>();
+
+/**
+ * Our romanized line with English words taken from Spotify's line where they line up word
+ * for word (in order; a word either side may be missing) and ours is a sound-spelling of them.
+ */
+export function withSpotifysEnglish(ours: string, spotifys: string): string {
+  // Every line is resolved on every pass over the page (about once a second): worked out once.
+  const key = `${ours}\n${spotifys}`;
+  let done = merged.get(key);
+  if (done === undefined) {
+    done = mergeEnglish(ours, spotifys);
+    if (merged.size >= 1000) merged.delete(merged.keys().next().value!);
+    merged.set(key, done);
+  }
+  return done;
+}
+
+function mergeEnglish(ours: string, spotifys: string): string {
+  const parts = ours.split(/(\s+)/);
+  const mine = parts.map((p, k) => ({ k, w: core(p) })).filter((x) => x.w);
+  const theirs = spotifys.split(/\s+/).map(core).filter(Boolean);
+  if (!mine.length || !theirs.some(looksEnglish)) return ours;
+  const take = (m: string, t: string) => looksEnglish(t) && m.toLowerCase() !== t.toLowerCase() && !sameButLength(m, t) && soundsLike(m, t);
+  // The longest run of pairs in order (a word may be missing on either side), counting the
+  // words spelled the same and the English words ours sounds like.
+  const pair = (m: string, t: string) => m.toLowerCase() === t.toLowerCase() || sameButLength(m, t) || take(m, t);
+  const n = mine.length;
+  const q = theirs.length;
+  const best: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(q + 1).fill(0));
+  for (let a = n - 1; a >= 0; a--) {
+    for (let b = q - 1; b >= 0; b--) {
+      best[a][b] = Math.max(best[a + 1][b], best[a][b + 1], pair(mine[a].w, theirs[b]) ? best[a + 1][b + 1] + 1 : 0);
+    }
+  }
+  let a = 0;
+  let b = 0;
+  const out = [...parts];
+  while (a < n && b < q) {
+    if (pair(mine[a].w, theirs[b]) && best[a][b] === best[a + 1][b + 1] + 1) {
+      if (take(mine[a].w, theirs[b])) out[mine[a].k] = parts[mine[a].k].replace(mine[a].w, theirs[b]);
+      a++;
+      b++;
+    } else if (best[a + 1][b] >= best[a][b + 1]) a++;
+    else b++;
+  }
+  return out.join('');
+}
 
 export interface LineInfo {
   romanized?: string | null;
@@ -295,10 +398,18 @@ export class LineStore {
     let bestScore = 0;
     let bestRank = -1;
     const ranks = new Map([...this.songs.keys()].map((k, i) => [k, i]));
+    // A tie goes to the song that holds the other whole: the full song over a few of its lines
+    // read off Spotify's small lyrics card before the full song was known (the card showed its
+    // own, out-of-context translation of a line, a user test found, 2026-11-27); otherwise to
+    // the one used last.
+    const holds = (a: Song, b: Song) => a.lines.length > b.lines.length && b.lines.every((l) => !l || this.index.get(l)?.has(a.key));
     for (const [key, s] of score) {
       const rank = ranks.get(key) ?? -1;
-      if (s > bestScore || (s === bestScore && rank > bestRank)) {
-        best = this.songs.get(key) ?? null;
+      const song = this.songs.get(key);
+      if (!song) continue;
+      const wins = s > bestScore || (s === bestScore && (best && holds(song, best) ? true : best && holds(best, song) ? false : rank > bestRank));
+      if (wins) {
+        best = song;
         bestScore = s;
         bestRank = rank;
       }
@@ -321,7 +432,11 @@ export class LineStore {
     // inconsistent, often wrong) only stands in while ours is on its way, on a copy put over
     // Spotify's lines.
     const spotifys = song.shown?.[i];
-    const romanized = song.romanized?.[i] ?? (aliased && spotifys && spotifys !== song.lines[i] ? spotifys : null);
+    // Its English words, though, are Spotify's: the source wrote them in the song's script
+    // ("ஒய்" for why, "बेबी" for baby), and they come back from it mangled ("oy", "bebi").
+    const ours = song.romanized?.[i];
+    const romanized = (ours && spotifys ? withSpotifysEnglish(ours, spotifys) : ours) ??
+      (aliased && spotifys && spotifys !== song.lines[i] ? spotifys : null);
     const info: LineInfo = { romanized, translated: {} };
     for (const [lang, tr] of Object.entries(song.translated)) info.translated![lang] = tr[i] ?? null;
     // The AI's line, when there is one, over Google's (switched off: Google's again, at once).

@@ -1,22 +1,47 @@
 import { DEFAULT_SETTINGS, type Settings } from './types';
 import { LANGUAGES } from './languages';
+import { uiLanguage } from './i18n';
 
 const KEY = 'settings';
 
-/** The browser's language as a Google Translate target (zh-TW stays zh-TW, he is iw), or English. */
-export function browserTargetLanguage(lang = typeof navigator !== 'undefined' ? navigator.language : 'en'): string {
+/**
+ * A language tag ("pt-BR", "zh-Hant-HK", "he") as a Google Translate target ("pt", "zh-TW",
+ * "iw"), or null when Google Translate doesn't translate into it.
+ */
+export function targetLanguageOf(lang: string | null | undefined): string | null {
+  if (!lang) return null;
   const codes = new Set(LANGUAGES.map(([c]) => c));
-  const tag = (lang || 'en').replace('_', '-');
+  const tag = lang.replace('_', '-');
   const base = tag.split('-')[0].toLowerCase();
   if (base === 'zh') return /TW|HK|MO|Hant/i.test(tag) ? 'zh-TW' : 'zh-CN';
   const alias: Record<string, string> = { he: 'iw', jv: 'jw', nb: 'no', nn: 'no', fil: 'fil', mni: 'mni-Mtei' };
   const code = alias[base] ?? base;
-  return codes.has(code) ? code : 'en';
+  return codes.has(code) ? code : null;
+}
+
+/** The browser's language as a Google Translate target (zh-TW stays zh-TW, he is iw), or English. */
+export function browserTargetLanguage(lang = typeof navigator !== 'undefined' ? navigator.language : 'en'): string {
+  return targetLanguageOf(lang) ?? 'en';
+}
+
+/**
+ * The language translations go into for someone who hasn't chosen one: the browser's web
+ * content language (navigator.language), unless that is English and the browser itself, and
+ * so the extension's own words, are in another language Google Translate serves. A Chrome in
+ * Indonesian whose content language was left at English then translates into Indonesian, the
+ * language the popup speaks to them.
+ */
+export function defaultTargetLanguage(
+  content = typeof navigator !== 'undefined' ? navigator.language : 'en',
+  ui = uiLanguage(),
+): string {
+  const fromContent = browserTargetLanguage(content);
+  return fromContent === 'en' ? targetLanguageOf(ui) ?? fromContent : fromContent;
 }
 
 /** Settings for someone who hasn't changed any: the target language follows the browser. */
 export function defaults(): Settings {
-  return { ...DEFAULT_SETTINGS, targetLang: browserTargetLanguage() };
+  return { ...DEFAULT_SETTINGS, targetLang: defaultTargetLanguage() };
 }
 
 /**
@@ -118,7 +143,27 @@ export function onSpotifyOnlyChanged(fn: (ids: string[]) => void): void {
   });
 }
 
-/** "Reset data": settings and per-song choices back to their defaults (the caller clears the cache). */
+// The languages the listener chose in the popup, most recent first: shown at the top of its list.
+const RECENT_LANGS = 'recentLangs';
+const RECENT_LANGS_MAX = 4;
+
+export async function loadRecentLanguages(): Promise<string[]> {
+  try {
+    const v = (await chrome.storage.sync.get(RECENT_LANGS))[RECENT_LANGS];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_LANGS_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Puts a language chosen just now first among the recent ones. */
+export async function rememberLanguage(code: string): Promise<string[]> {
+  const next = [code, ...(await loadRecentLanguages()).filter((c) => c !== code)].slice(0, RECENT_LANGS_MAX);
+  await chrome.storage.sync.set({ [RECENT_LANGS]: next });
+  return next;
+}
+
+/** "Reset data": settings, per-song choices and recent languages back to their defaults (the caller clears the cache). */
 export async function resetSettings(): Promise<void> {
-  await chrome.storage.sync.remove([KEY, SPOTIFY_ONLY]);
+  await chrome.storage.sync.remove([KEY, SPOTIFY_ONLY, RECENT_LANGS]);
 }

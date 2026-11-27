@@ -6,6 +6,7 @@
 // the original line (or, for a restored song, Spotify's romanization); ::before holds the
 // other of the two; ::after holds the translation. Flex `order` puts the main line first,
 // then whatever is shown beneath in one fixed order: original, romanization, translation.
+import { matchLineEnd } from '../shared/lineEnd';
 import type { Settings } from '../shared/types';
 import type { LineInfo } from './lineStore';
 import { sameWords } from '../shared/lineMix';
@@ -28,7 +29,8 @@ ${L}[data-sk-big="a"]::before, ${L}[data-sk-big="b"]::after, ${L}[data-sk-big="c
 ${L}[data-sk-big]:not([data-sk-big="c"]) > *,
 ${L}[data-sk-big]:not([data-sk-big="a"])::before,
 ${L}[data-sk-big]:not([data-sk-big="b"])::after {
-  font-size: 0.56em !important;
+  /* Never under 13 px: Spotify shrinks its lines in a narrow window, and these went to 11. */
+  font-size: max(0.56em, 13px) !important;
   line-height: 1.4;
   font-weight: 600;
   opacity: 0.72;
@@ -90,6 +92,10 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
+/* A line passing under the switcher where it sits over the lines (a narrow window): the part
+   under it fades out, the line only, never the colour Spotify paints behind (pill.ts sets how
+   far down). */
+${L}[data-sk-cut] { mask-image: linear-gradient(transparent var(--sk-cut), #000 calc(var(--sk-cut) + 16px)); }
 `;
 
 export interface Decoration {
@@ -130,7 +136,7 @@ export function decoration(original: string, info: LineInfo | undefined, s: Sett
   // A translation that is the original again (Google sent it back; only its case or
   // punctuation differs, e.g. from a translation cached before 4.0.0) is no translation.
   const translated = info?.translated?.[s.targetLang];
-  const tr = translated && !sameWords(translated, original) ? translated : null;
+  const tr = translated && !sameWords(translated, original) ? matchLineEnd(original, translated) : null;
   const big: 'O' | 'R' | 'T' =
     s.mode === 'translated' ? (tr ? 'T' : rom ? 'R' : 'O') : s.mode === 'romanized' && rom ? 'R' : 'O';
   // The original is on screen as the main line, or beneath it with two lines (or all three) on.
@@ -200,7 +206,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-cut'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

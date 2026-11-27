@@ -43,8 +43,8 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  width: 320px;
-  padding: 14px 16px;
+  width: 360px;
+  padding: 10px 16px;
   background: var(--bg);
   color: var(--text);
   font: 14px/1.4 -apple-system, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
@@ -65,11 +65,11 @@ body::before {
 }
 #mark { color: var(--accent); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 #mark svg { display: block; }
 h1 { margin: 0; font-size: 16px; font-weight: 700; }
-h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-section { padding: 7px 0; border-top: 1px solid var(--line); }
+h2 { margin: 0 0 5px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+section { padding: 5px 0; border-top: 1px solid var(--line); }
 
 /* Mode: a segmented control. */
 .seg { display: flex; background: var(--panel); border-radius: 999px; padding: 3px; }
@@ -78,7 +78,9 @@ section { padding: 7px 0; border-top: 1px solid var(--line); }
 .seg span { display: block; padding: 5px 6px; border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 600; transition: background .15s, color .15s; }
 .seg span:hover { color: var(--text); }
 .seg input:checked + span { background: var(--accent); color: var(--on-accent); }
-.seg input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+.seg input:focus-visible + span { outline: none; }
+/* The focus ring goes round the whole switcher, as on the lyrics (the arrow keys move within it). */
+.seg:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* Rows with a switch on the right, laid out like Spotify's settings. */
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; cursor: pointer; }
@@ -117,19 +119,31 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--text); outline-off
   width: 100%; padding: 7px 10px; margin-bottom: 4px; border-radius: 6px; border: 0; background: var(--field); color: var(--text); font: inherit;
 }
 .lang-panel input:focus { outline: 1px solid var(--muted); }
+/* The search box's clear button in the popup's colours, not the system's blue. */
+.lang-panel input::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-left: 6px; cursor: pointer;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 3.5l7 7M10.5 3.5l-7 7' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 3.5l7 7M10.5 3.5l-7 7' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.lang-panel input::-webkit-search-cancel-button:hover { background: var(--text); }
 .lang-panel ul { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow-y: auto; }
 .lang-panel li { padding: 6px 10px; border-radius: 4px; cursor: pointer; color: var(--text); }
 .lang-panel li:hover, .lang-panel li.active { background: var(--hover); }
 .lang-panel li[aria-selected="true"] { color: var(--accent); }
+.lang-panel li .native { color: var(--muted); }
 
 /* Status: one line; the song playing beneath it. */
 .summary { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .summary::before { content: ""; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--muted); flex: none; }
 .summary.ok::before { background: var(--ok); }
 .summary.bad::before { background: var(--bad); }
-.song { margin-top: 10px; font-size: 13px; color: var(--muted); }
-.song .title { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.song .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.song { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.song .title { display: flex; align-items: center; color: var(--text); }
+.song .title .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A title in another script (Hangul, kana...) romanized beside it: "봄날 (Bomnal) · BTS". */
+.song .title .roman { color: var(--muted); }
+.song .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
 .song .actions { display: flex; gap: 6px; flex: none; }
 /* Two buttons: the text gets its own line, the buttons go beneath it on the right. */
 .song.stacked .line { flex-direction: column; align-items: stretch; }
@@ -172,31 +186,33 @@ a:hover { color: var(--text); }
 /* Storage, Clear cache and Reset data. */
 .row.storage { cursor: default; }
 .row.storage .links { display: flex; gap: 12px; flex: none; font-size: 12px; }
-.confirm { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px 12px; background: var(--panel); border-radius: 8px; font-size: 13px; }
+/* The question rises over the lines above it, as the language list falls over those below: the popup keeps its height. */
+.storage-section { position: relative; }
+.confirm {
+  position: absolute; left: 0; right: 0; bottom: 4px; z-index: 10; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: var(--raised); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px;
+}
 .confirm .actions { display: flex; justify-content: flex-end; gap: 6px; }
 .confirm[hidden] { display: none; }
 .confirm button { font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
 .confirm button:hover { border-color: var(--text); }
 .confirm button.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 600; }
 
-/* Star this project: one quiet row. */
-.star { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding: 6px 0; color: var(--muted); font-size: 12px; }
-.star:hover, .star:hover .star-icon { color: var(--text); }
-.star-title { display: block; }
-body.crowded .star { display: none; }
-footer { flex-wrap: wrap; gap: 8px; }
+footer { flex-wrap: wrap; gap: 4px 8px; }
 footer .social { display: flex; gap: 10px; }
 footer .social a { display: flex; }
 footer .made { margin-left: auto; text-align: right; }
+footer .privacy, footer .star { text-decoration: underline; text-underline-offset: 2px; }
+footer .star { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
+footer .star-icon { flex: none; }
+footer .made { flex-basis: 100%; }
 .row .dropdown { flex: none; }
 .row.storage .links { flex-direction: column; align-items: flex-end; gap: 4px; }
 #storage-info { white-space: nowrap; }
-.star-icon { flex: none; color: var(--muted); }
-.star-text { flex: 1; min-width: 0; }
 
 /* The popup is at most 600 px tall: tighter spacing keeps it whole. */
-.hint-line { margin: 6px 0 0; }
-footer { padding-top: 8px; }
+.hint-line { margin: 5px 0 0; }
+footer { padding-top: 7px; }
 .row { padding: 5px 0; }
 
 /* A keyboard user sees where they are: these are plain text buttons and links. */
@@ -206,10 +222,12 @@ a:focus-visible, .dropdown:focus-visible, .star:focus-visible {
   outline-offset: 2px;
 }
 button.link:focus-visible, .links button:focus-visible, a:focus-visible { border-radius: 4px; }
-.row { padding: 3px 0; }
+.row { padding: 2px 0; }
 .summary[hidden] { display: none; }
 .song.with-dot { margin-top: 0; }
-.song.with-dot .title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+.song .dot { display: none; flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--ok); }
+.song.with-dot .dot { display: inline-block; }
+.song.with-dot .line { padding-left: 16px; }
 
 /* Opening: hidden, without animations, until the settings, the status and the storage line
    are filled in (see reveal in main.ts), so nothing slides or grows into place. */

@@ -4,6 +4,7 @@
 //  - answer Spotify's 404 for a song without lyrics with lyrics we found elsewhere;
 //  - upgrade unsynced lyrics, and restore the original script of romanized lyrics.
 // It never touches the DOM.
+import { pairByTime } from '../shared/pairByTime';
 import { TAG, isDown, type Down, type PageConfig, type Up } from './channel';
 import { buildColorLyrics, classify, harvestTracks, parseColorLyrics, parseMeta, type TrackHint } from './spotifyFormat';
 import type { FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
@@ -233,7 +234,11 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
         if (ahead) note(`native ${id} asked ahead of play`);
         note(`native ${id} ${native ? (native.aligned ? 'aligned' : 'own-timing') + ' ' + native.source : 'none/late'}`);
         if (native) {
-          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored' });
+          // Spotify's own lines go along, line for line with ours: their English words are kept
+          // in our romanization (lineStore.resolve).
+          // A copy with its own timing: paired by start time instead.
+          const shown = native.aligned ? l.lines : pairByTime(native.lines, l.lines, l.times);
+          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored', ...(shown.some(Boolean) ? { shown } : {}) });
           return json(buildColorLyrics(native, lang, raw), res);
         }
       }

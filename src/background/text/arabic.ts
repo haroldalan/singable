@@ -110,6 +110,47 @@ function stripMarks(s: string): string {
 }
 
 /**
+ * Spoken (Egyptian and Levantine) words Google reads as other, written-Arabic words, so its
+ * vowels are not the ones sung: تملي "tumli" (dictate) for tamalli (always), كده "kadah",
+ * ليه "lyh". Unwritten vowels can't be worked out from the letters; these few are common in
+ * songs and have one reading. Arabic letters only (ي, ك): Persian and Urdu write ی and ک.
+ */
+const SPOKEN: Record<string, string> = {
+  'تملي': 'tamalli', 'كده': 'keda', 'ليه': 'leih', 'ازاي': 'ezzay', 'إزاي': 'ezzay', 'دلوقتي': "delwa'ti",
+};
+const AIN = /ع/g;
+const words = (s: string) => s.split(/[\s\u200C\u200D]+/).filter(Boolean);
+
+/**
+ * Google's romanization of one Arabic word, spelled as fans of the songs write it. Google
+ * writes ع as "e" ("maeak", "ealaa", "eumri"), which reads as a vowel that isn't there:
+ * at the start of a word it goes before a vowel ("ala", "umri"), elsewhere it is an
+ * apostrophe ("ma'ak", "ba'd"). Only when the word's e's are exactly its ع's (so never a
+ * Persian or Urdu e). A hamza's apostrophe at the start of a word goes ("ana", not "'ana").
+ */
+function fanWord(arabic: string, latin: string): string {
+  const spoken = SPOKEN[arabic.replace(/[^\u0621-\u063A\u0641-\u064A]/g, '')];
+  if (spoken) return latin.replace(/^(\W*)[\p{L}'’]+/u, (_, lead: string) => lead + spoken);
+  let out = latin;
+  const ains = arabic.match(AIN)?.length ?? 0;
+  if (ains && (out.match(/e/g)?.length ?? 0) === ains) {
+    out = out.replace(/(^|[^\p{L}'])e(?=[aiu])/gu, '$1').replace(/e/g, "'");
+  }
+  if (/^[أإآء]/.test(arabic)) out = out.replace(/^(\W*?)['’](?=[aiu])/i, '$1');
+  return out;
+}
+
+/** Google's romanization of an Arabic-script piece, word by word where the words line up. */
+export function fanSpelling(piece: string, latin: string): string {
+  const a = words(piece);
+  const l = latin.split(/(\s+)/);
+  const lw = l.filter((x) => x && !/^\s+$/.test(x));
+  if (a.length !== lw.length) return latin;
+  let k = 0;
+  return l.map((x) => (x && !/^\s+$/.test(x) ? fanWord(a[k++], x) : x)).join('');
+}
+
+/**
  * Romanizes lines with Arabic-script pieces. `ask`: Google's romanization of the pieces
  * (aligned; null for one it had nothing for), or null/throws when it couldn't be asked.
  * complete: false when Google couldn't be asked, or sent nothing for any piece (one odd word
@@ -125,7 +166,7 @@ export async function romanizeArabic(
   const romanized = new Map<string, string>();
   pieces.forEach((p, i) => {
     const r = answer?.[i]?.trim();
-    romanized.set(p, r ? stripMarks(r) : arabicLetters(p));
+    romanized.set(p, r ? fanSpelling(p, stripMarks(r)) : arabicLetters(p));
   });
   const result = lines.map((l) => l.replace(PIECE, (p) => romanized.get(p) ?? arabicLetters(p)));
   return { result, complete: !!answer?.some((r) => r?.trim()) };

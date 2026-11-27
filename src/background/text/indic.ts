@@ -65,10 +65,16 @@ export function deleteSchwas(word: string, script: Script): string {
   // Word-final inherent vowel.
   const last = letters[letters.length - 1];
   if (last.kind === 'C' && last.inherent && !last.chars.some((c) => (c.codePointAt(0)! - base) === 0x02)) drop.add(last);
+  // A word ending in the song suffix -iyā (no nasal: -iyāṃ is a plural, "ladkiyaan") keeps the
+  // a before it, as it is sung: केसरिया "kesariya", नगरिया "nagariya", not "kesriya".
+  const off = (a: Akshara | undefined, k: number) => (a?.chars[k] ? a.chars[k].codePointAt(0)! - base : -1);
+  const iya = letters.length >= 3 && last.kind === 'C' && off(last, 0) === 0x2f && off(last, 1) === 0x3e && last.chars.length === 2 &&
+    off(letters[letters.length - 2], 1) === 0x3f && letters[letters.length - 2].chars.length === 2;
   // Medial: right to left, V C[a] C V -> drop.
   for (let i = letters.length - 2; i >= 1; i--) {
     const cur = letters[i];
     if (cur.kind !== 'C' || !cur.inherent || drop.has(cur)) continue;
+    if (iya && i === letters.length - 3) continue;
     const prev = letters[i - 1];
     const next = letters[i + 1];
     const nextVoiced = next.kind === 'C' && !drop.has(next) && voiced(next);
@@ -85,8 +91,36 @@ export function deleteSchwas(word: string, script: Script): string {
 
 const DRAVIDIAN_FINAL_M = new Set<Script>(['Telu', 'Knda', 'Mlym']);
 /** Hindi, Punjabi and Gujarati lyrics write long vowels doubled inside a word ("aata",
- *  "pyaar", "door") but single at its end ("mera", "teri"). Bengali has no length contrast. */
+ *  "pyaar", "door") but single at its end ("mera", "teri"), except a word that is the vowel
+ *  alone ("aa"). Bengali and Odia have no length contrast. */
 const LONG_VOWELS_DOUBLED = new Set<Script>(['Deva', 'Guru', 'Gujr']);
+/**
+ * Telugu, Kannada and Malayalam lyrics double long vowels wherever they are, as Tamil's do
+ * ("naatu", "nee", "aa", "choopu", "naanu"): the length is sung, and a word as short as "nee"
+ * or "naa" is only told from "ni" and "na" by it. The long e and o stay single ("prema",
+ * "kopam"): "ee" and "oo" would read as i and u.
+ */
+const LONG_VOWELS_DOUBLED_EVERYWHERE = new Set<Script>(['Telu', 'Knda', 'Mlym']);
+const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{M}])';
+const NOT_LETTER_AFTER = '(?![\\p{L}\\p{M}])';
+/** A word that is a long vowel alone: आ, ਆ, ई. */
+const LONE_LONG = new RegExp(`${NOT_LETTER_BEFORE}([āīū])${NOT_LETTER_AFTER}`, 'gu');
+const DOUBLE: Record<string, string> = { ā: 'aa', ī: 'ee', ū: 'oo' };
+
+/**
+ * Two vowels side by side in Hindi, Punjabi and Gujarati (IAST, before the long vowels are
+ * doubled), written as fans write them: a long ū or ī after a vowel is single ("jaaun",
+ * "aaina", not "jaaoon"), and a y is heard between i and a vowel and between a, o and e
+ * ("diye", "liye", "jiyo", "gaye", "aaye", "soye"; not "die", "gae"). IAST writes the
+ * diphthongs ऐ and औ as "ai" and "au", so an i or u after a short a is never a vowel of its own.
+ */
+function hiatus(t: string): string {
+  return t
+    .replace(/([aāiīeēoōuū])ū/g, '$1u')
+    .replace(/([āiīeēoōuū])ī/g, '$1i')
+    .replace(/(?<!a)([iī])(?=[aāeēoōuū])/g, 'iy')
+    .replace(/([aāoō])(?=[eē])/g, '$1y');
+}
 
 /** IAST (and sanscript's extras) -> plain ASCII. */
 export function iastToAscii(s: string, script: Script): string {
@@ -101,14 +135,20 @@ export function iastToAscii(s: string, script: Script): string {
   if (LONG_VOWELS_DOUBLED.has(script)) {
     // Hindi word-final ें is written "ein" (mein, baatein).
     if (script === 'Deva') t = t.replace(/eṃ(?=$|[^\p{L}])/gu, 'ein');
+    t = hiatus(t);
+    t = t.replace(LONE_LONG, (v) => DOUBLE[v]);
     t = t.replace(/ā(?=[\p{L}\p{M}])/gu, 'aa').replace(/ī(?=[\p{L}\p{M}])/gu, 'ee').replace(/ū(?=[\p{L}\p{M}])/gu, 'oo');
   }
+  if (LONG_VOWELS_DOUBLED_EVERYWHERE.has(script)) t = t.replace(/[āīū]/g, (v) => DOUBLE[v]);
+  // Malayalam ന്റ is "nt" and റ്റ "tt" (ente, kaattu); sanscript writes both with ṟ (an r).
+  if (script === 'Mlym') t = t.replace(/[nṉ]ṟ/g, 'nt').replace(/ṟṟ/g, 'tt');
   // IAST c / ch (च / छ) -> ch / chh, in one pass: a second pass would read the "ch" it just
   // wrote as c ("kuchh" became "kuchhh").
   t = t.replace(/ch|c/g, (m) => (m === 'ch' ? 'chh' : 'ch'));
   // Gurmukhi addak (ੱ) doubles the consonant after it ("ਸੱਜਣਾ" -> "sajjna"); sanscript leaves it
-  // as it is. Before a vowel or at the end of a word it has nothing to double.
-  if (script === 'Guru') t = t.replace(/\u0A71([a-z])/g, '$1$1').replace(/\u0A71/g, '');
+  // as it is. Before a vowel or at the end of a word it has nothing to double, and a letter
+  // written with an h stays single, as Punjabi lyrics write it ("vich", "akh"; not "vicch").
+  if (script === 'Guru') t = t.replace(/\u0A71(?=[a-zṭḍṇśṣ]h)/g, '').replace(/\u0A71([bcdfgjklmnpqrstvyzṭḍṇśṣ])/g, '$1$1').replace(/\u0A71/g, '');
   const map: Record<string, string> = {
     ā: 'a', ī: 'i', ū: 'u', ṛ: 'ri', ṝ: 'ri', ḷ: 'l', ḹ: 'l', ē: 'e', ō: 'o', è: 'e', ò: 'o',
     ṅ: 'n', ñ: 'n', ṭ: 't', ḍ: 'd', ṇ: 'n', ś: 'sh', ṣ: 'sh', ṃ: 'n', ḥ: 'h', 'm̐': 'n',
@@ -156,7 +196,9 @@ export function romanizeIndic(line: string, script: Script): string {
     .map((token) => {
       if (![...token].some(inScript)) return token;
       let w = token;
-      if (script === 'Mlym') w = w.replace(/[\u0D7A-\u0D7F]/g, (c) => CHILLU[c] ?? c);
+      // Malayalam: a word ending in \u0D4D ends in a short u, as it is sung and written in lyrics
+      // ("kaattu", "ninnu"); a chillu letter is the consonant alone ("njaan").
+      if (script === 'Mlym') w = w.replace(/\u0D4D(?=[^\u0D00-\u0D7F]*$)/, '\u0D41').replace(/[\u0D7A-\u0D7F]/g, (c) => CHILLU[c] ?? c);
       w = w.replace(chandrabindu, anusvara); // ँ: a nasal vowel, read like anusvara ("hoon", "haan")
       if (script === 'Deva') w = hindiFlaps(w);
       w = deleteSchwas(w, script);

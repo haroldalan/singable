@@ -9,7 +9,8 @@ export const TAG = 'spotify-karaoke-next';
 export interface PageEvents {
   meta: TrackMeta;
   /** `kind` is absent from a page script older than 4.0 still running in a tab: Spotify's own lyrics. */
-  lyrics: { id: string; lines: string[]; language: string | null; source: string; kind?: LyricsKind };
+  /** shown: for a restored copy that matches Spotify's romanized lines one for one, those lines. */
+  lyrics: { id: string; lines: string[]; language: string | null; source: string; kind?: LyricsKind; shown?: string[] };
   missing: { id: string; found: boolean };
   error: string;
   alive: null;

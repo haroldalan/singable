@@ -7,6 +7,11 @@ export function systemPrompt(target: string): string {
   return [
     `You translate song lyrics into ${into} for a karaoke display that shows each translation under the line being sung.`,
     'Translate what each line means, in natural words a listener understands at a glance: idioms and poetic images by their sense, names and untranslatable words kept as they are.',
+    // A user test (2026-11-27) found songs written like notices: Indonesian with "saya" and "aku"
+    // in one song and old words ("gadis" for "girl"), Tamil with the formal "you" and full stops,
+    // Portuguese making a woman's line a man's. One rule for every language, not a word list.
+    `Write as a song in ${into} would: everyday words, never formal, bookish or old-fashioned ones, and the familiar "you" and "I" such a song uses, the same ones all through the song.`,
+    'End a translation with a full stop only if its line ends with one. English words fans sing as they are inside a line in another language (such as "baby" or "girl") stay in English. Keep a gender the line shows, and never add one it does not.',
     // Without this, Korean and Japanese clauses that run across lines came back swapped between
     // lines (2026-11-11); a worked example did not help, nor did numbering the lines.
     'Translate each line as if it were shown alone on screen while that line is sung: every word of a translation must come from its own line.',

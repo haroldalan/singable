@@ -1,5 +1,5 @@
 {
- "version": 10,
+ "version": 11,
  "outputs": {
   "Deva": [
    "mera dil tera hai",
@@ -12,17 +12,17 @@
    "tera dil",
    "ajj di raat",
    "sajjna ve",
-   "lakkh vaari chhupa le",
+   "lakh vaari chhupa le",
    "dil mera tera"
   ],
   "Taml": [
-   "naan unnai kaadalikkiraen",
+   "naan unnai kaadhalikkiren",
    "en nenjil nee",
-   "paartthaen 10,000 vaala"
+   "paartthen 10,000 vaala"
   ],
   "Telu": [
-   "na manasu nide",
-   "prema oka pata"
+   "naa manasu neede",
+   "prema oka paata"
   ],
   "Beng": [
    "amar sonar bangla",
@@ -36,8 +36,8 @@
    "nanna hridaya"
   ],
   "Mlym": [
-   "enre hridayam",
-   "njan ninne"
+   "ente hridayam",
+   "njaan ninne"
   ],
   "Kore": [
    "saranghae neomaneul",

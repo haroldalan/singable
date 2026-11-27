@@ -204,14 +204,14 @@ const handlers = {
     await page.mouse.move(x, y);
     return 'hovered';
   },
-  // ── The popup, in a tab of its own at the popup's size (the toolbar's popup can't be driven) ──
+  // ── The popup, in a tab of its own at the popup’s size (360 px) (the toolbar's popup can't be driven) ──
   // It shows the Spotify tab, as the toolbar's popup does. scheme: "light" or "dark", as the
   // system's setting would make it. Unlike the toolbar's popup, it stays open when you go back
   // to Spotify: popupClose closes it, as clicking away from the real one would.
   async popupOpen({ scheme } = {}) {
     if (popupPage && !popupPage.isClosed()) await popupPage.close();
     popupPage = await browser.newPage();
-    await popupPage.setViewport({ width: 320, height: 600, deviceScaleFactor: 2 });
+    await popupPage.setViewport({ width: 360, height: 600, deviceScaleFactor: 2 });
     if (scheme) await popupPage.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
     await popupPage.goto(`chrome-extension://${extId}/popup.html`, { waitUntil: 'load' });
     await new Promise((r) => setTimeout(r, 400));

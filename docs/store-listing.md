@@ -23,29 +23,33 @@ Every surface says the same thing in the same order: who it is for, what they ge
 >
 > You know the chorus by sound, not by letter. Singable shows every line of a K-pop or J-pop song
 > in letters you can sing, with the Hangul or Japanese beneath it, in the web player's own lyrics
-> and in time with the song. One switch adds the meaning in your own language: Han/Rom/Eng, like a
-> lyric video, without one open in another tab.
+> and in time with the song. One switch adds the meaning in your own language: the Hangul, how it
+> sounds and what it means, like a Han/Rom/Eng lyric video, without one open in another tab.
 >
 > ROMANIZED THE WAY IT'S SUNG
 > Korean spelled as fans write it: "gachi", not "gati". Japanese read word by word, as it's
-> pronounced. English lines stay as they are.
+> pronounced: は as "wa", not "ha". English lines stay as they are.
 >
 > HAN/ROM/ENG, ONE SWITCH AWAY
-> Turn on All three lines in the popup: the sound, the original and the meaning on every line.
-> Or one at a time, with the switcher on the lyrics or the O, R and T keys.
+> Turn on All three lines in the popup (Singable's button in the browser's toolbar): the sound,
+> the original and the meaning on every line. Or one at a time, with the switcher on the lyrics
+> or the O, R and T keys.
 >
 > IN YOUR LANGUAGE, NOT ONLY ENGLISH
-> Each line translated into Indonesian, Spanish, Portuguese, Filipino or any of over 130
-> languages. In 20 of them AI translations take over: more natural lines.
+> Each line translated by Google Translate into Indonesian, Spanish, Portuguese, Filipino or any
+> of over 130 languages. Into 20 of them an AI writes more natural lines instead: English,
+> Spanish, Portuguese, French, German, Italian, Indonesian, Vietnamese, Turkish, Russian, Arabic,
+> Japanese, Korean, Chinese (simplified and traditional), Hindi, Tamil, Telugu, Malayalam and
+> Kannada.
 >
-> EVERY OTHER SCRIPT TOO
-> Chinese pinyin, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Russian,
-> Arabic and more. An Indian song shown in English letters is found in its own script and shown
-> in that instead.
+> TAMIL, HINDI AND EVERY OTHER SCRIPT
+> Tamil, Hindi, Telugu, Punjabi and the other Indian languages get the same three lines, and an
+> Indian song shown in English letters is found in its own script and shown in that instead.
+> Chinese pinyin, Thai, Russian, Arabic and more as well.
 >
 > AND MORE
 > • Lyrics for songs that have none, synced and credited.
-> • Wrong lyrics? One click sends a song back to the player's own, with Undo.
+> • Not this song's lyrics? One click sends a song back to the player's own, with Undo.
 > • The player stays as it is: its highlighting, scrolling, click-to-seek and colours.
 >
 > HOW TO USE IT
@@ -53,9 +57,11 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Lyrics button. Works with Free and Premium. Not for the desktop or mobile apps.
 >
 > FREE AND PRIVATE
-> Free and open source. No account, no analytics, nothing about you sent to the developer. Song
-> details go to LRCLIB and YouTube Music to find lyrics; lyric lines go to Google Translate and
-> Singable's translation server to translate them. Every request is listed in the privacy policy.
+> Free and open source. No account, no analytics, nothing about you sent to the developer. To find
+> lyrics, a song's details (title, artist) go to LRCLIB and YouTube Music. To translate, its lyric
+> lines go to Google Translate and, for AI translations, to Singable's server, which keeps the
+> translation for the next listener and no IP address. AI translations can be switched off in the
+> popup. Every request is listed in the privacy policy.
 >
 > Formerly Spotify Karaoke: same extension, same settings, updated in place.
 >
@@ -65,6 +71,11 @@ Every surface says the same thing in the same order: who it is for, what they ge
 Chrome's spam policy asks that no keyword be repeated more than five times. In the name, summary
 and description together, "K-pop" appears 4 times and "romanized" 4; "Spotify" appears 8 times, 3
 of them in the two legal lines at the end, which is why the body says "the player" where it can.
+(Counted again after the user-test revision, 2026-11-27: unchanged.)
+
+The 20 languages the AI translates into are the translation server's `TARGETS`
+(`server/wrangler.jsonc`), named in all four descriptions: when `TARGETS` changes, change them
+too.
 
 **Category:** keep the current one (Chrome: Functionality & UI; Edge: Entertainment).
 
@@ -101,27 +112,40 @@ not checked by native speakers.
 >
 > Kamu hafal reff-nya dari bunyinya, bukan dari hurufnya. Singable menampilkan tiap baris lagu
 > K-pop atau J-pop dalam huruf Latin yang bisa kamu nyanyikan, dengan Hangul atau huruf Jepang di
-> bawahnya, di tampilan lirik web player itu sendiri, seirama dengan lagunya. Satu sakelar
-> menambahkan artinya dalam bahasa Indonesia: Han/Rom/Indo, seperti video lirik, tanpa membuka
-> tab lain.
+> bawahnya, di tampilan lirik web player itu sendiri, seirama dengan lagunya. Satu klik
+> menambahkan artinya dalam bahasa Indonesia: Han/Rom/Indo (Hangul, romanisasi, Indonesia),
+> seperti video lirik, tanpa membuka tab lain.
 >
 > ROMANISASI SESUAI CARA DINYANYIKAN
 > Bahasa Korea ditulis seperti yang biasa ditulis penggemar: "gachi", bukan "gati". Bahasa Jepang
-> dibaca kata demi kata, sesuai pengucapannya.
+> dibaca kata demi kata, sesuai pengucapannya: は dibaca "wa", bukan "ha".
 >
-> TIGA BARIS, SATU SAKELAR
-> Nyalakan "Tiga baris sekaligus" di popup: romanisasi, lirik asli, dan terjemahan di setiap
-> baris. Atau satu per satu, lewat pengalih di lirik atau tombol O, R, dan T.
+> TIGA BARIS, SATU KLIK
+> Klik ikon Singable di pojok kanan atas browser, lalu nyalakan "Tiga baris sekaligus":
+> romanisasi, lirik asli, dan terjemahan di setiap baris. Atau satu per satu, lewat tombol mode
+> (Asli/Romanisasi/Terjemahan) di atas lirik, atau tombol O (original), R, dan T di keyboard.
 >
 > DALAM BAHASAMU, BUKAN HANYA INGGRIS
-> Tiap baris diterjemahkan ke bahasa Indonesia atau lebih dari 130 bahasa lain.
+> Tiap baris diterjemahkan Google Terjemahan ke bahasa Indonesia atau lebih dari 130 bahasa lain.
+> Untuk 20 bahasa, AI menulis terjemahan yang lebih alami: Indonesia, Inggris, Spanyol, Portugis,
+> Prancis, Jerman, Italia, Vietnam, Turki, Rusia, Arab, Jepang, Korea, Mandarin (sederhana dan
+> tradisional), Hindi, Tamil, Telugu, Malayalam, dan Kannada.
 >
-> AKSARA LAIN JUGA
-> Pinyin Mandarin, Thai, Hindi, Tamil, Rusia, Arab, dan lainnya.
+> TAMIL, HINDI, DAN AKSARA LAIN
+> Tamil, Hindi, Telugu, Punjabi, dan bahasa India lainnya juga tampil dalam tiga baris. Lagu India
+> yang tertulis dalam huruf Latin dicari dalam aksara aslinya, lalu ditampilkan dalam aksara itu.
+> Juga Pinyin Mandarin, Thai, Rusia, Arab, dan lainnya.
 >
-> GRATIS DAN PRIVAT
-> Gratis dan sumber terbuka. Tanpa akun, tanpa analitik. Buka open.spotify.com di browser ini,
-> putar lagu, lalu klik tombol Lirik. Bukan untuk aplikasi desktop atau ponsel.
+> GRATIS DAN MENJAGA PRIVASIMU
+> Gratis dan sumber terbuka (open source). Tanpa akun, tanpa analitik, tidak ada data tentang kamu
+> yang dikirim ke pengembang. Untuk mencari lirik, info lagu (judul, artis) dikirim ke LRCLIB dan
+> YouTube Music. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
+> terjemahan AI, ke server Singable, yang menyimpan terjemahannya untuk pendengar berikutnya, tanpa
+> alamat IP. Terjemahan AI bisa dimatikan. Semua permintaan tercantum di kebijakan privasi.
+>
+> CARA PAKAI
+> Buka open.spotify.com di browser ini (akun dan playlist yang sama), putar lagu, lalu klik tombol
+> Lirik. Bisa untuk akun Free dan Premium. Bukan untuk aplikasi desktop atau ponsel.
 >
 > Dulu bernama Spotify Karaoke. Singable adalah proyek independen, tidak berafiliasi dengan
 > Spotify AB.
@@ -132,30 +156,46 @@ not checked by native speakers.
 
 > Canta con Singable: K-pop y J-pop en Spotify, cada línea romanizada, en su escritura y en tu idioma, al ritmo de la canción.
 
-> Canta con Singable: letras de K-pop romanizadas, dentro de Spotify.
+> Canta con Singable: letras de K-pop romanizadas, dentro de Spotify. Y, con un clic, su
+> significado en español.
 >
-> Te sabes el estribillo de oído, no por sus letras. Singable muestra cada línea de una canción
-> de K-pop o J-pop en letras que puedes cantar, con el hangul o el japonés debajo, en la propia
-> vista de letras del reproductor web y al ritmo de la canción. Un interruptor añade el
-> significado en español: Han/Rom/Esp, como un video de letras, sin abrir otra pestaña.
+> Te sabes el estribillo de oído, no por cómo se escribe. Singable muestra cada línea de una
+> canción de K-pop o J-pop en nuestro alfabeto, como se canta, con el coreano (hangul) o el
+> japonés debajo, en la propia vista de letras del reproductor web y al ritmo de la canción. Con
+> las tres líneas ves el hangul, cómo suena y qué significa, como en un video con la letra
+> Han/Rom/Esp, sin abrir otra pestaña.
 >
 > ROMANIZADO COMO SE CANTA
 > El coreano escrito como lo escriben los fans: "gachi", no "gati". El japonés leído palabra por
-> palabra, como se pronuncia.
+> palabra, como se pronuncia: は suena "wa", no "ha".
 >
-> LAS TRES LÍNEAS, CON UN INTERRUPTOR
-> Activa "Las tres líneas" en la ventana de la extensión: romanizada, original y traducida en cada
-> línea. O una por una, con el selector sobre la letra o las teclas O, R y T.
+> LAS TRES LÍNEAS, CON UN CLIC
+> Haz clic en el icono de Singable en la barra del navegador y activa "Las tres líneas":
+> romanizada, original y traducida en cada línea. O una por una, con el selector sobre la letra o
+> las teclas O, R y T.
 >
 > EN TU IDIOMA, NO SOLO EN INGLÉS
-> Cada línea traducida al español o a más de 130 idiomas.
+> Cada línea traducida por Google Traductor al español o a cualquiera de más de 130
+> idiomas. A 20 de ellos traduce una IA, con frases más naturales: español, inglés, portugués,
+> francés, alemán, italiano, indonesio, vietnamita, turco, ruso, árabe, japonés, coreano, chino
+> (simplificado y tradicional), hindi, tamil, telugu, malayalam y kannada.
 >
-> Y OTRAS ESCRITURAS
-> Pinyin chino, tailandés, hindi, tamil, ruso, árabe y más.
+> TAMIL, HINDI Y TODAS LAS DEMÁS ESCRITURAS
+> El tamil, el hindi, el telugu, el panyabí y las demás lenguas de la India también tienen sus tres
+> líneas, y una canción india mostrada en alfabeto latino se busca en su propia escritura y se
+> muestra en ella. También pinyin chino, tailandés, ruso, árabe y más.
 >
 > GRATIS Y PRIVADO
-> Gratis y de código abierto. Sin cuenta, sin analíticas. Abre open.spotify.com en este navegador,
-> pon una canción y haz clic en el botón Letra. No funciona en las apps de escritorio ni del móvil.
+> Gratis y de código abierto. Sin cuenta, sin analíticas, nada sobre ti se envía al desarrollador.
+> Para encontrar letras, los datos de la canción (título, artista) van a LRCLIB y YouTube Music.
+> Para traducir, las líneas de la letra van a Google Traductor y, con las traducciones con IA,
+> al servidor de Singable, que guarda la traducción para el siguiente oyente, sin tu dirección IP.
+> Las traducciones con IA se pueden desactivar. Cada envío figura en la política de privacidad.
+>
+> CÓMO USARLO
+> Abre open.spotify.com en este navegador (la misma cuenta, las mismas listas), pon una canción y
+> haz clic en el botón Letra. Funciona con Free y Premium. No funciona en las apps de escritorio ni
+> del móvil.
 >
 > Antes se llamaba Spotify Karaoke. Singable es un proyecto independiente, no afiliado a
 > Spotify AB.
@@ -166,33 +206,54 @@ not checked by native speakers.
 
 > Cante K-pop e J-pop no Spotify: cada verso romanizado, na escrita original e no seu idioma, no ritmo da música.
 
-> Letras de K-pop romanizadas, dentro do Spotify.
+> Letras de K-pop romanizadas, dentro do Spotify. E, com um clique, o significado em português.
 >
-> Você sabe o refrão de ouvido, não pelas letras. O Singable mostra cada verso de uma música de
-> K-pop ou J-pop em letras que você consegue cantar, com o hangul ou o japonês embaixo, na própria
-> tela de letras do player web e no ritmo da música. Um botão acrescenta o significado em
-> português: Han/Rom/PT, como um vídeo de letra, sem abrir outra aba.
+> Você sabe o refrão de ouvido, não pela escrita. O Singable mostra cada linha de uma música de
+> K-pop ou J-pop no nosso alfabeto, do jeito que se canta, com o coreano (hangul) ou o japonês
+> embaixo, na própria tela de letra do player web e no ritmo da música. Com as três linhas, você
+> vê o hangul, como soa e o que significa, como num vídeo com a letra feito por fãs (o
+> "Han/Rom/PT"), sem abrir outra aba.
 >
 > ROMANIZADO DO JEITO QUE SE CANTA
 > O coreano escrito como os fãs escrevem: "gachi", não "gati". O japonês lido palavra por palavra,
-> como se pronuncia.
+> como se pronuncia: は soa "wa", não "ha".
 >
-> AS TRÊS LINHAS, COM UM BOTÃO
-> Ative "As três linhas" na janela da extensão: romanizada, original e traduzida em cada verso. Ou
-> uma de cada vez, com o seletor sobre a letra ou as teclas O, R e T.
+> AS TRÊS LINHAS, COM UM CLIQUE
+> Clique no ícone do Singable na barra do navegador e ative "As três linhas": romanizada, original
+> e traduzida em cada linha. Ou uma de cada vez, com o seletor sobre a letra ou as teclas O, R e T.
 >
 > NO SEU IDIOMA, NÃO SÓ EM INGLÊS
-> Cada verso traduzido para o português ou para mais de 130 idiomas.
+> Cada linha traduzida pelo Google Tradutor para o português ou para qualquer um de mais de 130
+> idiomas. Para 20 deles, uma IA escreve linhas mais naturais: português, inglês, espanhol,
+> francês, alemão, italiano, indonésio, vietnamita, turco, russo, árabe, japonês, coreano, chinês
+> (simplificado e tradicional), hindi, tâmil, télugo, malaiala e canarim.
 >
-> E OUTRAS ESCRITAS
-> Pinyin chinês, tailandês, hindi, tâmil, russo, árabe e mais.
+> TÂMIL, HINDI E TODAS AS OUTRAS ESCRITAS
+> Tâmil, hindi, télugo, panjabi e as outras línguas da Índia também têm as três linhas, e uma
+> música indiana mostrada no alfabeto latino é encontrada na sua escrita original e mostrada nela.
+> E também pinyin chinês, tailandês, russo, árabe e mais.
 >
 > GRÁTIS E PRIVADO
-> Grátis e de código aberto. Sem conta, sem análise de uso. Abra open.spotify.com neste navegador,
-> toque uma música e clique no botão Letra. Não funciona nos apps de computador ou de celular.
+> Grátis e de código aberto. Sem conta, sem análise de uso, nada sobre você enviado ao
+> desenvolvedor. Para achar a letra, os dados da música (título, artista) vão para o LRCLIB e o
+> YouTube Music. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
+> IA, para o servidor do Singable, que guarda a tradução para o próximo ouvinte, sem o seu
+> endereço IP. As traduções com IA podem ser desligadas. Cada envio está na política de
+> privacidade.
+>
+> COMO USAR
+> Abra open.spotify.com neste navegador (a mesma conta, as mesmas playlists), toque uma música e
+> clique no botão Letra. Funciona no Free e no Premium. Não funciona nos apps de computador ou de
+> celular.
 >
 > Antes se chamava Spotify Karaoke. O Singable é um projeto independente, sem vínculo com a
 > Spotify AB.
+
+The localized descriptions were revised after a user test (2026-11-27): no "sakelar", "pengalih",
+"popup" or "privat" in Indonesian (a wall switch, an odd word, an ad window, private tutoring to a
+19-year-old in Jakarta); no "letras" for both lyrics and letters, and "linha" throughout as in the
+popup, in Portuguese; in each, the meaning in your language near the top, the 20 AI languages
+named, and where lyric lines go.
 
 ## Images
 
@@ -210,6 +271,16 @@ replacing the old ones:
    (`screenshot-3-your-language.png`)
 4. **"J-pop and anime too."** A Japanese song romanized. (`screenshot-4-jpop.png`)
 5. **"And every other script."** A Tamil song with all three lines. (`screenshot-5-every-script.png`)
+
+**Captions for the next render** (the user test, 2026-11-27: "too" made a J-pop fan feel an
+afterthought, and a Tamil listener nearly scrolled past; the images above still have the old
+ones). The captions are set in `tools/brand/render.mjs`:
+
+- 2: sub-line "The Hangul, how it sounds and what it means, in your own language."
+- 4: **"J-pop and anime, *as they're sung.*"**, sub-line "Japanese read word by word: は as
+  "wa", not "ha"."
+- 5: **"Tamil, Hindi and *every other script.*"**, sub-line "Indian songs back in their own
+  script; Chinese, Thai, Arabic and more."
 6. **"Your songs in their own script."** A Hindi song restored to Devanagari (Firefox only;
    `screenshot-6-original-script.png`, with its earlier caption).
 7. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB (Firefox only;

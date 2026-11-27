@@ -36,12 +36,16 @@
     "description": "Mode: the lyrics translated."
   },
   "keysHint": {
-    "message": "Press O, R or T on the lyrics",
-    "description": "Under the modes."
+    "message": "O, R or T on the lyrics",
+    "description": "Under the modes: the keys that pick the main line while the lyrics are on screen (a link to the browser's shortcuts follows). The letters are those of the English mode names: say which mode each is where they differ."
   },
-  "shortcutsLink": {
-    "message": "Alt+Shift shortcuts",
-    "description": "Link to the browser's shortcut settings."
+  "keysAnywhere": {
+    "message": "{1} anywhere",
+    "description": "After the keys hint, a link: the browser shortcuts assigned to the three modes. {1}: such as Alt+Shift+O/R/T."
+  },
+  "setShortcuts": {
+    "message": "Set shortcuts",
+    "description": "After the keys hint, a link to the browser's shortcut settings, when no shortcut is assigned."
   },
   "shortcutsTitle": {
     "message": "Opens your browser’s shortcut settings",
@@ -54,6 +58,10 @@
   "searchLanguages": {
     "message": "Search languages",
     "description": "Placeholder of the language search."
+  },
+  "langYours": {
+    "message": "Your languages",
+    "description": "Group at the top of the language list: the browser's languages and the ones chosen lately."
   },
   "langCommon": {
     "message": "Common",
@@ -72,8 +80,8 @@
     "description": "Switch."
   },
   "aiDesc": {
-    "message": "More natural, from Singable’s server",
-    "description": "Under the AI switch."
+    "message": "More natural. Sends the lines to Singable’s server. Off: Google Translate only.",
+    "description": "Under the AI switch: what it does on and off, and where the lines go."
   },
   "aiNotInto": {
     "message": "Not into {1} yet: showing Google’s.",
@@ -88,8 +96,8 @@
     "description": "Switch."
   },
   "twoDesc": {
-    "message": "The original beneath the main line",
-    "description": "Under the Two lines switch."
+    "message": "The original under Romanized or Translated",
+    "description": "Under the Two lines switch: in Romanized and Translated modes, the original lyrics beneath the main line (Original mode shows Spotify's lyrics as they are)."
   },
   "twoIncluded": {
     "message": "Included in all three lines",
@@ -105,7 +113,7 @@
   },
   "showSwitcher": {
     "message": "Show the switcher",
-    "description": "Switch."
+    "description": "Switch: the small control on the lyrics that picks the main line."
   },
   "pillDesc": {
     "message": "Pick the main line on the lyrics",
@@ -131,9 +139,17 @@
     "message": "Cached lyrics, romanizations and translations",
     "description": "Tooltip."
   },
-  "clickAgain": {
-    "message": "Click again",
-    "description": "The button asks for a second click."
+  "clearConfirm": {
+    "message": "Clear cached lyrics and translations? They’ll be fetched again when needed.",
+    "description": "Question before the cache is cleared."
+  },
+  "clear": {
+    "message": "Clear",
+    "description": "Button: clears the cache."
+  },
+  "cacheEmpty": {
+    "message": "empty",
+    "description": "Size of a cache with nothing in it."
   },
   "cleared": {
     "message": "Cleared",
@@ -164,11 +180,15 @@
     "description": "Button."
   },
   "starTitle": {
-    "message": "Star this project on GitHub",
-    "description": "Link to the repository."
+    "message": "Star on GitHub",
+    "description": "Footer link to the repository, beside a star."
+  },
+  "privacy": {
+    "message": "Privacy",
+    "description": "Footer link to the privacy policy."
   },
   "madeBy": {
-    "message": "Made with ❤️ by Harold Alan",
+    "message": "Made with ♥︎ by Harold Alan",
     "description": "Footer."
   },
   "openingSpotify": {
@@ -186,6 +206,10 @@
   "working": {
     "message": "Working",
     "description": "Status: all is well."
+  },
+  "workingDot": {
+    "message": "Working in this Spotify tab",
+    "description": "Tooltip and screen-reader name of the green dot by the song playing."
   },
   "pausedUntil": {
     "message": "Translations paused until {1}",
@@ -224,8 +248,8 @@
     "description": "Note."
   },
   "oursAgainAfterReload": {
-    "message": "Ours show again after a reload",
-    "description": "Note."
+    "message": "Singable’s lyrics show again after a reload",
+    "description": "Note: the song was sent back to Singable's lyrics."
   },
   "showingSpotifys": {
     "message": "Showing Spotify’s lyrics for this song.",
@@ -267,9 +291,29 @@
     "message": "Original script restored, from {1}.",
     "description": "{1}: a source."
   },
+  "spotifysLyrics": {
+    "message": "Lyrics from Spotify.",
+    "description": "Note in the song row: the lyrics on screen are Spotify's own."
+  },
+  "translatedByAi": {
+    "message": "Translation: AI.",
+    "description": "Note in the song row, after where the lyrics are from."
+  },
+  "translatedByGoogle": {
+    "message": "Translation: Google Translate.",
+    "description": "Note in the song row, after where the lyrics are from."
+  },
+  "translatedByBoth": {
+    "message": "Translation: Google, then AI.",
+    "description": "Note in the song row: lines already sung kept Google's translation, the rest are the AI's."
+  },
   "wrongLyrics": {
-    "message": "Wrong lyrics?",
-    "description": "Link: send the song back to Spotify's lyrics."
+    "message": "Not this song’s lyrics?",
+    "description": "Link after where the lyrics are from: for lyrics of another song, or wrong words (not a wrong romanization); sends the song back to Spotify's lyrics."
+  },
+  "wrongLyricsTitle": {
+    "message": "Show Spotify’s own lyrics for this song instead",
+    "description": "Tooltip of that link."
   },
   "alreadyIn": {
     "message": "Already in {1}: shown as it is.",
@@ -278,6 +322,10 @@
   "alreadyLatin": {
     "message": "Already in Latin script: nothing to romanize.",
     "description": "Note."
+  },
+  "inLatinLetters": {
+    "message": "In English letters: the {1} script wasn’t found.",
+    "description": "Note: the lyrics are in Latin (English) letters, and the song's own script wasn't found. {1}: a language name, such as Tamil."
   },
   "openLyricsHint": {
     "message": "Open its lyrics with Spotify’s Lyrics button.",
@@ -288,12 +336,12 @@
     "description": "Label for screen readers."
   },
   "addLyricsLrclib": {
-    "message": "Add the lyrics yourself",
-    "description": "Button on the no-lyrics notice: opens LRCLIB, the free lyrics library the extension searches, to add this song's lyrics."
+    "message": "Add the lyrics to LRCLIB (opens a new tab)",
+    "description": "Button on the no-lyrics notice: opens LRCLIB, the free lyrics library the extension searches, in a new tab, to add this song's lyrics."
   },
   "addedSearchAgain": {
-    "message": "Added them? Search again to show them.",
-    "description": "Note."
+    "message": "Added them in the LRCLIB tab? Search again to show them.",
+    "description": "Note after the LRCLIB tab was opened."
   },
   "spotifyInstrumental": {
     "message": "Spotify lists this as an instrumental.",
