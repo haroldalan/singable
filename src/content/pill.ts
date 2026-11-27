@@ -35,6 +35,9 @@ const CSS = `
   border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
 }
 .actions > button:hover, .actions > a:hover { background-color: rgba(0, 0, 0, .6); border-color: rgba(255, 255, 255, .3); }
+/* The suggested step stays white with black text: the backing above must not cover it. */
+.actions > .primary, .actions > .primary:hover { background-color: #fff; color: #000; border-color: transparent; }
+.actions > .working, .actions > .working:hover { background-color: rgba(0, 0, 0, .4); color: #fff; }
 .capsule {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px;
   background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(4px) saturate(180%); backdrop-filter: blur(4px) saturate(180%);
@@ -315,10 +318,9 @@ export class Pill {
       this.noticeCapsule.replaceChildren(
         ...n.actions.map((a) => {
           const el = a.href ? document.createElement('a') : document.createElement('button');
-          // A link opens a site in a new tab: it says so, as links on the web do.
-          const label = a.href ? `${a.label} ↗` : a.label;
-          el.textContent = label;
-          if (!a.busy) el.dataset.label = label;
+          // A link's own words say it opens a new tab (_locales addLyricsLrclib).
+          el.textContent = a.label;
+          if (!a.busy) el.dataset.label = a.label;
           if (a.primary) el.className = 'primary';
           if (a.busy) {
             el.className = 'working';
