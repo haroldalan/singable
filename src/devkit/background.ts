@@ -30,13 +30,13 @@ export function devTrail(n = 50): string[] {
 }
 
 /** Wraps the background's handlers so each request is logged with its time and outcome. */
-export function logged<H extends Record<string, (p: never) => unknown>>(handlers: H): H {
-  const out = {} as Record<string, (p: never) => unknown>;
+export function logged<H extends Record<string, (p: never, s: never) => unknown>>(handlers: H): H {
+  const out = {} as Record<string, (p: never, s: never) => unknown>;
   for (const [name, fn] of Object.entries(handlers)) {
-    out[name] = async (p: never) => {
+    out[name] = async (p: never, s: never) => {
       const t = performance.now();
       try {
-        const v = await fn(p);
+        const v = await fn(p, s);
         devLog(`${name} ${Math.round(performance.now() - t)} ms ${summary(v)}${about(p)}`);
         return v;
       } catch (e) {

@@ -1,5 +1,6 @@
 // The whole extension-internal protocol, content script -> background, in one table.
 import type { AiResult, FoundLyrics, NativeResult, Processed, TrackMeta } from './types';
+import type { Palette } from './palette';
 
 export interface Api {
   /** Lyrics for a song Spotify has none for. null: nothing usable found. */
@@ -29,6 +30,8 @@ export interface Api {
   aiServes: (req: { target: string }) => boolean;
   /** Get ready for a song in this language (Japanese: load the dictionary now). */
   warm: (req: { language: string }) => true;
+  /** The song's colours in this Spotify tab (null: no song): its toolbar icon and popup take them. */
+  songColours: (req: { palette: Palette | null }) => true;
   /** Diagnostics for the popup. */
   status: () => { version: string };
 }
@@ -54,7 +57,7 @@ export async function call<M extends Method>(method: M, params: Params<M>): Prom
   return res.value;
 }
 
-type Handlers = { [M in Method]: (params: Params<M>) => Promise<Result<M>> | Result<M> };
+type Handlers = { [M in Method]: (params: Params<M>, sender: chrome.runtime.MessageSender) => Promise<Result<M>> | Result<M> };
 
 /** Background side. `heard`: told who sent each request (e.g. which tab is a Spotify tab). */
 export function serve(handlers: Handlers, heard?: (sender: chrome.runtime.MessageSender) => void): void {
@@ -62,9 +65,9 @@ export function serve(handlers: Handlers, heard?: (sender: chrome.runtime.Messag
     const req = msg as Request | undefined;
     if (!req?.sk || typeof req.method !== 'string' || !Object.hasOwn(handlers, req.method)) return false;
     heard?.(sender);
-    const fn = handlers[req.method] as (p: unknown) => unknown;
+    const fn = handlers[req.method] as (p: unknown, s: chrome.runtime.MessageSender) => unknown;
     Promise.resolve()
-      .then(() => fn(req.params))
+      .then(() => fn(req.params, sender))
       .then(
         (value) => sendResponse({ ok: true, value }),
         (e) => sendResponse({ ok: false, error: String(e?.message || e) }),

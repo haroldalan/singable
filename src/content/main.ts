@@ -13,6 +13,7 @@ import { DEVKIT } from '../devkit/protocol';
 import { serveDevkit, toBackground } from '../devkit/content';
 import { hash } from '../shared/hash';
 import { t } from '../shared/i18n';
+import { watchSongColours } from './colours';
 
 /**
  * A reload Spotify needs before it shows a change: lyrics found by Search again, or the
@@ -433,6 +434,8 @@ export async function startContent(): Promise<void> {
   });
 
   listenForKeys(window, () => lastView.lineCount > 0 && lyricsViewOpen(), pick, signal);
+  // The song's colours, for the toolbar icon and the popup.
+  watchSongColours(document, (palette) => void call('songColours', { palette }).catch(() => {}), signal);
 
   // The popup: the song playing, Search again, Not this song, and the reload they lead to.
   const onMessage = (msg: unknown, _sender: chrome.runtime.MessageSender, reply: (r: unknown) => void) => {

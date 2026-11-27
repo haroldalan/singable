@@ -13,6 +13,7 @@ import { installHeaderRules } from './net';
 import { DEVKIT } from '../devkit/protocol';
 import { logged, serveDevkitBackground } from '../devkit/background';
 import { SPOTIFY_TABS, markSpotifyTab, startToolbar } from './toolbar';
+import { forgetTab, setSongColours } from './songColours';
 
 /**
  * Spotify tabs open when the extension is installed or updated get the scripts now, not at
@@ -46,8 +47,10 @@ export function startBackground(): void {
       console.warn('[spotify-karaoke] header rules:', e);
     },
   );
+  // Each handler is given its request alone (wrapped where a function takes more), except the
+  // one that needs to know which tab asked.
   const handlers: Parameters<typeof serve>[0] = {
-    findLyrics,
+    findLyrics: (meta) => findLyrics(meta),
     knownNoLyrics: async () => ({ none: await knownNoLyrics(), instrumental: await knownInstrumental() }),
     retryLyrics: (meta) => retryLyrics(meta),
     storage: async () => ({ bytes: await cacheBytes() }),
@@ -56,8 +59,8 @@ export function startBackground(): void {
       await ensurePauseLoaded();
       return { sources: await getHealth(), googleBlockedUntil: googleBlockedUntil() };
     },
-    restoreNative,
-    process: processLines,
+    restoreNative: (req) => restoreNative(req),
+    process: (req) => processLines(req),
     aiLookup: (req) => aiLookup(req),
     aiTranslate: (req) => aiTranslate(req),
     aiServes: ({ target }) => aiServes(target),
@@ -65,8 +68,10 @@ export function startBackground(): void {
       if (language === 'ja') void japaneseAnalyzer().catch(() => {});
       return true as const;
     },
+    songColours: ({ palette }, sender) => setSongColours(palette, sender),
     status: () => ({ version: chrome.runtime.getManifest().version }),
   };
+  chrome.tabs.onRemoved.addListener(forgetTab);
   // Every request from a Spotify tab also tells the toolbar button it is one (toolbar.ts).
   serve(DEVKIT ? logged(handlers) : handlers, markSpotifyTab);
   startToolbar();

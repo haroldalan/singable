@@ -221,10 +221,12 @@ const handlers = {
     return [...seen.values()];
   },
   /** Screenshots a page in a separate tab (e.g. the popup: {"url":"popup"}), then closes it. */
-  async shotTab({ url, file, width = 360, height = 600 }) {
+  async shotTab({ url, file, width = 360, height = 600, scheme }) {
     const page = await browser.newPage();
     try {
       await page.setViewport({ width, height, deviceScaleFactor: 2 });
+      // scheme: "light" or "dark", as the system's setting would make it.
+      if (scheme) await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
       await page.goto(url === 'popup' ? `chrome-extension://${extId}/popup.html` : url, { waitUntil: 'load' });
       await new Promise((r) => setTimeout(r, 500));
       const out = path.resolve(file || path.join(root, '.live/tab.png'));

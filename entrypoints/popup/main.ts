@@ -6,6 +6,7 @@ import type { PageRequest, PageStatus } from '../../src/content/main';
 import { AI_SERVER } from '../../src/shared/ai';
 import { DEVKIT } from '../../src/devkit/protocol';
 import { t, uiLanguage, type MessageKey } from '../../src/shared/i18n';
+import { coloursKey, themeVars, type Palette } from '../../src/shared/palette';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -216,6 +217,27 @@ async function spotifyTab(): Promise<chrome.tabs.Tab | null> {
   const tabs = await chrome.tabs.query({ url: 'https://open.spotify.com/*' });
   return tabs.find((t) => t.audible) ?? tabs[0] ?? null;
 }
+
+// ── Colours: the song's in the Spotify tab (src/shared/palette.ts), neutral without one ──
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+let songPalette: Palette | null = null;
+function paint(p: Palette | null) {
+  songPalette = p;
+  const root = document.documentElement.style;
+  for (const name of ['--accent', '--on-accent', '--wash']) root.removeProperty(name);
+  for (const [name, value] of Object.entries(themeVars(p, darkMode.matches))) root.setProperty(name, value);
+}
+darkMode.addEventListener('change', () => paint(songPalette));
+void spotifyTab().then(async (t) => {
+  if (t?.id === undefined) return;
+  const key = coloursKey(t.id);
+  const kept = (await chrome.storage.session.get(key))[key] as Palette | undefined;
+  if (kept) paint(kept);
+  // The song changes while the popup is open: its colours follow.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && key in changes) paint((changes[key].newValue as Palette | undefined) ?? null);
+  });
+}).catch(() => {});
 
 /** The tab this popup is on is still loading (it may be the Spotify tab the toolbar button just opened). */
 let hereLoading = false;
