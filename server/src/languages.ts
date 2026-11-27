@@ -5,8 +5,15 @@ import { expectedScript, otherScripts, scriptCounts } from '../../src/shared/scr
 
 const NAMES = new Map(LANGUAGES);
 
+/**
+ * How the AI is told a language where the picker's label isn't how a person would say it:
+ * Google's "pt" is Brazilian Portuguese, and the AI's translations match it (European forms
+ * such as "Deixe-me" came through before, 2026-11-27).
+ */
+const SAY_AS: Record<string, string> = { pt: 'Brazilian Portuguese' };
+
 /** The English name of a target language code ("ta" -> "Tamil"); undefined for one the extension doesn't offer. */
-export const languageName = (code: string): string | undefined => NAMES.get(code);
+export const languageName = (code: string): string | undefined => (NAMES.has(code) ? SAY_AS[code] ?? NAMES.get(code) : undefined);
 
 /**
  * Whether translations into this language are served: TARGETS names it, or is "*" (every

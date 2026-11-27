@@ -467,7 +467,7 @@ async function refresh(note = '') {
 async function renderStatus() {
   tab = await spotifyTab();
   const [page, health] = await Promise.all([ask<PageStatus>({ sk: 'page-status' }), call('health', {}).catch(() => null)]);
-  const sources = { lrclib: 'LRCLIB', ytm: 'YouTube Music', google: 'Google Translate' } as const;
+  const sources = { lrclib: 'LRCLIB', ytm: 'YouTube Music', google: t('googleTranslateName') } as const;
   // The AI server not answering isn't a failure of the extension (Google's translations show):
   // said under its own switch, never in the status line.
   const paused = health?.sources.ai?.ok === false;

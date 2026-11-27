@@ -68,14 +68,14 @@ const LOCALIZED = {
   es: [
     ['Canta K-pop *como suena.*', 'Cada línea romanizada, con el hangul debajo, al ritmo de la canción.'],
     ['Las tres líneas, *con un clic.*', 'El hangul, cómo suena y qué significa, en español.', 'kpop-three-es'],
-    ['En tu idioma, *no solo en inglés.*', 'Español aquí, o cualquiera de más de 130 idiomas.', 'kpop-translated-es'],
+    ['En tu idioma, *no solo en inglés.*', 'Aquí en español, o en cualquiera de más de 130 idiomas.', 'kpop-translated-es'],
     ['J-pop y anime, *como se cantan.*', 'El japonés leído palabra por palabra: は suena “wa”, no “ha”.'],
     ['Tamil, hindi y *todas las demás escrituras.*', 'Canciones indias en su escritura original; también chino, tailandés, árabe y más.', 'hero-tamil-es'],
   ],
   pt_BR: [
     ['Cante K-pop *do jeito que soa.*', 'Cada linha romanizada, com o hangul embaixo, no ritmo da música.'],
     ['As três linhas, *com um clique.*', 'O hangul, como soa e o que significa, em português.', 'kpop-three-pt'],
-    ['No seu idioma, *não só em inglês.*', 'Português aqui, ou qualquer um de mais de 130 idiomas.', 'kpop-translated-pt'],
+    ['No seu idioma, *não só em inglês.*', 'Aqui em português, ou em qualquer um de mais de 130 idiomas.', 'kpop-translated-pt'],
     ['J-pop e anime, *do jeito que se canta.*', 'O japonês lido palavra por palavra: は soa “wa”, não “ha”.'],
     ['Tâmil, hindi e *todas as outras escritas.*', 'Músicas indianas de volta à escrita original; também chinês, tailandês, árabe e mais.', 'hero-tamil-pt'],
   ],

@@ -4,7 +4,7 @@
     "description": "The extension's name in the store and the browser (at most 75 characters)."
   },
   "extDescription": {
-    "message": "Ikut bernyanyi K-pop dan J-pop di Spotify: tiap baris dalam huruf Latin, aksara aslinya, dan bahasamu, seirama dengan lagunya.",
+    "message": "Nyanyikan lagu K-pop dan J-pop di Spotify: tiap baris dalam huruf Latin, aksara aslinya, dan bahasamu, seirama dengan lagunya.",
     "description": "The store summary (at most 132 characters)."
   },
   "cmdOriginal": {
@@ -36,7 +36,7 @@
     "description": "Mode: the lyrics translated."
   },
   "keysHint": {
-    "message": "O (Asli), R, T di lirik",
+    "message": "O (Asli), R, atau T di lirik",
     "description": "Under the modes: the keys that pick the main line while the lyrics are on screen (a link to the browser's shortcuts follows). The letters are those of the English mode names: say which mode each is where they differ."
   },
   "keysAnywhere": {
@@ -80,11 +80,11 @@
     "description": "Switch."
   },
   "aiDesc": {
-    "message": "Lebih alami. Lirik dikirim ke server Singable. Mati: hanya Google Terjemahan.",
+    "message": "Lebih alami. Lirik dikirim ke server Singable. Jika dimatikan: hanya Google Terjemahan.",
     "description": "Under the AI switch: what it does on and off, and where the lines go."
   },
   "aiNotInto": {
-    "message": "Belum menerjemahkan ke {1}: memakai Google.",
+    "message": "AI belum tersedia untuk bahasa {1}: memakai Google.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
@@ -96,7 +96,7 @@
     "description": "Switch."
   },
   "twoDesc": {
-    "message": "Lirik asli di bawah Romanisasi/Terjemahan",
+    "message": "Lirik asli di bawah Romanisasi atau Terjemahan",
     "description": "Under the Two lines switch: in Romanized and Translated modes, the original lyrics beneath the main line (Original mode shows Spotify's lyrics as they are)."
   },
   "twoIncluded": {
@@ -231,7 +231,7 @@
     "description": "Link."
   },
   "reloadsWhenEnds": {
-    "message": "Spotify dimuat ulang saat lagu ini selesai.",
+    "message": "Spotify akan dimuat ulang setelah lagu ini selesai.",
     "description": "Note."
   },
   "whichStopsMusic": {
@@ -255,7 +255,7 @@
     "description": "Note."
   },
   "instrumentalNone": {
-    "message": "Instrumental: tidak ada lirik.",
+    "message": "Lagu instrumental: tidak ada lirik.",
     "description": "Note."
   },
   "noLyricsFound": {
@@ -283,11 +283,11 @@
     "description": "{1}: a source, such as LRCLIB."
   },
   "syncedFrom": {
-    "message": "Lirik tersinkron dari {1}.",
+    "message": "Lirik sinkron dari {1}.",
     "description": "{1}: a source."
   },
   "restoredFrom": {
-    "message": "Aksara asli dipulihkan, dari {1}.",
+    "message": "Aksara asli dipulihkan dari {1}.",
     "description": "{1}: a source."
   },
   "spotifysLyrics": {
@@ -355,7 +355,10 @@
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
-    "message": "Belum bisa menerjemahkan: akan dicoba lagi sebentar lagi.",
+    "message": "Belum bisa menerjemahkan sekarang: akan segera dicoba lagi.",
     "description": "Note on the lyrics."
+  },
+  "googleTranslateName": {
+    "message": "Google Terjemahan"
   }
 }

@@ -1,4 +1,5 @@
 // Lines here are made up, never a song's lyrics.
+import { languageName } from '../src/languages';
 import { describe, expect, it, vi } from 'vitest';
 import type { Submitted } from '../src/backlog';
 import { LIMITS, askOrder, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
@@ -217,6 +218,13 @@ describe('the AI client', () => {
     expect(p).toMatch(/never add one/);
     // Sent with every song: it stays short.
     expect(p.length).toBeLessThan(1700);
+  });
+
+  it('asks for Brazilian Portuguese, as Google\'s "pt" is, and other languages by their names', () => {
+    expect(systemPrompt('pt')).toMatch(/into Brazilian Portuguese for/);
+    expect(systemPrompt('pt')).not.toMatch(/\(Brazil\)/);
+    expect(systemPrompt('zh-TW')).toMatch(/into Chinese/);
+    expect(languageName('xx')).toBeUndefined();
   });
 
   it('asks without thinking, with the lines as data, and tells busy from broken', async () => {

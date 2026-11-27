@@ -358,5 +358,9 @@
   "translationUnavailable": {
     "message": "Can’t translate right now: trying again soon.",
     "description": "Note on the lyrics."
+  },
+  "googleTranslateName": {
+    "message": "Google Translate",
+    "description": "Google Translate's name as Google uses it in this language (the popup's \"{1} isn't answering\" line)."
   }
 }

@@ -4,7 +4,7 @@
     "description": "The extension's name in the store and the browser (at most 75 characters)."
   },
   "extDescription": {
-    "message": "Canta con Singable: K-pop y J-pop en Spotify, cada línea romanizada, en su escritura y en tu idioma, al ritmo de la canción.",
+    "message": "Canta K-pop y J-pop en Spotify: cada línea romanizada, en su escritura original y en tu idioma, al ritmo de la canción.",
     "description": "The store summary (at most 132 characters)."
   },
   "cmdOriginal": {
@@ -48,7 +48,7 @@
     "description": "After the keys hint, a link to the browser's shortcut settings, when no shortcut is assigned."
   },
   "shortcutsTitle": {
-    "message": "Abre los atajos de tu navegador",
+    "message": "Abre la configuración de atajos de tu navegador",
     "description": "Tooltip of that link."
   },
   "translateInto": {
@@ -80,15 +80,15 @@
     "description": "Switch."
   },
   "aiDesc": {
-    "message": "Más naturales. Envía la letra al servidor de Singable. Apagado: solo Google Traductor.",
+    "message": "Más naturales. Envía la letra al servidor de Singable. Desactivado: solo Google Traductor.",
     "description": "Under the AI switch: what it does on and off, and where the lines go."
   },
   "aiNotInto": {
-    "message": "Aún no traduce al {1}: se muestra Google.",
+    "message": "La IA aún no traduce al {1}: se usa Google.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
-    "message": "En pausa por ahora: se muestra Google",
+    "message": "En pausa por ahora: se usa Google",
     "description": "Under the AI switch."
   },
   "twoLines": {
@@ -108,7 +108,7 @@
     "description": "Switch."
   },
   "allLinesDesc": {
-    "message": "Original, romanizado y traducido",
+    "message": "Original, romanizada y traducida",
     "description": "Under the All three lines switch."
   },
   "showSwitcher": {
@@ -195,7 +195,7 @@
     "description": "Status."
   },
   "openSpotifyHint": {
-    "message": "Abre Spotify, pon una canción y pulsa el botón Letra",
+    "message": "Abre Spotify, pon una canción y haz clic en el botón Letra",
     "description": "Status. Spotify's own name for its Lyrics button."
   },
   "reloadToStart": {
@@ -231,11 +231,11 @@
     "description": "Link."
   },
   "reloadsWhenEnds": {
-    "message": "Spotify se recargará cuando acabe esta canción.",
+    "message": "Spotify se recargará cuando termine esta canción.",
     "description": "Note."
   },
   "whichStopsMusic": {
-    "message": "{1}, y eso detiene la música.",
+    "message": "{1}, lo que detiene la música.",
     "description": "{1}: one of the three notes that follow."
   },
   "foundAfterReload": {
@@ -247,7 +247,7 @@
     "description": "Note."
   },
   "oursAgainAfterReload": {
-    "message": "La letra de Singable vuelve tras recargar",
+    "message": "La letra de Singable volverá tras recargar",
     "description": "Note: the song was sent back to Singable's lyrics."
   },
   "showingSpotifys": {
@@ -263,7 +263,7 @@
     "description": "Note."
   },
   "stillNoLyrics": {
-    "message": "Sigue sin encontrarse la letra.",
+    "message": "Sigue sin aparecer la letra.",
     "description": "Note."
   },
   "searchAgain": {
@@ -287,7 +287,7 @@
     "description": "{1}: a source."
   },
   "restoredFrom": {
-    "message": "Escritura original restaurada, de {1}.",
+    "message": "Escritura original recuperada de {1}.",
     "description": "{1}: a source."
   },
   "spotifysLyrics": {
@@ -323,7 +323,7 @@
     "description": "Note."
   },
   "inLatinLetters": {
-    "message": "En alfabeto latino: no se encontró la escritura en {1}.",
+    "message": "En alfabeto latino: no se encontró en escritura {1}.",
     "description": "Note: the lyrics are in Latin (English) letters, and the song's own script wasn't found. {1}: a language name, such as Tamil."
   },
   "openLyricsHint": {
@@ -351,11 +351,14 @@
     "description": "Note."
   },
   "translationsPausedFew": {
-    "message": "Traducciones en pausa unos minutos.",
+    "message": "Traducciones en pausa durante unos minutos.",
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
     "message": "No se puede traducir ahora: se volverá a intentar pronto.",
     "description": "Note on the lyrics."
+  },
+  "googleTranslateName": {
+    "message": "Google Traductor"
   }
 }

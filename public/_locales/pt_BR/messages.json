@@ -48,7 +48,7 @@
     "description": "After the keys hint, a link to the browser's shortcut settings, when no shortcut is assigned."
   },
   "shortcutsTitle": {
-    "message": "Abre os atalhos do seu navegador",
+    "message": "Abre as configurações de atalhos do seu navegador",
     "description": "Tooltip of that link."
   },
   "translateInto": {
@@ -80,15 +80,15 @@
     "description": "Switch."
   },
   "aiDesc": {
-    "message": "Mais naturais. Envia a letra ao servidor do Singable. Desligado: só Google Tradutor.",
+    "message": "Mais naturais. Envia a letra ao servidor do Singable. Desligado: só o Google Tradutor.",
     "description": "Under the AI switch: what it does on and off, and where the lines go."
   },
   "aiNotInto": {
-    "message": "Ainda não traduz para {1}: mostrando o Google.",
+    "message": "A IA ainda não traduz para {1}: usando o Google.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
-    "message": "Pausado por enquanto: mostrando o Google",
+    "message": "Pausadas por enquanto: usando o Google",
     "description": "Under the AI switch."
   },
   "twoLines": {
@@ -96,7 +96,7 @@
     "description": "Switch."
   },
   "twoDesc": {
-    "message": "O original sob Romanizado ou Traduzido",
+    "message": "O original abaixo de Romanizado ou Traduzido",
     "description": "Under the Two lines switch: in Romanized and Translated modes, the original lyrics beneath the main line (Original mode shows Spotify's lyrics as they are)."
   },
   "twoIncluded": {
@@ -108,7 +108,7 @@
     "description": "Switch."
   },
   "allLinesDesc": {
-    "message": "Original, romanizado e traduzido",
+    "message": "Original, romanizada e traduzida",
     "description": "Under the All three lines switch."
   },
   "showSwitcher": {
@@ -195,7 +195,7 @@
     "description": "Status."
   },
   "openSpotifyHint": {
-    "message": "Abra o Spotify, toque uma música e aperte o botão Letra",
+    "message": "Abra o Spotify, toque uma música e clique no botão Letra",
     "description": "Status. Spotify's own name for its Lyrics button."
   },
   "reloadToStart": {
@@ -231,7 +231,7 @@
     "description": "Link."
   },
   "reloadsWhenEnds": {
-    "message": "O Spotify recarrega quando esta música terminar.",
+    "message": "O Spotify vai recarregar quando esta música terminar.",
     "description": "Note."
   },
   "whichStopsMusic": {
@@ -239,7 +239,7 @@
     "description": "{1}: one of the three notes that follow."
   },
   "foundAfterReload": {
-    "message": "Letra encontrada. O Spotify a mostra depois de recarregar",
+    "message": "Letra encontrada. Ela aparece no Spotify depois de recarregar",
     "description": "Note."
   },
   "spotifysAfterReload": {
@@ -263,7 +263,7 @@
     "description": "Note."
   },
   "stillNoLyrics": {
-    "message": "Ainda nenhuma letra encontrada.",
+    "message": "A letra ainda não foi encontrada.",
     "description": "Note."
   },
   "searchAgain": {
@@ -279,15 +279,15 @@
     "description": "Button, while at work."
   },
   "lyricsFrom": {
-    "message": "Letra de {1}.",
+    "message": "Letra do {1}.",
     "description": "{1}: a source, such as LRCLIB."
   },
   "syncedFrom": {
-    "message": "Letra sincronizada de {1}.",
+    "message": "Letra sincronizada do {1}.",
     "description": "{1}: a source."
   },
   "restoredFrom": {
-    "message": "Escrita original restaurada, de {1}.",
+    "message": "Escrita original recuperada do {1}.",
     "description": "{1}: a source."
   },
   "spotifysLyrics": {
@@ -319,7 +319,7 @@
     "description": "{1}: a language name."
   },
   "alreadyLatin": {
-    "message": "Já está no alfabeto latino: nada a romanizar.",
+    "message": "Já está no alfabeto latino: nada para romanizar.",
     "description": "Note."
   },
   "inLatinLetters": {
@@ -355,7 +355,10 @@
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
-    "message": "Não dá para traduzir agora: tentaremos de novo em breve.",
+    "message": "Não dá para traduzir agora: vamos tentar de novo em breve.",
     "description": "Note on the lyrics."
+  },
+  "googleTranslateName": {
+    "message": "Google Tradutor"
   }
 }
