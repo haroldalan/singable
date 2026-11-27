@@ -363,5 +363,8 @@
   },
   "submittedBy": {
     "message": "enviada por {1}"
+  },
+  "wordSweep": {
+    "message": "Palabra por palabra"
   }
 }

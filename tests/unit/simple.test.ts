@@ -67,7 +67,7 @@ describe('settings', () => {
   it('drop the switches that are now always on, keeping everything else', async () => {
     await chrome.storage.sync.set({ settings: { mode: 'translated', targetLang: 'ta', fillMissing: false, restoreNative: false, showPill: false } });
     const { loadSettings } = await import('../../src/shared/settings');
-    expect(await loadSettings()).toEqual({ mode: 'translated', targetLang: 'ta', twoLines: true, allLines: false, showPill: false, aiTranslations: true });
+    expect(await loadSettings()).toEqual({ mode: 'translated', targetLang: 'ta', twoLines: true, allLines: false, showPill: false, aiTranslations: true, wordSweep: true });
   });
 
   it('turn an earlier build\'s original + romanization + translation into all three lines', async () => {
@@ -152,7 +152,7 @@ describe('settings saved by 3.1.6', () => {
     sync.set('showPill', false);
     sync.set('dualLyrics', true);
     const { loadSettings } = await import('../../src/shared/settings');
-    expect(await loadSettings()).toEqual({ mode: 'translated', targetLang: 'ta', twoLines: true, allLines: false, showPill: false, aiTranslations: true });
+    expect(await loadSettings()).toEqual({ mode: 'translated', targetLang: 'ta', twoLines: true, allLines: false, showPill: false, aiTranslations: true, wordSweep: true });
     // Written as ours: later loads read that, and a change made since is not undone.
     expect(sync.get('settings')).toMatchObject({ mode: 'translated', targetLang: 'ta' });
     sync.set('settings', { mode: 'original', targetLang: 'ta', allLines: false, showPill: false });

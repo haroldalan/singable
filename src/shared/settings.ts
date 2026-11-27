@@ -66,6 +66,7 @@ export function settingsFrom(stored: unknown): Settings {
     allLines,
     showPill: typeof s.showPill === 'boolean' ? s.showPill : d.showPill,
     aiTranslations: typeof s.aiTranslations === 'boolean' ? s.aiTranslations : d.aiTranslations,
+    wordSweep: typeof s.wordSweep === 'boolean' ? s.wordSweep : d.wordSweep,
   };
 }
 

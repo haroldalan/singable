@@ -1,8 +1,8 @@
 // The word sweep: the line being sung fills in as it is sung, with a soft edge; the rest of it is
 // dimmed. Drawn like the "about to change" band (decorate.ts): a mask on the line's main slot,
 // animated by the browser, so nothing runs per frame. When Spotify marks a line (the moment the
-// song reaches it), the line gets one animation, from its start to its end, of a single length
-// (--sk-x) that the mask follows row by row; its pace is even, or follows the words' own times
+// song reaches it), the line gets one animation, from its start to its end, of a single number
+// (--sk-p, 0 to 1) that the mask follows row by row; its pace is even, or follows the words' own times
 // as a linear() curve when the lyrics have them (Unison's). Where the rows are comes from the
 // browser: a copy of the line's text, set off screen in the same font and width. Paused with the
 // song. Only the original and the romanized line sweep; a translation keeps Spotify's highlight.
@@ -41,26 +41,27 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
   const durationMs = line.words?.length
     ? Math.max(200, line.words[line.words.length - 1].endMs - line.startMs)
     : sungFor(line.text, line.nextStartMs != null ? line.nextStartMs - line.startMs : 4000);
-  // Each row's mask: opaque up to the point reached (--sk-x, along all rows end to end), then
-  // fading out; under them, the whole slot dimmed.
+  // Each row's mask: opaque up to the point reached (--sk-p of the way along all rows end to
+  // end), then fading out; under them, the whole slot dimmed.
+  const x = `var(--sk-p) * ${Math.round(total + FEATHER)}px`;
   let offset = 0;
   const imgs: string[] = [];
   const sizes: string[] = [];
   const poses: string[] = [];
   for (const r of rows) {
-    imgs.push(`linear-gradient(90deg, #000 calc(var(--sk-x) - ${Math.round(offset + FEATHER)}px), transparent calc(var(--sk-x) - ${Math.round(offset - FEATHER)}px))`);
+    imgs.push(`linear-gradient(90deg, #000 calc(${x} - ${Math.round(offset + FEATHER)}px), transparent calc(${x} - ${Math.round(offset - FEATHER)}px))`);
     sizes.push(`${Math.ceil(r.width)}px ${Math.ceil(r.height)}px`);
     poses.push(`${Math.floor(r.left)}px ${Math.round(r.top)}px`);
     offset += r.width;
   }
-  imgs.push('linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45))');
+  // 60%: still 3:1 against Spotify's lighter backgrounds, enough for its large type (45% wasn't).
+  imgs.push('linear-gradient(rgba(0, 0, 0, .6), rgba(0, 0, 0, .6))');
   sizes.push('100% 100%');
   poses.push('0 0');
   const s = line.el.style;
   s.setProperty('--sk-sweep-img', imgs.join(', '));
   s.setProperty('--sk-sweep-size', sizes.join(', '));
   s.setProperty('--sk-sweep-pos', poses.join(', '));
-  s.setProperty('--sk-sweep-len', `${Math.round(total + FEATHER)}px`);
   s.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
   s.setProperty('--sk-sweep-ease', easing(line, durationMs));
   s.setProperty('--sk-sweep-delay', `${-LEAD_MS}ms`);
@@ -78,7 +79,7 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
 export function clearSweep(el: HTMLElement): void {
   el.removeAttribute(SWEEP_ATTR);
   el.removeAttribute('data-sk-paused');
-  for (const p of ['img', 'size', 'pos', 'len', 'ms', 'ease', 'delay']) el.style.removeProperty(`--sk-sweep-${p}`);
+  for (const p of ['img', 'size', 'pos', 'ms', 'ease', 'delay']) el.style.removeProperty(`--sk-sweep-${p}`);
 }
 
 /**

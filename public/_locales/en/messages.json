@@ -366,5 +366,9 @@
   "submittedBy": {
     "message": "submitted by {1}",
     "description": "In Spotify's footer under lyrics from Unison, after \"Unison ·\": who submitted them, linked to their page (Unison's terms). {1}: their name on Unison. Lowercase: it continues \"Lyrics provided by Unison ·\"."
+  },
+  "wordSweep": {
+    "message": "Word by word",
+    "description": "Switch: the line being sung fills in word by word as it is sung (no description under it: the popup has no room)."
   }
 }

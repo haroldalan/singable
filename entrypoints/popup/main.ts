@@ -197,6 +197,8 @@ const showPill = $<HTMLInputElement>('#show-pill');
 const pillDescription = $('#pill-description');
 allLines.addEventListener('change', () => void saveSettings({ allLines: allLines.checked }));
 showPill.addEventListener('change', () => void saveSettings({ showPill: showPill.checked }));
+const wordSweep = $<HTMLInputElement>('#word-sweep');
+wordSweep.addEventListener('change', () => void saveSettings({ wordSweep: wordSweep.checked }));
 // AI translations: only in builds that have a translation server.
 const ai = $<HTMLInputElement>('#ai-translations');
 const aiDescription = $('#ai-description');
@@ -246,6 +248,7 @@ function render(s: Settings) {
   showPill.checked = s.showPill;
   // With all three lines the switcher still picks which one is shown big: it stays up to the listener.
   pillDescription.textContent = t('pillDesc');
+  wordSweep.checked = s.wordSweep;
   // The song row's wording depends on the mode and language (e.g. "Already in English").
   if (lastPage && !song.hidden) renderSong(lastPage, lastNote);
 }

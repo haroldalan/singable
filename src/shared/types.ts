@@ -20,6 +20,8 @@ export interface Settings {
    * they arrive. Google's show first, and stay when the server can't answer.
    */
   aiTranslations: boolean;
+  /** The line being sung fills in word by word as it is sung (content/sweep.ts). */
+  wordSweep: boolean;
 }
 
 /** Finding missing lyrics and restoring the original script are always on. */
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   allLines: false,
   showPill: true,
   aiTranslations: true,
+  wordSweep: true,
 };
 
 /** Track metadata, from Spotify's metadata/4 response. */

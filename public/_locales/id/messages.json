@@ -363,5 +363,8 @@
   },
   "submittedBy": {
     "message": "dikirim oleh {1}"
+  },
+  "wordSweep": {
+    "message": "Kata demi kata"
   }
 }

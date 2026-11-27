@@ -92,10 +92,12 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
-/* The word sweep on the line being sung (sweep.ts): one animation of --sk-x from the line's
-   start to its end, which the mask on its main slot follows row by row; held while paused. */
-@property --sk-x { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@keyframes sk-sweep { from { --sk-x: 0px; } to { --sk-x: var(--sk-sweep-len); } }
+/* The word sweep on the line being sung (sweep.ts): one animation of --sk-p from 0 to 1 (how
+   much of the line is sung), which the mask on its main slot follows row by row; held while
+   paused. A plain number: Firefox doesn't resolve a var() in a keyframe, so it can't be a length
+   taken from one. */
+@property --sk-p { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes sk-sweep { from { --sk-p: 0; } to { --sk-p: 1; } }
 ${L}[data-sk-sweep] { animation: sk-sweep var(--sk-sweep-ms) var(--sk-sweep-ease) var(--sk-sweep-delay) both; }
 ${L}[data-sk-sweep][data-sk-paused] { animation-play-state: paused; }
 ${L}[data-sk-sweep="a"]::before, ${L}[data-sk-sweep="c"] > * {

@@ -323,8 +323,8 @@ export async function startContent(): Promise<void> {
   // The animated lengths our stylesheet declares with @property: Firefox may not take that from
   // an added stylesheet (Better Lyrics found), so they are registered here too (the second
   // registration of a name throws, harmlessly).
-  for (const [name, syntax, initialValue] of [['--sk-x', '<length>', '0px'], ['--sk-dim', '<number>', '1']]) {
-    try { CSS.registerProperty({ name, syntax, inherits: name === '--sk-x', initialValue }); } catch { /* registered already */ }
+  for (const [name, syntax, initialValue] of [['--sk-p', '<number>', '0'], ['--sk-dim', '<number>', '1']]) {
+    try { CSS.registerProperty({ name, syntax, inherits: name === '--sk-p', initialValue }); } catch { /* registered already */ }
   }
 
   const view = new View(store, settings);
@@ -472,7 +472,7 @@ export async function startContent(): Promise<void> {
     const ours = playing ? kinds.get(playing.id) : undefined;
     linkCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
     // The word sweep on the line being sung.
-    const line = onLyrics ? sweepLine(lastView.current, ours) : null;
+    const line = onLyrics && settings.wordSweep ? sweepLine(lastView.current, ours) : null;
     sweep(document, line, swept);
     swept = line?.el ?? null;
     pauseSweep(document, swept);
