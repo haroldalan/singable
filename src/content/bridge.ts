@@ -1,6 +1,6 @@
 // The content script's end of the page channel: answers the page script's calls and
 // passes its reports on.
-import type { LyricsCredit } from '../shared/types';
+import type { LyricsCredit, TimedWord } from '../shared/types';
 import { TAG, isUp, type Down, type LyricsKind, type PageConfig, type PageEvents, type Up } from '../page/channel';
 import type { FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
 import { EVENT_OK, isNativeRequest, isTrackMeta } from '../shared/validate';
@@ -9,7 +9,7 @@ export interface BridgeHandlers {
   findLyrics(meta: TrackMeta): Promise<FoundLyrics | null>;
   restoreNative(req: { meta: TrackMeta; lines: string[]; times: number[]; synced: boolean }): Promise<NativeResult | null>;
   onMeta(meta: TrackMeta): void;
-  onLyrics(l: { id: string; lines: string[]; language: string | null; source: string; kind: LyricsKind; shown?: string[]; credit?: LyricsCredit }): void;
+  onLyrics(l: { id: string; lines: string[]; language: string | null; source: string; kind: LyricsKind; shown?: string[]; credit?: LyricsCredit; times?: number[]; words?: TimedWord[][] }): void;
   /** Spotify had no lyrics for a song and asked for them: whether we found any. */
   onMissing(m: { id: string; found: boolean }): void;
   onError(message: string): void;

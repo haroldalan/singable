@@ -92,7 +92,10 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
-/* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). */
+/* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). Above the
+   clear strip Spotify keeps along the bottom of the lyrics view, which the footer sits under
+   once the lyrics are scrolled to their end (it took the clicks, 2026-11-28). */
+[data-sk-credit] { position: relative; z-index: 2; }
 [data-sk-credit] a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* A line passing under the switcher where it sits over the lines (a narrow window): the part
    under it fades out, the line only, never the colour Spotify paints behind (pill.ts sets how

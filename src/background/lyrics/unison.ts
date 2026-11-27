@@ -8,15 +8,13 @@
 // Entries come in three formats: TTML (most of them, timed word by word, "richsync", or line
 // by line), LRC (line by line) and plain text. Lines are what Singable shows; the word
 // timings are read too (`words`) but not shown yet.
-import type { LyricLine, LyricsCredit, TrackMeta } from '../../shared/types';
+import type { LyricLine, LyricsCredit, TimedWord, TrackMeta } from '../../shared/types';
+export type { TimedWord };
 import { durationOk, isMatch } from './match';
 import { parseLrc, plainLines } from './lrc';
 import { tracked } from '../health';
 
 const BASE = 'https://unison.betterlyrics.org';
-
-/** A word (or syllable) and when it is sung, in ms. */
-export interface TimedWord { startMs: number; endMs: number; text: string }
 
 export interface UnisonLyrics {
   lines: LyricLine[];

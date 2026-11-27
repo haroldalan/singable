@@ -1,7 +1,7 @@
 // window.postMessage channel between the page script (MAIN world) and the content script
 // (isolated world). Both start at document_start in either order, so each side announces
 // itself and the page holds its messages until the content script has answered.
-import type { LyricsCredit } from '../shared/types';
+import type { LyricsCredit, TimedWord } from '../shared/types';
 import type { TrackMeta } from '../shared/types';
 
 export const TAG = 'spotify-karaoke-next';
@@ -11,7 +11,7 @@ export interface PageEvents {
   meta: TrackMeta;
   /** `kind` is absent from a page script older than 4.0 still running in a tab: Spotify's own lyrics. */
   /** shown: for a restored copy that matches Spotify's romanized lines one for one, those lines. */
-  lyrics: { id: string; lines: string[]; language: string | null; source: string; kind?: LyricsKind; shown?: string[]; credit?: LyricsCredit };
+  lyrics: { id: string; lines: string[]; language: string | null; source: string; kind?: LyricsKind; shown?: string[]; credit?: LyricsCredit; times?: number[]; words?: TimedWord[][] };
   missing: { id: string; found: boolean };
   error: string;
   alive: null;

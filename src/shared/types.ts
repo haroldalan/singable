@@ -59,7 +59,12 @@ export interface FoundLyrics {
   source: string;
   /** A source that asks to be credited with links (Unison): shown with the lyrics. */
   credit?: LyricsCredit;
+  /** Per line, when each word is sung (Unison's word-timed entries), for the word sweep. */
+  words?: TimedWord[][];
 }
+
+/** A word (or syllable) of a line and when it is sung, in ms. */
+export interface TimedWord { startMs: number; endMs: number; text: string }
 
 /** Links that go with lyrics: the song's page at their source, and who submitted them. */
 export interface LyricsCredit {
@@ -78,6 +83,8 @@ export interface NativeResult {
   overlay?: string[];
   /** A source that asks to be credited with links (Unison): shown with the lyrics. */
   credit?: LyricsCredit;
+  /** Per line, when each word is sung, when the copy has word timings (Unison). */
+  words?: TimedWord[][];
 }
 
 /** The AI translation server's answer for a song: its translation, line for line, or why there is none. */

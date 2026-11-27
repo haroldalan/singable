@@ -8,11 +8,16 @@ import { sungLanguage } from '../shared/sungLanguage';
 import { pairByTime } from '../shared/pairByTime';
 import { TAG, isDown, type Down, type PageConfig, type Up } from './channel';
 import { buildColorLyrics, classify, harvestTracks, parseColorLyrics, parseMeta, type TrackHint } from './spotifyFormat';
-import type { FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
+import type { TimedWord, FoundLyrics, NativeResult, TrackMeta } from '../shared/types';
 import { expectedScript, songScript } from '../shared/scripts';
 import { isLikelyRomanizedFallback } from '../shared/romanizedDetector';
 import { hasRomanizedPart, mostlyInScript } from '../shared/lineMix';
 import { sameLyrics } from '../shared/sameLyrics';
+
+/** A copy's line start times (synced copies only) and word times, for the word sweep. */
+function timesOf(c: { lines: { startMs: number }[]; synced: boolean; words?: TimedWord[][] }): { times?: number[]; words?: TimedWord[][] } {
+  return c.synced ? { times: c.lines.map((l) => l.startMs), ...(c.words ? { words: c.words } : {}) } : {};
+}
 
 export interface HookTiming {
   /** How long Spotify's lyrics request may wait for our lookup (Spotify shows its spinner). */
@@ -239,7 +244,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           // in our romanization (lineStore.resolve).
           // A copy with its own timing: paired by start time instead.
           const shown = native.aligned ? l.lines : pairByTime(native.lines, l.lines, l.times);
-          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored', ...(shown.some(Boolean) ? { shown } : {}), ...(native.credit ? { credit: native.credit } : {}) });
+          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored', ...(shown.some(Boolean) ? { shown } : {}), ...(native.credit ? { credit: native.credit } : {}), ...timesOf(native) });
           return json(buildColorLyrics(native, lang, raw), res);
         }
       }
@@ -255,12 +260,12 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           const same = songScript(theirs) === songScript(l.lines, l.language) && sameLyrics(l.lines, theirs);
           note(`upgrade ${id} ${same ? 'taken' : 'refused: not the same words'} ${found.source}`);
           if (same) {
-            emit('lyrics', { id, lines: theirs, language: sungLanguage(l.language, meta?.languages), source: found.source, kind: 'upgraded', ...(found.credit ? { credit: found.credit } : {}) });
+            emit('lyrics', { id, lines: theirs, language: sungLanguage(l.language, meta?.languages), source: found.source, kind: 'upgraded', ...(found.credit ? { credit: found.credit } : {}), ...timesOf(found) });
             return json(buildColorLyrics(found, l.language, raw), res);
           }
         }
       }
-      emit('lyrics', { id, lines: l.lines, language: sungLanguage(l.language, meta?.languages), source: 'spotify', kind: 'spotify' });
+      emit('lyrics', { id, lines: l.lines, language: sungLanguage(l.language, meta?.languages), source: 'spotify', kind: 'spotify', ...(l.syncType !== 'UNSYNCED' ? { times: l.times } : {}) });
       return null;
     }
     if (res.status !== 404) return null;
@@ -273,7 +278,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     emit('missing', { id, found: !!found?.lines.length });
     if (!found?.lines.length) return null;
     const language = meta.languages[0] ?? null;
-    emit('lyrics', { id, lines: found.lines.map((l) => l.text), language, source: found.source, kind: 'found', ...(found.credit ? { credit: found.credit } : {}) });
+    emit('lyrics', { id, lines: found.lines.map((l) => l.text), language, source: found.source, kind: 'found', ...(found.credit ? { credit: found.credit } : {}), ...timesOf(found) });
     return json(buildColorLyrics(found, language), res);
   }
 

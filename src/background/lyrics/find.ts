@@ -60,7 +60,7 @@ export async function searchLyrics(meta: TrackMeta, sources: Sources = DEFAULT_S
   const un = u.status === 'fulfilled' ? u.value : null;
   const complete = l.status === 'fulfilled' && y.status === 'fulfilled' && u.status === 'fulfilled';
   const lrSynced = lr?.synced ? parseLrc(lr.synced) : null;
-  const fromUnison = (synced: boolean): FoundLyrics => ({ lines: un!.lines, synced, source: 'Unison', credit: un!.credit });
+  const fromUnison = (synced: boolean): FoundLyrics => ({ lines: un!.lines, synced, source: 'Unison', credit: un!.credit, ...(synced && un!.words ? { words: un!.words } : {}) });
 
   // In the order of preference: YouTube Music (licensed), then Unison (voted on, the same
   // recording by its ISRC), then LRCLIB; synced before plain.

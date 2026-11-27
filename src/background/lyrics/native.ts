@@ -13,7 +13,7 @@
 // It is used as it is, with its own timings. Licensed beats crowd-sourced; then the copy
 // that covers more of the song. A copy whose lines match Spotify's one for one can also be
 // put over Spotify's lines when it arrives after Spotify drew them (overlay).
-import type { LyricLine, LyricsCredit, NativeResult, TrackMeta } from '../../shared/types';
+import type { LyricLine, LyricsCredit, NativeResult, TimedWord, TrackMeta } from '../../shared/types';
 export type { NativeResult };
 import { expectedScript, otherScripts, scriptShare, songScript, type Script } from '../../shared/scripts';
 import { hasRomanizedPart, looksRomanized } from '../../shared/lineMix';
@@ -260,7 +260,7 @@ function found(spotifyLine: string, group: number[], rom: string[]): boolean {
 /** Judges one copy as the song's lyrics, whole. */
 export async function fit(
   req: NativeRequest,
-  cand: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit },
+  cand: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit; words?: TimedWord[][] },
   script: Script,
   romanize: NativeSources['romanize'],
 ): Promise<Fitted | null> {
@@ -305,6 +305,7 @@ export async function fit(
     synced: cand.synced,
     source: cand.source,
     ...(cand.credit ? { credit: cand.credit } : {}),
+    ...(cand.words ? { words: cand.words } : {}),
     aligned: !!overlay,
     ...(overlay ? { overlay } : {}),
     coverage,
@@ -350,7 +351,7 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   const lr = (await lrP).filter((c) => c.durationKnown).sort((a, b) => Number(b.synced) - Number(a.synced));
   // Unison's entry: this recording by its ISRC, or a song of the same name and length.
   const un = await unP;
-  const fromUnison = un ? [{ lines: un.lines, synced: un.synced, durationKnown: true, source: 'Unison', credit: un.credit }] : [];
+  const fromUnison = un ? [{ lines: un.lines, synced: un.synced, durationKnown: true, source: 'Unison', credit: un.credit, ...(un.words ? { words: un.words } : {}) }] : [];
   const seen = new Set<string>();
   const distinct = [...fromUnison, ...lr.map((c) => ({ ...c, source: 'LRCLIB' }))].filter((c) => {
     const key = `${c.synced}\n${c.lines.map((l) => l.text).join('\n')}`;
@@ -358,7 +359,7 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
     seen.add(key);
     return true;
   });
-  const judge = async (copies: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit }[], as: Script): Promise<Fitted | null> => {
+  const judge = async (copies: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit; words?: TimedWord[][] }[], as: Script): Promise<Fitted | null> => {
     let found: Fitted | null = null;
     for (const c of copies) {
       const r = await fit(req, c, as, sources.romanize);

@@ -1,7 +1,7 @@
 import { linkCredit } from './credit';
 import { call } from '../shared/messages';
 import { loadSettings, loadSpotifyOnly, onSettingsChanged, onSpotifyOnlyChanged, saveSettings, setSpotifyOnly } from '../shared/settings';
-import type { FoundLyrics, LyricsCredit, Mode, TrackMeta } from '../shared/types';
+import type { FoundLyrics, LyricsCredit, Mode, TimedWord, TrackMeta } from '../shared/types';
 import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
@@ -177,7 +177,11 @@ export async function startContent(): Promise<void> {
   /** Songs whose lyrics view came back empty this session, by id. */
   const missing = new Map<string, TrackMeta>();
   /** Where each song's lyrics on screen came from. */
-  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit }>();
+  /**
+   * Each track's lyrics as the page last gave them: where they came from, their credit, and for
+   * the word sweep (sweep.ts) their lines with their start times and, when known, word times.
+   */
+  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][] }>();
   /** Track id -> its lyrics in the store (for the popup's row). */
   const songOf = new Map<string, Song>();
   const remember = (id: string, song: Song) => {
@@ -254,7 +258,10 @@ export async function startContent(): Promise<void> {
             // shows the copy itself (onLyrics).
             if (kinds.get(req.meta.id)?.kind === 'spotify' && r.aligned && r.overlay) {
               remember(req.meta.id, store.addRestored(req.lines, r.overlay, req.meta.languages[0] ?? null));
-              kinds.set(req.meta.id, { kind: 'restored', source: r.source, ...(r.credit ? { credit: r.credit } : {}) });
+              kinds.set(req.meta.id, {
+                kind: 'restored', source: r.source, ...(r.credit ? { credit: r.credit } : {}),
+                lines: r.lines.map((x) => x.text), ...(r.synced ? { times: r.lines.map((x) => x.startMs) } : {}), ...(r.words ? { words: r.words } : {}),
+              });
             }
             return r;
           },
@@ -280,7 +287,7 @@ export async function startContent(): Promise<void> {
       onLyrics: (l) => {
         pageSeenAt = lyricsSeenAt = Date.now();
         missing.delete(l.id);
-        kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source, ...(l.credit ? { credit: l.credit } : {}) });
+        kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source, ...(l.credit ? { credit: l.credit } : {}), lines: l.lines, ...(l.times ? { times: l.times } : {}), ...(l.words ? { words: l.words } : {}) });
         if (kinds.size > 300) kinds.delete(kinds.keys().next().value!);
         // A restored copy on screen is a song in its own script: our romanization of it is the
         // main line, not Spotify's romanized lines.
