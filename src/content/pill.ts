@@ -40,8 +40,14 @@ button, a {
 }
 button:hover, a:hover { color: #fff; background-color: rgba(255, 255, 255, .1); }
 button:active, a:active { transform: scale(.96); }
-/* Outside the button: a white ring inside the white selected button would not show. */
-button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Keyboard focus. In the switcher the focused option is always the selected one (the arrow keys
+   select as they move), so the ring goes round the whole switcher, in its own shape: a ring round
+   the white option crowded the capsule's edge and read as a stray double outline (2026-11-27).
+   The notice's buttons, side by side, each take a ring inside their own shape. */
+button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.primary:focus-visible { outline-color: #000; }
+[role="radiogroup"] button:focus-visible { outline: none; }
+[role="radiogroup"]:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
 [aria-checked="true"], .primary { background-color: #fff; color: #000; font-weight: 600; box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
 [aria-checked="true"]:hover, .primary:hover { background-color: #fff; color: #000; }
 /* Room for the label in bold: a button keeps its width whether it is the selected one or not.
