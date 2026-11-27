@@ -1,21 +1,22 @@
 <!doctype html>
 <!-- A 1280 × 800 store screenshot: headline, line, and one capture.
-     #h=<headline, *word* in saffron>&s=<subline>&img=<capture>&side=1 (capture at the side, for the popup) -->
+     #h=<headline, *words* in white>&s=<subline>&img=<capture>&side=1 (capture at the side, for the popup) -->
 <meta charset="utf-8"><link rel="stylesheet" href="brand.css">
 <style>
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; padding: 0 70px; }
   header { text-align: center; }
   h1 { font-size: 54px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
   p { margin-top: 16px; font-size: 22px; color: var(--soft); max-width: 900px; margin-inline: auto; line-height: 1.4; }
-  .shot { width: 1140px; border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,0.45); }
+  .shot { width: 1140px; border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,0.5); }
   .brand { position: absolute; top: 34px; left: 44px; font-size: 22px; gap: 12px; }
   body.side { flex-direction: row; gap: 80px; }
   body.side header { text-align: left; max-width: 520px; }
   body.side .shot { width: 360px; border-radius: 14px; }
 </style>
-<div class="brand"><img src="../../public/icon128.png" width="40" height="40" alt="">Singable</div>
+<div class="brand"><i class="mark" data-size="40"></i>Singable</div>
 <header><h1 id="h"></h1><p id="s"></p></header>
 <img class="shot" id="img" alt="">
+<script src="mark.js"></script>
 <script>
   const q = new URLSearchParams(location.hash.slice(1));
   document.getElementById('h').innerHTML = q.get('h').replace(/\*(.+?)\*/g, '<span class="accent">$1</span>');

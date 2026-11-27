@@ -76,7 +76,7 @@
     "description": "Under the AI switch."
   },
   "aiNotInto": {
-    "message": "Ainda não traduz para {1}: mostrando o Google",
+    "message": "Ainda não traduz para {1}: mostrando o Google.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
@@ -100,7 +100,7 @@
     "description": "Switch."
   },
   "allLinesDesc": {
-    "message": "Original, romanizada e traduzida",
+    "message": "Original, romanizado e traduzido",
     "description": "Under the All three lines switch."
   },
   "showSwitcher": {
@@ -110,10 +110,6 @@
   "pillDesc": {
     "message": "Escolha a linha principal na letra",
     "description": "Under the switcher switch."
-  },
-  "pillHidden": {
-    "message": "Oculto enquanto as três linhas aparecem",
-    "description": "Under the switcher switch, greyed out."
   },
   "storage": {
     "message": "Armazenamento",
@@ -158,6 +154,9 @@
   "cancel": {
     "message": "Cancelar",
     "description": "Button."
+  },
+  "dontReload": {
+    "message": "Não recarregar"
   },
   "reset": {
     "message": "Redefinir",
@@ -288,7 +287,7 @@
     "description": "Label for screen readers."
   },
   "addLyricsLrclib": {
-    "message": "Adicionar a letra ao LRCLIB",
+    "message": "Adicionar a letra por conta própria",
     "description": "Button."
   },
   "addedSearchAgain": {
@@ -304,11 +303,11 @@
     "description": "Note."
   },
   "translationsPausedFew": {
-    "message": "Traduções pausadas por alguns minutos",
+    "message": "Traduções pausadas por alguns minutos.",
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
-    "message": "A tradução não está disponível agora",
+    "message": "Não dá para traduzir agora: tentaremos de novo em breve.",
     "description": "Note on the lyrics."
   }
 }

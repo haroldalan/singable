@@ -199,7 +199,7 @@ not checked by native speakers.
 In `../store-assets-singable/` (beside this repository): `chrome-and-edge/` (1280 × 800
 screenshots, of which the Chrome Web Store takes five; `marquee-1400x560.png`,
 `small-tile-440x280.png`), `firefox/` (seven screenshots) and `github-social-preview.png`. The
-images of the earlier order are in each folder's `previous/`. Upload the screenshots in this order,
+images of the earlier order and the earlier indigo-and-saffron look are in each folder's `previous/`. Upload the screenshots in this order,
 replacing the old ones:
 
 1. **"Sing K-pop the way it sounds."** A Korean song romanized, Hangul beneath: what a new
@@ -219,7 +219,9 @@ They are captures of the real extension on Spotify (tools/live), cropped to the 
 `.live/brand/`) and placed on the templates in `tools/brand/`. The templates are plain pages:
 headless Chrome renders them (`--headless=new --screenshot=… --window-size=1280,800` on
 `tools/brand/screenshot.html#h=…&s=…&img=…`), as does the harness's `ctl shotTab`. The banner, marquee and social preview are `tools/brand/banner.html`
-(made-up lines, never a song's), the tile `tools/brand/tile.html`, the icon `tools/brand/icon.swift`.
+(made-up lines, never a song's), the tile `tools/brand/tile.html`, the icon `tools/brand/icon.mjs`.
+`node tools/brand/render.mjs` renders all of them (captions included) with the mark from
+`src/shared/mark.ts`.
 
 ## Claims to keep out
 

@@ -120,6 +120,15 @@ const kanaToRomaji = (kana: string): string =>
 const PEOPLE: Record<string, string> = { 一人: 'ヒトリ', 二人: 'フタリ', ひとり: 'ヒトリ', ふたり: 'フタリ' };
 /** Words sung with another reading than the dictionary's first: 身体 is "karada" in lyrics, not "shintai". */
 const SUNG: Record<string, string> = { 身体: 'カラダ' };
+/**
+ * Demonstratives written in kanji. The dictionary has no reading for 其 or 此 alone and splits
+ * the word: 其処 comes out "其 sho" (YOASOBI's 咲き誇れ, 2026-11-27), 其れ "其 re". 此処, 彼処,
+ * 何処, 何故 and 何時 it already reads right.
+ */
+const DEMONSTRATIVE: Record<string, [reading: string, pos: string, detail: string]> = {
+  其処: ['ソコ', '名詞', '代名詞'], 其所: ['ソコ', '名詞', '代名詞'], 此所: ['ココ', '名詞', '代名詞'],
+  其れ: ['ソレ', '名詞', '代名詞'], 此れ: ['コレ', '名詞', '代名詞'], 此の: ['コノ', '連体詞', '*'],
+};
 
 /**
  * A word that ends in the particle は, which the dictionary holds as one word and reads "ha":
@@ -136,6 +145,10 @@ function withLyricReadings(tokens: JapaneseToken[]): JapaneseToken[] {
     const pair = tokens[i + 1] ? t.surface_form + tokens[i + 1].surface_form : '';
     if (PEOPLE[pair] && /^[一二]$/.test(t.surface_form)) {
       out.push({ surface_form: pair, pos: '名詞', pos_detail_1: '一般', basic_form: pair, reading: PEOPLE[pair] });
+      i++;
+    } else if (DEMONSTRATIVE[pair] && /^[其此]$/.test(t.surface_form)) {
+      const [reading, pos, detail] = DEMONSTRATIVE[pair];
+      out.push({ surface_form: pair, pos, pos_detail_1: detail, basic_form: pair, reading });
       i++;
     } else if (PEOPLE[t.surface_form] && /^[一二]人$/.test(t.surface_form)) {
       out.push({ ...t, reading: PEOPLE[t.surface_form] });

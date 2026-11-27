@@ -96,6 +96,23 @@ describe('Japanese: words, not morphemes', () => {
     ]))).toBe('"suki" Baby doko?');
   });
 
+  it('reads demonstratives written in kanji: soko, sore, kore, kono', () => {
+    // YOASOBI's 咲き誇れ, as the dictionary splits it: 其 has no reading, 処 is read ショ.
+    expect(romanizeJapaneseTokens(tok([
+      ['夢中', '名詞', '形容動詞語幹', '夢中', 'ムチュウ'], ['で', '助動詞', '*', 'だ', 'デ'], ['生きる', '動詞', '自立', '生きる', 'イキル'],
+      ['其', '名詞', '一般', '其'], ['処', '名詞', 'サ変接続', '処', 'ショ'], ['に', '助詞', '格助詞', 'に', 'ニ'],
+    ]))).toBe('muchuu de ikiru soko ni');
+    expect(romanizeJapaneseTokens(tok([['其', '名詞', '一般', '其'], ['処', '名詞', '一般', '処', 'トコロ'], ['から', '助詞', '格助詞', 'から', 'カラ']]))).toBe('soko kara');
+    expect(romanizeJapaneseTokens(tok([['其', '名詞', '一般', '其'], ['所', '名詞', '接尾', '所', 'ショ'], ['で', '助詞', '格助詞', 'で', 'デ']]))).toBe('soko de');
+    expect(romanizeJapaneseTokens(tok([['此', '名詞', '一般', '此'], ['所', '名詞', '接尾', '所', 'ショ']]))).toBe('koko');
+    expect(romanizeJapaneseTokens(tok([['其', '名詞', '一般', '其'], ['れ', '助動詞', '*', 'れる', 'レ'], ['は', '助詞', '係助詞', 'は', 'ハ']]))).toBe('sore wa');
+    expect(romanizeJapaneseTokens(tok([['此', '名詞', '一般', '此'], ['れ', '動詞', '接尾', 'れる', 'レ'], ['から', '助詞', '接続助詞', 'から', 'カラ']]))).toBe('kore kara');
+    expect(romanizeJapaneseTokens(tok([['此', '名詞', '一般', '此'], ['の', '助詞', '連体化', 'の', 'ノ'], ['空', '名詞', '一般', '空', 'ソラ']]))).toBe('kono sora');
+    // The ones the dictionary reads right are left to it.
+    expect(romanizeJapaneseTokens(tok([['何処', '名詞', '代名詞', '何処', 'ドコ'], ['へ', '助詞', '格助詞', 'へ', 'ヘ']]))).toBe('doko e');
+    expect(romanizeJapaneseTokens(tok([['此処', '名詞', '一般', '此処', 'ココ'], ['彼処', '名詞', '代名詞', '彼処', 'アソコ']]))).toBe('koko asoko');
+  });
+
   it('reads counted people as lyrics do: hitori, futari', () => {
     // The dictionary splits them into digit + counter: ニ + ニン.
     expect(romanizeJapaneseTokens(tok([

@@ -5,13 +5,14 @@
 // only once the animation ends. Inside, they arrive (and leave) with the view.
 // - the mode switcher (Original / Romanized / Translated): 3.1.6's capsule, centred 12 px
 //   under Spotify's lyrics header, shown only while the lyrics view is open, offering only
-//   the modes that change something for the song;
+//   the modes that change something for the song; lines are kept from passing under it;
 // - in the same spot, the actions for a song nothing was found for (Search again / Add to
 //   LRCLIB), under Spotify's own "no lyrics" message rather than repeating it.
 // Spotify's font comes from its page (@font-face applies inside shadow roots).
 import type { Mode } from '../shared/types';
 import { t, type MessageKey } from '../shared/i18n';
 import type { Anchor } from './view';
+import { viewScroller } from './decorate';
 
 const FONT = `SpotifyMixUI, CircularSp, "Circular Std", system-ui, -apple-system, "Segoe UI", sans-serif`;
 
@@ -33,16 +34,23 @@ const CSS = `
 }
 .capsule:hover { background: rgba(0, 0, 0, .6); border-color: rgba(255, 255, 255, .2); }
 button, a {
-  all: unset; cursor: pointer; box-sizing: border-box; padding: 8px 16px; border-radius: 20px; white-space: nowrap;
+  all: unset; cursor: pointer; box-sizing: border-box; padding: 8px 16px; border-radius: 20px; white-space: nowrap; text-align: center;
   font: 400 14px/1.2 ${FONT}; color: rgba(255, 255, 255, .7);
   transition: color .2s ease, background-color .2s ease, transform .1s ease;
 }
 button:hover, a:hover { color: #fff; background-color: rgba(255, 255, 255, .1); }
 button:active, a:active { transform: scale(.96); }
-button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-[aria-pressed="true"], .primary { background-color: #fff; color: #000; font-weight: 600; box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
-[aria-pressed="true"]:hover, .primary:hover { background-color: #fff; color: #000; }
-.busy [aria-pressed="true"] { animation: pulse 1.2s ease-in-out infinite; }
+/* Outside the button: a white ring inside the white selected button would not show. */
+button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+[aria-checked="true"], .primary { background-color: #fff; color: #000; font-weight: 600; box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
+[aria-checked="true"]:hover, .primary:hover { background-color: #fff; color: #000; }
+/* Room for the label in bold: a button keeps its width whether it is the selected one or not.
+   The bold copy takes no height and is not shown, nor read out. */
+[data-label]::after {
+  content: attr(data-label); content: attr(data-label) / "";
+  display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600;
+}
+.busy [aria-checked="true"] { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .6; } }
 .caption {
   max-width: 100%; text-align: center; text-wrap: balance;
@@ -56,7 +64,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset:
   border: 2px solid rgba(255, 255, 255, .3); border-top-color: #fff; animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-.caption:empty { display: none; }
+/* Empty, the caption takes no room but stays in place, so what it says next is read out. */
+.caption:empty { margin-top: -8px; }
+/* Reduced motion: busy shows still, the selected button dimmed and the spinner at rest. */
+@media (prefers-reduced-motion: reduce) {
+  .busy [aria-checked="true"] { animation: none; opacity: .6; }
+  .working::before { animation: none; }
+}
 `;
 
 const LABELS: [Mode, MessageKey, string][] = [['original', 'modeOriginal', 'O'], ['romanized', 'modeRomanized', 'R'], ['translated', 'modeTranslated', 'T']];
@@ -95,30 +109,51 @@ export class Pill {
   private noticeCapsule: HTMLDivElement;
   private noticeCaption: HTMLDivElement;
   private noticeKey = '';
+  /** Spotify's scroller in the view the switcher was last in (null: none found), and the one kept clear. */
+  private scroller: { container: Element; box: HTMLElement | null } | null = null;
+  private cleared: HTMLElement | null = null;
 
   constructor(onPick: (m: Mode) => void) {
     const shadow = this.host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = CSS;
     [this.switcher, this.switcherCapsule, this.switcherCaption] = slot(t('mainLine'));
+    // One choice of three: a radio group. Tab reaches the selected option; the arrow keys,
+    // Home and End move to another and select it.
+    this.switcherCapsule.setAttribute('role', 'radiogroup');
     for (const [mode, message, key] of LABELS) {
       const label = t(message);
       const b = document.createElement('button');
       b.textContent = label;
+      b.dataset.label = label;
       b.title = `${label} (${key})`;
+      b.setAttribute('role', 'radio');
       b.addEventListener('click', () => onPick(mode));
       this.buttons.set(mode, b);
       this.switcherCapsule.append(b);
     }
+    this.switcherCapsule.addEventListener('keydown', (e) => {
+      const shown = [...this.buttons].filter(([, b]) => !b.hidden);
+      const at = shown.findIndex(([, b]) => b === e.target);
+      if (at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+      const last = shown.length - 1;
+      const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[e.key];
+      if (to === undefined) return;
+      // Not Spotify's too: its arrow keys move through the song or the page.
+      e.preventDefault();
+      e.stopPropagation();
+      const [mode, b] = shown[(to + shown.length) % shown.length];
+      b.focus();
+      onPick(mode);
+    });
     [this.noticeSlot, this.noticeCapsule, this.noticeCaption] = slot(t('lyricsNotFound'));
-    this.noticeSlot.setAttribute('role', 'status');
     shadow.append(style, this.switcher, this.noticeSlot);
   }
 
   /** Where the switcher and the notice are (dev kit). */
   debugState() {
     const at = (el: HTMLElement) => (el.hidden ? null : { top: el.style.top, left: el.style.left });
-    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth, caption: this.switcherCaption.textContent ?? '', switcherButtons: !this.switcherCapsule.hidden };
+    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth, caption: this.switcherCaption.textContent ?? '', switcherButtons: !this.switcherCapsule.hidden, keptClear: this.cleared?.style.getPropertyValue('--sk-clear') || null };
   }
 
   /** Puts the controls in `container` (the lyrics view), or on body. */
@@ -129,6 +164,7 @@ export class Pill {
 
   remove() {
     this.host.remove();
+    this.keepClear(null);
   }
 
   /**
@@ -138,13 +174,14 @@ export class Pill {
    */
   update(o: { mode: Mode; modes: Mode[]; visible: boolean; anchor: Anchor | null; container?: Element | null; busy: boolean; caption?: string; captionAlone?: boolean }) {
     for (const [m, b] of this.buttons) {
-      b.setAttribute('aria-pressed', String(m === o.mode));
+      b.setAttribute('aria-checked', String(m === o.mode));
+      b.tabIndex = m === o.mode ? 0 : -1;
       b.hidden = !o.modes.includes(m);
     }
     this.switcherCapsule.classList.toggle('busy', o.busy);
     this.switcherCaption.textContent = o.caption ?? '';
     // The caption says why something asked for isn't on screen: it shows without the switcher
-    // too (hidden in the popup, or by all three lines), in the switcher's spot.
+    // too (hidden in the popup), in the switcher's spot.
     const alone = !o.visible && !!o.captionAlone && !!o.caption;
     this.switcherCapsule.hidden = alone;
     const show = (o.visible || alone) && !!o.anchor && isFullView(o.anchor);
@@ -153,6 +190,32 @@ export class Pill {
       place(this.switcher, o.anchor!, this.host);
     }
     this.switcher.hidden = !show;
+    this.keepClear(show ? o.container ?? null : null);
+  }
+
+  /**
+   * Keeps lines from passing under the switcher once the view scrolls: the top of Spotify's
+   * scroller, down to just under the switcher and its caption, is masked (data-sk-clear in
+   * decorate.ts). A mask, not padding: the lines stay where Spotify puts them, at rest and
+   * when it centres the line being sung. Not on a scroller that paints a background of its
+   * own, which the mask would cut away too. Null: nothing kept clear.
+   */
+  private keepClear(container: Element | null) {
+    if (container && (this.scroller?.container !== container || (this.scroller.box && !this.scroller.box.isConnected))) {
+      const box = viewScroller(container);
+      this.scroller = { container, box: box && paintsNothing(box) ? box : null };
+    }
+    const box = container ? this.scroller?.box ?? null : null;
+    const clear = box ? Math.round(this.switcher.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 4) : 0;
+    const keep = clear > 0 ? box : null;
+    if (this.cleared && this.cleared !== keep) {
+      this.cleared.removeAttribute('data-sk-clear');
+      this.cleared.style.removeProperty('--sk-clear');
+    }
+    this.cleared = keep;
+    if (!keep) return;
+    if (!keep.hasAttribute('data-sk-clear')) keep.setAttribute('data-sk-clear', '');
+    if (keep.style.getPropertyValue('--sk-clear') !== `${clear}px`) keep.style.setProperty('--sk-clear', `${clear}px`);
   }
 
   /** Actions in the switcher's spot when the lyrics view is open but empty; null hides them. */
@@ -169,6 +232,7 @@ export class Pill {
         ...n.actions.map((a) => {
           const el = a.href ? document.createElement('a') : document.createElement('button');
           el.textContent = a.label;
+          if (!a.busy) el.dataset.label = a.label;
           if (a.primary) el.className = 'primary';
           if (a.busy) {
             el.className = 'working';
@@ -199,10 +263,18 @@ function slot(label: string): [HTMLDivElement, HTMLDivElement, HTMLDivElement] {
   capsule.className = 'capsule';
   capsule.setAttribute('role', 'group');
   capsule.setAttribute('aria-label', label);
+  // What the caption says is read out when it changes; the buttons beside it are not.
   const caption = document.createElement('div');
   caption.className = 'caption';
+  caption.setAttribute('role', 'status');
   outer.append(capsule, caption);
   return [outer, capsule, caption];
+}
+
+/** Whether an element paints no background of its own. */
+function paintsNothing(el: Element): boolean {
+  const s = getComputedStyle(el);
+  return (s.backgroundImage || 'none') === 'none' && /^(|transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor);
 }
 
 /** Puts a slot at the anchor's viewport spot, measured from where the host sits. */

@@ -76,7 +76,7 @@
     "description": "Under the AI switch."
   },
   "aiNotInto": {
-    "message": "Belum menerjemahkan ke {1}: memakai Google",
+    "message": "Belum menerjemahkan ke {1}: memakai Google.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
@@ -110,10 +110,6 @@
   "pillDesc": {
     "message": "Pilih baris utama di lirik",
     "description": "Under the switcher switch."
-  },
-  "pillHidden": {
-    "message": "Disembunyikan saat tiga baris tampil",
-    "description": "Under the switcher switch, greyed out."
   },
   "storage": {
     "message": "Penyimpanan",
@@ -158,6 +154,9 @@
   "cancel": {
     "message": "Batal",
     "description": "Button."
+  },
+  "dontReload": {
+    "message": "Jangan muat ulang"
   },
   "reset": {
     "message": "Atur ulang",
@@ -288,7 +287,7 @@
     "description": "Label for screen readers."
   },
   "addLyricsLrclib": {
-    "message": "Tambahkan lirik ke LRCLIB",
+    "message": "Tambahkan lirik sendiri",
     "description": "Button."
   },
   "addedSearchAgain": {
@@ -304,11 +303,11 @@
     "description": "Note."
   },
   "translationsPausedFew": {
-    "message": "Terjemahan dijeda beberapa menit",
+    "message": "Terjemahan dijeda beberapa menit.",
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
-    "message": "Terjemahan belum tersedia saat ini",
+    "message": "Belum bisa menerjemahkan: akan dicoba lagi sebentar lagi.",
     "description": "Note on the lyrics."
   }
 }

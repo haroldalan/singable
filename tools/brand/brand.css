@@ -1,18 +1,20 @@
-/* Singable's look for store images, the README banner and the social preview. */
+/* Singable's look for store images, the README banner and the social preview: the extension's own
+   neutral dark (Spotify's near-black with white), no accent colour. The words a template marks
+   .accent are white; the rest of a headline is a step quieter. */
 :root {
-  --ink: #12102b; --indigo: #2e2a6b; --card: #2a2668; --saffron: #ffb547;
-  --white: #ffffff; --soft: #c9c6f0; --dim: #8c88c8;
+  --ground: #121212; --panel: #1f1f1f; --field: #2e2e2e; --edge: rgba(255, 255, 255, 0.08);
+  --white: #ffffff; --quiet: #9a9a9a; --soft: #a7a7a7;
   font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 100%; height: 100%; }
 body {
   color: var(--white); overflow: hidden;
-  background: radial-gradient(900px 520px at 85% 0%, rgba(255, 181, 71, 0.16), transparent 70%),
-              radial-gradient(800px 600px at 0% 100%, rgba(98, 88, 220, 0.25), transparent 70%), var(--ink);
+  background: radial-gradient(900px 560px at 88% 0%, rgba(255, 255, 255, 0.06), transparent 70%), var(--ground);
 }
-.accent { color: var(--saffron); }
+h1 { color: var(--quiet); }
+.accent { color: var(--white); white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.brand img { border-radius: 22%; }
+.brand svg { display: block; flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-.chips span { background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 8px 16px; color: #e8e6ff; }
+.chips span { background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 8px 16px; color: #e6e6e6; }

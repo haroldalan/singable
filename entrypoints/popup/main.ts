@@ -7,8 +7,14 @@ import { AI_SERVER } from '../../src/shared/ai';
 import { DEVKIT } from '../../src/devkit/protocol';
 import { t, uiLanguage, type MessageKey } from '../../src/shared/i18n';
 import { coloursKey, themeVars, type Palette } from '../../src/shared/palette';
+import { MARK_PATH, markStroke } from '../../src/shared/mark';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+// The mark in the header is drawn from the one path (src/shared/mark.ts).
+const markPath = document.querySelector('#mark path');
+markPath?.setAttribute('d', MARK_PATH);
+markPath?.setAttribute('stroke-width', String(markStroke(24)));
 
 // ── The popup's words in the listener's language (src/shared/i18n.ts) ──
 document.documentElement.lang = uiLanguage();
@@ -107,6 +113,7 @@ function setActive(i: number) {
 function openLanguages(open: boolean, refocus = true) {
   panel.hidden = !open;
   langButton.setAttribute('aria-expanded', String(open));
+  search.setAttribute('aria-expanded', String(open));
   if (open) {
     search.value = '';
     fillLanguages();
@@ -132,6 +139,13 @@ search.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
+// Focus leaving the language picker (Tab, a click elsewhere) closes it.
+for (const el of [panel, langButton]) {
+  el.addEventListener('focusout', (e) => {
+    const to = (e as FocusEvent).relatedTarget as Node | null;
+    if (!panel.hidden && !(to && (panel.contains(to) || langButton.contains(to)))) openLanguages(false, false);
+  });
+}
 list.addEventListener('click', (e) => choose((e.target as HTMLElement).closest<HTMLElement>('li[role="option"]')?.dataset.code));
 // A click anywhere else closes the list (and leaves the focus where the click put it).
 document.addEventListener('mousedown', (e) => {
@@ -146,7 +160,6 @@ const twoDescription = $('#two-description');
 twoLines.addEventListener('change', () => void saveSettings({ twoLines: twoLines.checked }));
 const allLines = $<HTMLInputElement>('#all-lines');
 const showPill = $<HTMLInputElement>('#show-pill');
-const pillRow = $('#pill-row');
 const pillDescription = $('#pill-description');
 allLines.addEventListener('change', () => void saveSettings({ allLines: allLines.checked }));
 showPill.addEventListener('change', () => void saveSettings({ showPill: showPill.checked }));
@@ -197,9 +210,8 @@ function render(s: Settings) {
   // With all three lines on, every version is already on screen: the switcher is hidden and
   // its switch keeps its setting, greyed out, until the three lines go off again.
   showPill.checked = s.showPill;
-  showPill.disabled = s.allLines;
-  pillRow.classList.toggle('disabled', s.allLines);
-  pillDescription.textContent = s.allLines ? t('pillHidden') : t('pillDesc');
+  // With all three lines the switcher still picks which one is shown big: it stays up to the listener.
+  pillDescription.textContent = t('pillDesc');
   // The song row's wording depends on the mode and language (e.g. "Already in English").
   if (lastPage && !song.hidden) renderSong(lastPage, lastNote);
 }
@@ -228,7 +240,8 @@ function paint(p: Palette | null) {
   for (const [name, value] of Object.entries(themeVars(p, darkMode.matches))) root.setProperty(name, value);
 }
 darkMode.addEventListener('change', () => paint(songPalette));
-void spotifyTab().then(async (t) => {
+// Part of the opening (reveal, below): the popup shows in the song's colours from the start.
+const coloursShown = spotifyTab().then(async (t) => {
   if (t?.id === undefined) return;
   const key = coloursKey(t.id);
   const kept = (await chrome.storage.session.get(key))[key] as Palette | undefined;
@@ -273,6 +286,7 @@ function songRow(title: string, text: string, actions: Action[], inline?: Action
   const t = document.createElement('div');
   t.className = 'title';
   t.textContent = title;
+  t.title = title; // cut short when long: the whole of it on hover
   const line = document.createElement('div');
   line.className = 'line';
   const label = document.createElement('span');
@@ -285,6 +299,14 @@ function songRow(title: string, text: string, actions: Action[], inline?: Action
   song.replaceChildren(t, ...(text || actions.length ? [line] : []));
   song.classList.toggle('stacked', actions.length > 1);
   song.hidden = false;
+  songHasActions = actions.length > 0 || !!inline;
+  crowd();
+}
+
+/** The song row has buttons, or the reset confirmation is open: the star line steps aside so the popup stays within its 600 px. */
+let songHasActions = false;
+function crowd() {
+  document.body.classList.toggle('crowded', songHasActions || !$('#confirm').hidden);
 }
 
 const FROM: Record<string, MessageKey> = { found: 'lyricsFrom', upgraded: 'syncedFrom', restored: 'restoredFrom' };
@@ -303,7 +325,7 @@ function renderSong(page: PageStatus, note = '') {
   lastPage = page;
   lastNote = note;
   const c = page.current;
-  if (!c) { song.hidden = true; return; }
+  if (!c) { song.hidden = true; songHasActions = false; crowd(); return; }
   const title = `${c.name} · ${c.artists.join(', ')}`;
   /** Sends the song back to Spotify, or undoes that. */
   const choose = (on: boolean) => () => void ask({ sk: 'not-this-song', on, id: c.id }).then(() => refresh());
@@ -313,7 +335,7 @@ function renderSong(page: PageStatus, note = '') {
     const undo = page.reload.reason === 'choice' ? { label: t('undo'), run: choose(!c.spotifyOnly) } : undefined;
     if (page.reload.scheduled) {
       songRow(title, t('reloadsWhenEnds'), [
-        { label: t('cancel'), run: () => void ask({ sk: 'reload', when: 'cancel' }).then(() => refresh()) },
+        { label: t('dontReload'), run: () => void ask({ sk: 'reload', when: 'cancel' }).then(() => refresh()) },
         reloadNow,
       ], undo);
       return;
@@ -420,18 +442,23 @@ async function renderStorage() {
 }
 
 const clear = $<HTMLButtonElement>('#clear');
+const announce = (text: string) => { $('#announce').textContent = text; };
 let armed = false;
+const disarm = () => { armed = false; clear.classList.remove('armed'); };
 clear.addEventListener('click', async () => {
   if (!armed) {
     armed = true;
+    clear.classList.add('armed');
     clear.textContent = t('clickAgain');
-    setTimeout(() => { if (armed) { armed = false; clear.textContent = t('clearCache'); } }, 4000);
+    announce(t('clickAgain'));
+    setTimeout(() => { if (armed) { disarm(); clear.textContent = t('clearCache'); } }, 4000);
     return;
   }
-  armed = false;
+  disarm();
   clear.disabled = true;
   await call('clearCache', {}).catch(() => null);
   clear.textContent = t('cleared');
+  announce(t('cleared'));
   void renderStorage();
   setTimeout(() => { clear.disabled = false; clear.textContent = t('clearCache'); }, 1500);
 });
@@ -439,6 +466,7 @@ clear.addEventListener('click', async () => {
 const confirmBox = $('#confirm');
 const showConfirm = (on: boolean) => {
   confirmBox.hidden = !on;
+  crowd();
   if (on) $<HTMLButtonElement>('#confirm-cancel').focus();
 };
 $('#reset').addEventListener('click', () => showConfirm(confirmBox.hidden));
@@ -451,11 +479,11 @@ $('#confirm-reset').addEventListener('click', async () => {
   void renderStorage();
 });
 
-// Shown whole: once the settings, the status and the storage line are in (at most 300 ms;
+// Shown whole: once the settings, the status, the storage line and the song's colours are in (at most 300 ms;
 // past that, whatever is still on its way arrives on screen).
 const REVEAL_MS = 300;
 void Promise.race([
-  Promise.allSettled([settingsShown, renderStatus(), renderStorage()]),
+  Promise.allSettled([settingsShown, renderStatus(), renderStorage(), coloursShown]),
   new Promise((r) => setTimeout(r, REVEAL_MS)),
 ]).then(() => {
   // Styles worked out with the real values, still without transitions, before turning them on:

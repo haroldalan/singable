@@ -194,8 +194,17 @@ describe('decoration', () => {
     // Hebrew presentation forms and Arabic presentation forms count as right-to-left too.
     expect(decoration('\uFB1D\uFB2A', { romanized: 'yish' }, s({ mode: 'romanized' })).dir).toBe('ltr');
     expect(decoration('\uFE8D\uFEDF', { romanized: 'al' }, s({ mode: 'romanized' })).dir).toBe('ltr');
-    // A right-to-left main line stays as Spotify lays it out.
-    expect(decoration('أحبك', arabic, s({ mode: 'translated', targetLang: 'iw' })).dir).toBeNull();
-    expect(decoration('أحبك', arabic, s({ mode: 'original', allLines: true })).dir).toBeNull();
+    // A right-to-left main line keeps Spotify's direction, and the lines beneath it take it too.
+    expect(decoration('أحبك', arabic, s({ mode: 'translated', targetLang: 'iw' })).dir).toBe('rtl');
+    expect(decoration('أحبك', arabic, s({ mode: 'original', allLines: true })).dir).toBe('rtl');
+  });
+  it('aligns a translation into a right-to-left language by the main line, not by its own script', () => {
+    // Korean romanized, translated into Arabic beneath: the line reads left to right throughout.
+    const korean = { romanized: 'saranghae', translated: { ar: 'أحبك' } };
+    expect(decoration('사랑해', korean, s({ mode: 'romanized', targetLang: 'ar', allLines: true })).dir).toBe('ltr');
+    // The translation as the main line: right to left, the romanization beneath it too.
+    expect(decoration('사랑해', korean, s({ mode: 'translated', targetLang: 'ar', allLines: true })).dir).toBe('rtl');
+    // No right-to-left text on screen: Spotify's own alignment.
+    expect(decoration('사랑해', korean, s({ mode: 'romanized', targetLang: 'ar' })).dir).toBeNull();
   });
 });

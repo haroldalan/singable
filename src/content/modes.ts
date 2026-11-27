@@ -13,11 +13,10 @@ const baseLang = (l?: string | null) => (l ?? '').toLowerCase().split(/[-_]/)[0]
  * - every mode, for a song in another script;
  * - Original and Translated, for a song already in Latin script (nothing to romanize;
  *   "original" is in effect unless it is translated);
- * - nothing (null) with all three lines on (every version is on screen already), or for a
- *   Latin-script song already in the language translations go into.
+ * - nothing (null) for a Latin-script song already in the language translations go into.
+ * With all three lines on, the same: the mode still picks which line is shown big.
  */
 export function switchFor(song: Song | null, s: Settings): { modes: Mode[]; mode: Mode } | null {
-  if (s.allLines) return null;
   const plain = song && plainSong(song, s.targetLang);
   if (!plain) return { modes: ALL_MODES, mode: s.mode };
   if (plain === 'same') return null;

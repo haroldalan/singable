@@ -41,20 +41,38 @@ ${L}[data-sk-big]:not([data-sk-big="b"])::after { font-weight: 400; opacity: 0.8
 ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="c"]) > *,
 ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="a"])::before,
 ${L}[data-sk-compact][data-sk-big]:not([data-sk-big="b"])::after { display: none !important; }
+/* A line with right-to-left text in it reads one way in all its slots: its main line's.
+   plaintext keeps each slot's characters in order, but would also align each slot by its own
+   script (an Arabic line to the right, its English translation beneath it to the left):
+   match-parent aligns them all by the line's direction (-webkit- for Chrome). */
 ${L}[data-sk-dir="ltr"] { direction: ltr; text-align: start; }
+${L}[data-sk-dir="rtl"] { direction: rtl; text-align: start; }
+${L}[data-sk-dir] > *, ${L}[data-sk-dir]::before, ${L}[data-sk-dir]::after { text-align: match-parent; text-align: -webkit-match-parent; }
 /* A line that is about to change (its song is being romanized or translated): a band of
    light crosses its main line until it does, so nobody is left wondering whether anything is
    coming. Only lines that will change, and only their main line: what is beneath stays still.
    A mask, not a colour: the line keeps the colour Spotify gives it (sung, current, to come),
-   whatever the song's background. It starts after a moment and has no effect before that:
-   most songs are ready sooner (a cached song at once), and theirs would only be a flicker. */
+   whatever the song's background. It starts after a moment and shows nothing before that:
+   most songs are ready sooner (a cached song at once), and theirs would only be a flicker.
+   The rest of the line then dims gradually (--sk-dim, fully opaque until then), not at once.
+   The band is the same size on every line, in px: the lines sweep together, not one pulse each. */
+@property --sk-dim { syntax: '<number>'; inherits: false; initial-value: 1; }
 ${L}[data-sk-wait]:not([data-sk-big]) > *,
 ${L}[data-sk-wait][data-sk-big="c"] > *,
 ${L}[data-sk-wait][data-sk-big="a"]::before,
-${L}[data-sk-wait][data-sk-big="b"]::after { mask-size: 300% 100%; animation: sk-wait 1.4s ease-in-out 0.3s infinite; }
+${L}[data-sk-wait][data-sk-big="b"]::after {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, var(--sk-dim)), #000 800px, rgba(0, 0, 0, var(--sk-dim)) 1600px);
+  mask-size: 1600px 100%;
+  animation: sk-wait 1.4s ease-in-out 0.3s infinite, sk-wait-in 0.6s ease-out 0.3s both;
+}
+/* One band width a sweep: from just before the line's start to well past most lines' end. */
 @keyframes sk-wait {
-  from { mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.5)); mask-position: 125% 0; }
-  to { mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.5), #000 50%, rgba(0, 0, 0, 0.5)); mask-position: -25% 0; }
+  from { mask-position: -1100px 0; }
+  to { mask-position: 500px 0; }
+}
+@keyframes sk-wait-in {
+  from { --sk-dim: 1; }
+  to { --sk-dim: 0.5; }
 }
 /* Reduced motion: the line dims while it waits, and nothing moves. */
 @keyframes sk-wait-still {
@@ -72,6 +90,9 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
+/* The top of the lyrics view under our switcher: lines fade out before they reach it rather than
+   pass under it (pill.ts keeps it clear, and sets how far down). */
+[data-sk-clear] { mask-image: linear-gradient(transparent var(--sk-clear), #000 calc(var(--sk-clear) + 16px)); }
 `;
 
 export interface Decoration {
@@ -85,7 +106,8 @@ export interface Decoration {
   hide: boolean;
   /** Spotify's own text is its romanization of a song we restored (a then holds the original). */
   alias: boolean;
-  dir: 'ltr' | null;
+  /** The direction of the main line, for a line with right-to-left text in it: all its slots take it. */
+  dir: 'ltr' | 'rtl' | null;
 }
 
 export const NONE: Decoration = { a: null, b: null, big: null, hide: false, alias: false, dir: null };
@@ -94,6 +116,8 @@ export const NONE: Decoration = { a: null, b: null, big: null, hide: false, alia
 // Escapes on purpose: a literal U+FB1D was once rewritten as two characters, which stretched the
 // class over every script up to U+FDFF.
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+/** Whether a text reads right to left: its first letter does (as dir="auto" decides). */
+const readsRtl = (text: string) => RTL.test(text.match(/\p{L}/u)?.[0] ?? '');
 
 /**
  * What a line should show under these settings. Pure. The main line alone, two lines (the
@@ -121,7 +145,9 @@ export function decoration(original: string, info: LineInfo | undefined, s: Sett
   const showR = !!rom && (big === 'R' || (s.allLines && !(big === 'T' && same)));
   const showT = !!tr && (big === 'T' || (s.allLines && !same));
   const bigText = big === 'R' ? rom! : big === 'T' ? tr! : original;
-  const dir = RTL.test(original) && !RTL.test(bigText) ? 'ltr' : null;
+  // The original counts even when hidden: it is still the line's text, which dir="auto" goes by.
+  const rtl = RTL.test(original) || (showR && RTL.test(rom!)) || (showT && RTL.test(tr!));
+  const dir = rtl ? (readsRtl(bigText) ? 'rtl' : 'ltr') : null;
   const b = showT ? tr : null;
   if (!aliased) {
     if (big === 'O' && !showR && !showT) return NONE;
@@ -177,7 +203,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-clear'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

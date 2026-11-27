@@ -115,7 +115,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 
 ## How to use it
 
-<img src="assets/popup.png" alt="The Singable popup: main line, translation language, Two lines, All three lines, Show the switcher, the song playing, and storage" width="300" align="right">
+<img src="assets/popup.png" alt="The Singable popup in a song's colours: main line, translation language, AI translations, Two lines, All three lines, Show the switcher, the song playing, and storage" width="300" align="right">
 
 - **The switcher** at the top of Spotify's lyrics: `Original` · `Romanized` · `Translated`. For a Latin-script song it offers Original and Translated; for a song already in your language it stays out of the way.
 - **Keys** with the lyrics open: `O`, `R`, `T`. From anywhere in the browser: `Alt+Shift+O`, `Alt+Shift+R`, `Alt+Shift+T` (change them on your browser's shortcuts page).

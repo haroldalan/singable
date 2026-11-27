@@ -183,13 +183,24 @@ describe('the stylesheet for a waiting line', () => {
     expect(STYLE).toMatch(/animation: sk-wait 1\.4s ease-in-out 0\.3s infinite/);
     expect(STYLE).toMatch(/prefers-reduced-motion: reduce[^}]*\{[^}]*\{ animation: sk-wait-still/s);
   });
+
+  it('dims the rest of the line gradually, and sweeps every line together', () => {
+    // Fully opaque until it starts, then down to half over a moment: no line drops at once.
+    expect(STYLE).toMatch(/@property --sk-dim \{[^}]*initial-value: 1;/);
+    expect(STYLE).toMatch(/sk-wait-in 0\.6s ease-out 0\.3s both/);
+    expect(STYLE).toMatch(/@keyframes sk-wait-in \{\s*from \{ --sk-dim: 1; \}\s*to \{ --sk-dim: 0\.5; \}/);
+    // The band is sized in px, not by each line's width, and moves one band width a sweep.
+    expect(STYLE).toMatch(/mask-size: 1600px 100%/);
+    const [, from, to] = STYLE.match(/@keyframes sk-wait \{\s*from \{ mask-position: (-?\d+)px 0; \}\s*to \{ mask-position: (-?\d+)px 0; \}/)!;
+    expect(Number(to) - Number(from)).toBe(1600);
+  });
 });
 
 describe('the caption that says a translation can\'t be had', () => {
   const anchor = { top: 148, centerX: 700, width: 1384, height: 538 };
   const state = { mode: 'translated' as const, modes: ['original', 'romanized', 'translated'] as ('original' | 'romanized' | 'translated')[], busy: false, anchor, container: null };
 
-  it('shows without the switcher too (hidden in the popup, or by all three lines)', () => {
+  it('shows without the switcher too (hidden in the popup)', () => {
     document.body.innerHTML = '';
     const pill = new Pill(() => {});
     pill.update({ ...state, visible: false, captionAlone: true, caption: 'Translation isn’t available right now' });

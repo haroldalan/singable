@@ -29,8 +29,9 @@ export interface ProcessRequest {
  * 8: Korean by our own engine (korean.ts): "eopseo", "piryo", "kkuminga".
  * 9: Arabic-script pieces from Google in their own language (arabic.ts), and a letter table
  *    where it can't be asked ("al-arbiya", not "laarby@").
+ * 10: Japanese demonstratives in kanji the dictionary splits: 其処 "soko" (not "其 sho"), 其れ, 此れ, 此の.
  */
-export const ROMANIZER_VERSION = 9;
+export const ROMANIZER_VERSION = 10;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 

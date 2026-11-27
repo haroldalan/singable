@@ -32,8 +32,9 @@ describe('the switcher offers what changes something', () => {
     const bilingual = ['te quiero tanto', 'I just want you tonight', 'bailamos hasta el amanecer', 'baby you are my love'];
     expect(switchFor(song(bilingual, 'es'), s({ targetLang: 'es' }))?.modes).toEqual(['original', 'translated']);
   });
-  it('nothing with all three lines on: every version is on screen already', () => {
-    expect(switchFor(song(['보고 싶다'], 'ko'), s({ allLines: true }))).toBeNull();
+  it('the same with all three lines on: the mode still picks which line is shown big', () => {
+    expect(switchFor(song(['보고 싶다'], 'ko'), s({ allLines: true }))).toEqual({ modes: ['original', 'romanized', 'translated'], mode: 'romanized' });
+    expect(switchFor(song(['te quiero tanto'], 'es'), s({ allLines: true, mode: 'translated' }))).toEqual({ modes: ['original', 'translated'], mode: 'translated' });
   });
 });
 

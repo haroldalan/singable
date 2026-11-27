@@ -13,7 +13,7 @@ import { DEVKIT } from '../devkit/protocol';
 import { serveDevkit, toBackground } from '../devkit/content';
 import { hash } from '../shared/hash';
 import { t } from '../shared/i18n';
-import { watchSongColours } from './colours';
+import { colourSource, watchSongColours } from './colours';
 
 /**
  * A reload Spotify needs before it shows a change: lyrics found by Search again, or the
@@ -360,7 +360,7 @@ export async function startContent(): Promise<void> {
     }
     // The two buttons keep their places in every state: only which one is highlighted changes.
     // Searching shows on the button that was pressed.
-    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: t('searching'), busy: true }, { ...add, primary: true }] };
+    if (mine?.searching) return { key: meta.id, caption: '', actions: [{ label: t('searching'), busy: true, primary: true }, add] };
     // Back from adding lyrics: searching is the next step.
     if (added.has(meta.id)) return { key: meta.id, caption: t('addedSearchAgain'), actions: [{ ...search, primary: true }, add] };
     // Spotify's own message already says there are no lyrics: only the ways forward here.
@@ -369,7 +369,8 @@ export async function startContent(): Promise<void> {
     const said = meta.languages.includes('zxx')
       ? t('spotifyInstrumental')
       : instrumental.has(meta.id) ? t('lrclibInstrumental') : '';
-    return { key: meta.id, caption: mine?.caption || said, actions: [search, { ...add, primary: true }] };
+    // Searching is the first step; once a search has found nothing, adding them is.
+    return { key: meta.id, caption: mine?.caption || said, actions: mine?.caption ? [search, { ...add, primary: true }] : [{ ...search, primary: true }, add] };
   }
 
   function render() {
@@ -528,6 +529,7 @@ export async function startContent(): Promise<void> {
           view: { lineCount: lastView.lineCount, anchor: lastView.anchor, song: lastView.song?.key ?? null },
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
+          colours: colourSource(),
           songs: store.summary(),
         };
       },

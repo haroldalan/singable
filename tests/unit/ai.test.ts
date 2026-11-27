@@ -166,6 +166,43 @@ describe('AI translations on screen', () => {
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
+  it('arriving mid-song, leaves the lines sung, the one being sung and the next in Google\'s words', async () => {
+    const five = ['onru', 'irandu', 'moonru', 'naangu', 'aindhu'];
+    let answer!: (v: { translated: (string | null)[] | null }) => void;
+    const ai = vi.fn<AiProcessor>(() => new Promise((r) => { answer = r; }));
+    const store = new LineStore(google, settings(), ai);
+    const song = store.addSong(five, 'ta');
+    store.touch(song, true);
+    await flush();
+    store.playing(song, 1); // the second line is being sung
+    answer({ translated: five.map((l) => `ai(${l})`) });
+    await flush();
+    const shown = () => five.map((l) => store.resolve(song, l)!.info.translated!.en);
+    expect(shown()).toEqual(['g(onru)', 'g(irandu)', 'g(moonru)', 'ai(naangu)', 'ai(aindhu)']);
+    // Singing on changes nothing already shown.
+    store.playing(song, 3);
+    expect(shown()).toEqual(['g(onru)', 'g(irandu)', 'g(moonru)', 'ai(naangu)', 'ai(aindhu)']);
+    // Played again from the start: the lines ahead take the AI's.
+    store.playing(song, 0);
+    expect(shown()).toEqual(['g(onru)', 'g(irandu)', 'ai(moonru)', 'ai(naangu)', 'ai(aindhu)']);
+    // Another song shown: this one has the AI's throughout when it comes back.
+    store.playing(store.addSong(['vera paadal'], 'ta'), null);
+    expect(shown()).toEqual(five.map((l) => `ai(${l})`));
+  });
+
+  it('arriving before anything is sung, or before Google\'s, shows the AI\'s throughout', async () => {
+    let answer!: (v: { translated: (string | null)[] | null }) => void;
+    const ai = vi.fn<AiProcessor>(() => new Promise((r) => { answer = r; }));
+    const store = new LineStore(google, settings(), ai);
+    const song = store.addSong(lines, 'ta');
+    store.touch(song, true);
+    await flush();
+    store.playing(song, null); // the lyrics are open, nothing sung yet
+    answer({ translated: lines.map((l) => `ai(${l})`) });
+    await flush();
+    expect(lines.map((l) => store.resolve(song, l)!.info.translated!.en)).toEqual(lines.map((l) => `ai(${l})`));
+  });
+
   it('doesn\'t ask the AI with the switch off, or when no translation is shown', async () => {
     const ai = vi.fn<AiProcessor>(async () => ({ translated: null }));
     for (const st of [new LineStore(google, settings({ aiTranslations: false }), ai), new LineStore(google, settings({ mode: 'romanized' }), ai)]) {

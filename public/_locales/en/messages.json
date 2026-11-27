@@ -76,7 +76,7 @@
     "description": "Under the AI switch."
   },
   "aiNotInto": {
-    "message": "Not into {1} yet: showing Google’s",
+    "message": "Not into {1} yet: showing Google’s.",
     "description": "{1}: a language name."
   },
   "aiPaused": {
@@ -110,10 +110,6 @@
   "pillDesc": {
     "message": "Pick the main line on the lyrics",
     "description": "Under the switcher switch."
-  },
-  "pillHidden": {
-    "message": "Hidden while all three lines show",
-    "description": "Under the switcher switch, greyed out."
   },
   "storage": {
     "message": "Storage",
@@ -158,6 +154,10 @@
   "cancel": {
     "message": "Cancel",
     "description": "Button."
+  },
+  "dontReload": {
+    "message": "Don't reload",
+    "description": "Button: the reload scheduled for when the song ends is called off."
   },
   "reset": {
     "message": "Reset",
@@ -288,8 +288,8 @@
     "description": "Label for screen readers."
   },
   "addLyricsLrclib": {
-    "message": "Add lyrics to LRCLIB",
-    "description": "Button."
+    "message": "Add the lyrics yourself",
+    "description": "Button on the no-lyrics notice: opens LRCLIB, the free lyrics library the extension searches, to add this song's lyrics."
   },
   "addedSearchAgain": {
     "message": "Added them? Search again to show them.",
@@ -304,11 +304,11 @@
     "description": "Note."
   },
   "translationsPausedFew": {
-    "message": "Translations paused for a few minutes",
+    "message": "Translations paused for a few minutes.",
     "description": "Note on the lyrics."
   },
   "translationUnavailable": {
-    "message": "Translation isn’t available right now",
+    "message": "Can’t translate right now: trying again soon.",
     "description": "Note on the lyrics."
   }
 }

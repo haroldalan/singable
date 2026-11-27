@@ -34,7 +34,6 @@ export function parseColour(s: string | null | undefined): RGB | null {
 export const hex = (c: RGB) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
 /** `a` moved `t` (0–1) of the way to `b`. */
-const mixRGB = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 
 /** WCAG relative luminance. */
 export function luminance(c: RGB): number {
@@ -53,53 +52,81 @@ export function contrast(a: RGB, b: RGB): number {
 
 const WHITE: RGB = [255, 255, 255];
 const BLACK: RGB = [0, 0, 0];
+/** Contrast every accent keeps: WCAG's 4.5:1 for text, with room for rounding. */
+const TARGET = 4.6;
+
+const round = (c: RGB): RGB => c.map((v) => Math.max(0, Math.min(255, Math.round(v)))) as RGB;
+/** How much colour there is, 0 (grey) to 1. */
+const chroma = (c: RGB) => (Math.max(...c) - Math.min(...c)) / 255;
 
 /**
- * A palette made safe to read: the mark pushed toward white or black (whichever the ground is
- * further from) until it stands out at 4.5:1. null when the colours can't be read.
+ * `c` with its lightness moved (hue and saturation kept) until it reads on every surface at
+ * TARGET, lighter or darker. Checked on the rounded colour, as it will be drawn.
+ */
+function readOn(c: RGB, surfaces: RGB[], lighter: boolean): RGB {
+  const [h, s] = hsl(c);
+  let l = hsl(c)[2];
+  let out = round(c);
+  for (let i = 0; i < 60 && surfaces.some((b) => contrast(out, b) < TARGET); i++) {
+    l = lighter ? Math.min(1, l + 0.02) : Math.max(0, l - 0.02);
+    out = round(fromHsl(h, s, l));
+  }
+  return out;
+}
+
+/**
+ * A palette made safe to read: the mark moved further from the ground, on its own side (a light
+ * line lighter, a dark line darker; never through the ground), until it reads at TARGET or can
+ * go no further. null only when a colour can't be parsed.
  */
 export function readable(ground: string, mark: string): Palette | null {
   const g = parseColour(ground);
-  let m = parseColour(mark);
+  const m = parseColour(mark);
   if (!g || !m) return null;
-  const toward = contrast(g, WHITE) >= contrast(g, BLACK) ? WHITE : BLACK;
-  for (let i = 0; i < 20 && contrast(g, m) < 4.5; i++) m = mixRGB(m, toward, 0.15);
-  return { ground: hex(g), mark: hex(m) };
+  return { ground: hex(g), mark: hex(readOn(m, [g], luminance(m) >= luminance(g))) };
 }
 
 /** The neutral grounds the song's colours sit on (entrypoints/popup/style.css, the icon's tile). */
 export const DARK_BASE = '#121212';
 export const LIGHT_BASE = '#ffffff';
-
-/** `c` pushed toward `toward` until it reads on `base` at 4.5:1. */
-function readOn(c: RGB, base: RGB, toward: RGB): RGB {
-  for (let i = 0; i < 20 && contrast(c, base) < 4.5; i++) c = mixRGB(c, toward, 0.15);
-  return c;
-}
+/** The lightest (dark mode) and darkest (light mode) surface an accent is drawn on in the popup. */
+const DARK_SURFACES: RGB[] = [[18, 18, 18], [46, 46, 46]];
+const LIGHT_SURFACES: RGB[] = [[255, 255, 255], [230, 230, 230]];
+/** Less colour than this reads as grey: the neutral accent instead. */
+const GREY = 0.1;
 
 /**
- * The song's accent on a neutral popup: in dark mode its line colour (light), in light mode its
- * ground (deep), each made to read on that neutral. null: no song, the neutral accent.
+ * The song's accent on a neutral popup. Dark mode starts from the lighter of the song's two
+ * colours, light mode from the darker (the one that already sits on that side); if it has
+ * hardly any colour, the other one's hue; if neither has, none (the neutral accent: a grey one
+ * would look switched off). Only its lightness is moved, until it reads on every surface.
  */
 export function songAccent(p: Palette | null, dark: boolean): string | null {
   const g = parseColour(p?.ground), m = parseColour(p?.mark);
   if (!g || !m) return null;
-  return dark ? hex(readOn(m, parseColour(DARK_BASE)!, WHITE)) : hex(readOn(g, parseColour(LIGHT_BASE)!, BLACK));
+  const [light, deep] = luminance(m) >= luminance(g) ? [m, g] : [g, m];
+  const first = dark ? light : deep;
+  const other = dark ? deep : light;
+  const from = chroma(first) >= GREY ? first : chroma(other) >= GREY ? other : null;
+  if (!from) return null;
+  return hex(readOn(from, dark ? DARK_SURFACES : LIGHT_SURFACES, dark));
 }
 
 /**
  * The popup's colour settings that follow the song (style.css has the neutral rest): the
- * accent, the text on it, and the wash at the top (the song's ground in dark mode, a pale tint
- * of its line colour in light mode). No song: none, so the neutral ones stand.
+ * accent, the text on it, and the wash at the top, a deep (dark mode) or pale (light mode)
+ * shade of the accent's own hue, so the header stays readable on it. No song, or a grey one:
+ * none, so the neutral ones stand.
  */
 export function themeVars(p: Palette | null, dark: boolean): Record<string, string> {
   const accent = songAccent(p, dark);
-  if (!accent || !p) return {};
-  const a = parseColour(accent)!;
+  if (!accent) return {};
+  const [h, s] = hsl(parseColour(accent)!);
   return {
     '--accent': accent,
-    '--on-accent': contrast(a, WHITE) >= contrast(a, BLACK) ? '#ffffff' : DARK_BASE,
-    '--wash': dark ? p.ground : hex(mixRGB(parseColour(p.mark)!, WHITE, 0.35)),
+    // The accent reads on the neutral at TARGET, so the neutral reads on the accent too.
+    '--on-accent': dark ? DARK_BASE : LIGHT_BASE,
+    '--wash': hex(dark ? fromHsl(h, Math.min(s, 0.55), 0.17) : fromHsl(h, Math.min(s, 0.75), 0.92)),
   };
 }
 
@@ -110,20 +137,30 @@ export function iconPalette(p: Palette): Palette {
 
 /**
  * A palette from a cover's pixels (RGBA, as a canvas gives them), in the manner of Spotify's
- * lyrics: the cover's most colourful hue, as a dark ground and a light line colour.
+ * lyrics: the cover's main colour as a dark ground and a light line colour. The main colour is
+ * the hue most of the cover's colour sits in (a histogram of hues, each pixel counted by how
+ * colourful it is), not an average: red and blue make red or blue, never a violet that isn't there.
  */
 export function coverPalette(px: Uint8ClampedArray | number[]): Palette {
-  let wr = 0, wg = 0, wb = 0, wt = 0;
+  const BINS = 24;
+  const weight = new Array<number>(BINS).fill(0);
+  const sx = new Array<number>(BINS).fill(0), sy = new Array<number>(BINS).fill(0), ss = new Array<number>(BINS).fill(0);
   for (let i = 0; i + 3 < px.length; i += 4) {
-    const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const c: RGB = [px[i], px[i + 1], px[i + 2]];
+    const max = Math.max(...c), min = Math.min(...c);
     // Colourful, not near black or white, counts most.
-    const w = ((max - min) / 255) ** 2 * (max > 30 && min < 235 ? 1 : 0.05) + 0.001;
-    wr += r * w; wg += g * w; wb += b * w; wt += w;
+    const w = chroma(c) ** 2 * (max > 30 && min < 235 ? 1 : 0.05);
+    if (w <= 0) continue;
+    const [h, s] = hsl(c);
+    const b = Math.min(BINS - 1, Math.floor(h * BINS));
+    weight[b] += w; ss[b] += s * w;
+    sx[b] += Math.cos(h * 2 * Math.PI) * w; sy[b] += Math.sin(h * 2 * Math.PI) * w;
   }
-  const [h, s] = hsl([wr / wt, wg / wt, wb / wt]);
-  if (s < 0.08) return { ground: '#2a2a2a', mark: '#d6d6d6' };
-  const sat = Math.min(s, 0.75);
+  const total = weight.reduce((a, b) => a + b, 0);
+  const top = weight.indexOf(Math.max(...weight));
+  if (total < 0.5 || ss[top] / weight[top] < 0.08) return { ground: '#2a2a2a', mark: '#d6d6d6' };
+  const h = ((Math.atan2(sy[top], sx[top]) / (2 * Math.PI)) + 1) % 1;
+  const sat = Math.min(ss[top] / weight[top], 0.75);
   return readable(hex(fromHsl(h, sat, 0.2)), hex(fromHsl(h, Math.min(sat + 0.1, 0.8), 0.78)))!;
 }
 

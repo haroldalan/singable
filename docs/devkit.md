@@ -22,7 +22,7 @@ In the console of an `open.spotify.com` tab (or `javascript_tool`):
 ```js
 await __skDev.help()                    // every op
 await __skDev.status()                  // what the popup shows, plus settings, health, storage
-await __skDev.state()                   // songs known, where each song's lyrics came from, the view
+await __skDev.state()                   // songs known, where each song's lyrics came from, the view; .colours: where the song's colours came from (spotify / kept / cover / none)
 await __skDev.settings({ allLines: true })
 await __skDev.mode('translated')
 await __skDev.searchAgain()             // the popup's Search again

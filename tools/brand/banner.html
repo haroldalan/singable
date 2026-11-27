@@ -10,18 +10,17 @@
   h1 { margin-top: 26px; font-size: 64px; font-weight: 800; line-height: 1.04; letter-spacing: -0.025em; }
   p { margin-top: 20px; font-size: 22px; line-height: 1.45; color: var(--soft); }
   .chips { margin-top: 26px; font-size: 18px; }
-  .card { flex: 0 1 600px; min-width: 0; background: var(--card); border-radius: 28px; padding: 34px 40px 40px; box-shadow: 0 30px 90px rgba(0,0,0,0.45); }
-  .pill { display: inline-flex; background: rgba(0,0,0,0.28); border-radius: 999px; padding: 6px; gap: 4px; font-weight: 700; font-size: 17px; color: var(--soft); }
+  .card { flex: 0 1 600px; min-width: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 28px; padding: 34px 40px 40px; box-shadow: 0 30px 90px rgba(0,0,0,0.5); }
+  .pill { display: inline-flex; background: var(--field); border-radius: 999px; padding: 6px; gap: 4px; font-weight: 700; font-size: 17px; color: var(--soft); }
   .pill span { padding: 9px 20px; border-radius: 999px; }
-  .pill .on { background: var(--white); color: #111; }
+  .pill .on { background: var(--white); color: var(--ground); }
   .main { margin-top: 30px; font-size: 38px; white-space: nowrap; font-weight: 800; letter-spacing: -0.02em; }
   .orig { margin-top: 8px; font-size: 28px; font-weight: 600; color: var(--soft); }
-  .tr { margin-top: 10px; font-size: 26px; font-weight: 700; color: #e6e4ff; }
-  .next { margin-top: 34px; opacity: 0.55; }
+    .next { margin-top: 34px; opacity: 0.5; }
   .next .main { margin-top: 0; font-size: 36px; }
 </style>
 <div class="left">
-  <div class="brand"><img src="../../public/icon128.png" width="64" height="64" alt="">Singable</div>
+  <div class="brand"><i class="mark" data-size="64"></i>Singable</div>
   <h1>Sing along to <span class="accent">K-pop</span> on Spotify.</h1>
   <p>Every line romanized, in its own script and in your language, inside Spotify’s own lyrics.</p>
   <div class="chips"><span>한국어</span><span>日本語</span><span>中文</span><span>ไทย</span><span>हिन्दी</span><span>தமிழ்</span></div>
@@ -32,3 +31,4 @@
   <div class="orig">너를 사랑해</div>
   <div class="next"><div class="main">gachi noraehaja</div><div class="orig">같이 노래하자</div></div>
 </div>
+<script src="mark.js"></script>

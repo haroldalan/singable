@@ -117,7 +117,7 @@ export class View {
     }
     // The visible list in the largest box is the one the listener is reading. The sidebar's
     // card is never it: the switcher and O / R / T belong to the lyrics view.
-    let main: { song: Song; line: Element; area: number } | null = null;
+    let main: { song: Song; line: Element; area: number; els: Element[] } | null = null;
     let lineCount = 0;
     for (const els of lists.values()) {
       const inCard = !!els[0]?.closest(CARD);
@@ -135,7 +135,7 @@ export class View {
       if (song && visible && !inCard) {
         this.store.touch(song, true);
         const area = rect ? rect.width * rect.height : 0;
-        if (!main || area > main.area) main = { song, line: visible, area };
+        if (!main || area > main.area) main = { song, line: visible, area, els };
       }
       // What the song still waits for: the lines it will change say so (STYLE's data-sk-wait).
       const st = this.store.status(song);
@@ -165,6 +165,10 @@ export class View {
       });
       settle?.();
     }
+    // How far into the song the listener is (the line being sung, by its place in the list),
+    // for the store: an AI translation arriving mid-song leaves what's been sung alone.
+    const sung = main ? currentLine(main.els) : null;
+    this.store.playing(main?.song ?? null, main && sung ? main.els.indexOf(sung) : null);
     const spot = !this.wantAnchor ? null : main ? this.anchorFor(main.line) : this.emptyViewAnchor();
     for (const fn of this.listeners) fn({ lineCount, anchor: spot?.anchor ?? null, container: spot?.container ?? null, song: main?.song ?? null });
   }

@@ -38,6 +38,19 @@ export interface Song {
   aiState: Record<string, State>;
   /** Lines with words the AI gave nothing for, by target language (unknown: taken as some). */
   aiGaps: Record<string, number>;
+  /**
+   * The AI's translation arrived while Google's was being read (by target language): lines
+   * before this index keep Google's, so nothing already sung, or being sung, changes under
+   * the listener. Lines still to come take the AI's.
+   */
+  aiFrom?: Record<string, number>;
+  /**
+   * How far into the song the listener is: the place of the line being sung in the lyrics view,
+   * as it last saw it (undefined: unknown). A line sung twice resolves to its first place in
+   * `lines`, so a chorus already sung keeps Google's words when it comes round again: the same
+   * line reads the same all through the song.
+   */
+  sung?: number;
   /** The server was asked whether it already has this song, by target language. */
   aiLooked: Record<string, true>;
   /** That question is out, and what to ask Google waits for its answer (briefly). */
@@ -103,6 +116,8 @@ export const HOLD_MS = 12_000;
  * judged against Google's line-by-line translation), so Google is asked for these songs
  * even when the server has them.
  */
+/** Lines after the one being sung that keep Google's words when the AI's arrives: the one read ahead. */
+const KEEP_AHEAD = 1;
 const CHECKED_AGAINST_GOOGLE = new Set(['Kore', 'Jpan']);
 
 export class LineStore {
@@ -216,6 +231,31 @@ export class LineStore {
     this.ensure(song, false);
   }
 
+  /**
+   * The song the lyrics view shows, and the place of the line being sung in it (null: can't
+   * be told). Lines kept in Google's words (aiFrom) take the AI's again once they
+   * are ahead of the listener (a song played again, or sought back to the start), and another
+   * song shown lets the last one have the AI's throughout next time.
+   */
+  playing(song: Song | null, line: number | null) {
+    for (const other of this.songs.values()) {
+      if (other === song || other.sung === undefined) continue;
+      delete other.sung;
+      delete other.aiFrom;
+    }
+    if (!song) return;
+    if (line === null) return;
+    song.sung = line;
+    let changed = false;
+    for (const [lang, from] of Object.entries(song.aiFrom ?? {})) {
+      if (from > line + KEEP_AHEAD + 1) {
+        song.aiFrom![lang] = line + KEEP_AHEAD + 1;
+        changed = true;
+      }
+    }
+    if (changed) this.changed();
+  }
+
   /** Stops asking for anything more (a newer copy of the script has taken over). */
   stop() {
     this.stopped = true;
@@ -286,7 +326,10 @@ export class LineStore {
     for (const [lang, tr] of Object.entries(song.translated)) info.translated![lang] = tr[i] ?? null;
     // The AI's line, when there is one, over Google's (switched off: Google's again, at once).
     if (this.settings.aiTranslations) {
-      for (const [lang, tr] of Object.entries(song.ai)) info.translated![lang] = tr[i] ?? info.translated![lang] ?? null;
+      for (const [lang, tr] of Object.entries(song.ai)) {
+        if (i < (song.aiFrom?.[lang] ?? 0)) continue;
+        info.translated![lang] = tr[i] ?? info.translated![lang] ?? null;
+      }
     }
     return { song, original: song.lines[i], aliased, info };
   }
@@ -383,6 +426,11 @@ export class LineStore {
 
   /** The AI's translation of a song has arrived (from a lookup, or asked for on screen). */
   private gotAi(song: Song, target: string, translated: (string | null)[], gaps?: number) {
+    // Google's is on screen and being sung along to: the lines sung so far, the one being sung
+    // and the next keep Google's (swapped as they're read, without a cue, the auditor found
+    // the text rewriting itself 2026-11-26). Not sung yet, or not shown: the AI's throughout.
+    const shown = this.wants().translateTo === target && song.onScreen && song.translated[target]?.some((t) => t);
+    if (shown && song.sung !== undefined) (song.aiFrom ??= {})[target] = song.sung + KEEP_AHEAD + 1;
     // Lines swapped with their neighbour put back, against Google's when it is here (else when it comes).
     song.ai[target] = unswap(translated, song.translated[target], song.lines);
     if (gaps === undefined) delete song.aiGaps[target];
