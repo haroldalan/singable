@@ -6,7 +6,8 @@ import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
 import { LINE_SELECTOR, STYLE, lineText, viewScroller } from './decorate';
-import { pauseState, pauseSweep, sweep, type SweepLine, setClock } from './sweep';
+import { LEAD_MS, clockMs, clockPlaying, pauseState, pauseSweep, setClock, sweep, type SweepLine } from './sweep';
+import { lightLines, placeLines, unlight } from './litLine';
 import { ALL_MODES, plainSong, switchFor } from './modes';
 import { LineStore, normalizeLine, type Song } from './lineStore';
 import { Pill, type Notice } from './pill';
@@ -487,6 +488,24 @@ export async function startContent(): Promise<void> {
     return { el, text, startMs, nextStartMs: ours.times[j + 1] ?? null, words };
   }
 
+  /** A line of the lyrics swept: `el` on screen, at place `j` in `ours`. Null without word times. */
+  function sweepAt(el: HTMLElement, j: number, ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] }): SweepLine | null {
+    if (el.hasAttribute('data-sk-wait') || !ours.times) return null;
+    const words = ours.words?.[j];
+    const startMs = ours.times[j];
+    if (!words?.length || startMs == null) return null;
+    return { el, text: lineText(el), startMs, nextStartMs: ours.times[j + 1] ?? null, words };
+  }
+
+  /** When each line is sung: its first word, else its start (never before the line before). */
+  function startsOf(ours: { times?: number[]; words?: TimedWord[][] }): number[] {
+    let floor = -Infinity;
+    return (ours.times ?? []).map((t, j) => (floor = Math.max(floor, ours.words?.[j]?.[0]?.startMs ?? t)));
+  }
+
+  /** The next line change by the song's clock. */
+  let litTimer: ReturnType<typeof setTimeout> | undefined;
+
   function render() {
     if (signal.aborted) return;
     const st = store.status(lastView.song);
@@ -503,8 +522,23 @@ export async function startContent(): Promise<void> {
     // Word timing taken from Unison: credited at the end of that footer.
     const lastLine = onLyrics ? [...(lastView.container?.querySelectorAll(LINE_SELECTOR) ?? [])].pop() ?? null : null;
     creditTiming(onLyrics ? lastView.container : null, lastLine, settings.wordSweep ? ours?.timing ?? null : null);
-    // The word sweep on the line being sung.
-    const line = onLyrics && settings.wordSweep ? sweepLine(lastView.current, ours) : null;
+    // The line being sung: by the song's own clock while its lines are swept word by word (Spotify
+    // lights lines up to half a second off the audio: litLine.ts); else the one Spotify lights.
+    const els = onLyrics && lastView.container ? [...lastView.container.querySelectorAll<HTMLElement>(LINE_SELECTOR)] : [];
+    const timed = settings.wordSweep && !!ours?.times && !!ours.lines && !!ours.words?.some((w) => w.length);
+    const nowMs = timed ? clockMs(document) : null;
+    const starts = timed ? startsOf(ours!) : [];
+    const lit = timed && els.length ? lightLines(document, els, placeLines(els, ours!.lines!), starts, nowMs, LEAD_MS) : null;
+    if (!timed || !els.length) unlight(lastView.container ?? document);
+    clearTimeout(litTimer);
+    if (nowMs != null && clockPlaying()) {
+      const next = starts[(lit?.j ?? -1) + 1];
+      if (next != null) litTimer = setTimeout(render, Math.max(10, next - LEAD_MS - nowMs + 5));
+    }
+    // The word sweep on that line.
+    const line = !onLyrics || !settings.wordSweep ? null
+      : lit ? sweepAt(lit.el, lit.j, ours!)
+      : nowMs == null ? sweepLine(lastView.current, ours) : null;
     sweep(document, line, swept);
     swept = line?.el ?? null;
     // Before the sweep's first frame: a line swept on reopening the lyrics while paused starts held.

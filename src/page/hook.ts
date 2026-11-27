@@ -135,8 +135,12 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
    * marks a lyric line about half a second after it starts (measured 2026-11-28).
    */
   let media: HTMLMediaElement | null = null;
-  /** Waiting for data: not moving, though not paused. */
+  /**
+   * Not moving though not paused: just asked to play (data not there yet) or waiting for data.
+   * The sweep would run ahead of the song, then jump back (seen on every resume, 2026-11-28).
+   */
   let stalled = false;
+  let lastTime = -1;
   const watched = new WeakSet<HTMLMediaElement>();
   const sendClock = () => {
     if (!ready || !media) return;
@@ -151,8 +155,11 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     for (const type of ['play', 'playing', 'pause', 'seeked', 'ratechange', 'timeupdate', 'ended', 'waiting']) {
       m.addEventListener(type, () => {
         if (m !== media) return;
-        if (type === 'waiting') stalled = true;
-        else if (type === 'playing' || type === 'seeked') stalled = false;
+        if (type === 'play' || type === 'waiting') stalled = true;
+        else if (type === 'playing') stalled = false;
+        // Moving again (some players say "playing" only once): its time has gone on.
+        else if (type === 'timeupdate' && stalled && lastTime >= 0 && m.currentTime > lastTime) stalled = false;
+        lastTime = m.currentTime;
         sendClock();
       });
     }

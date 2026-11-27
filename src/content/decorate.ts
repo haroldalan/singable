@@ -103,6 +103,11 @@ ${L}[data-sk-sweep][data-sk-paused] { animation-play-state: paused; }
 ${L}[data-sk-sweep~="a"]::before { mask-image: var(--sk-sweep-img-a); mask-size: var(--sk-sweep-size-a); mask-position: var(--sk-sweep-pos-a); mask-repeat: no-repeat; }
 ${L}[data-sk-sweep~="b"]::after { mask-image: var(--sk-sweep-img-b); mask-size: var(--sk-sweep-size-b); mask-position: var(--sk-sweep-pos-b); mask-repeat: no-repeat; }
 ${L}[data-sk-sweep~="c"] > * { mask-image: var(--sk-sweep-img-c); mask-size: var(--sk-sweep-size-c); mask-position: var(--sk-sweep-pos-c); mask-repeat: no-repeat; }
+/* A line lit by the song's own clock rather than Spotify's (litLine.ts): the look Spotify gives
+   that state, read from its own lines. */
+${L}[data-sk-lit="now"] { color: var(--sk-lit-now-color) !important; opacity: var(--sk-lit-now-opacity) !important; }
+${L}[data-sk-lit="past"] { color: var(--sk-lit-past-color) !important; opacity: var(--sk-lit-past-opacity) !important; }
+${L}[data-sk-lit="next"] { color: var(--sk-lit-next-color) !important; opacity: var(--sk-lit-next-opacity) !important; }
 /* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). Above the
    clear strip Spotify keeps along the bottom of the lyrics view, which the footer sits under
    once the lyrics are scrolled to their end (it took the clicks, 2026-11-28). */
@@ -222,7 +227,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-cut', 'data-sk-sweep', 'data-sk-paused', 'data-sk-sweep-start', 'data-sk-sweep-look'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-cut', 'data-sk-sweep', 'data-sk-paused', 'data-sk-sweep-start', 'data-sk-sweep-look', 'data-sk-lit'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

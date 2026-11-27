@@ -17,7 +17,7 @@ import type { TimedWord } from '../shared/types';
 
 export const SWEEP_ATTR = 'data-sk-sweep';
 /** Lyrics read best a little before they're heard (Better Lyrics found the same). */
-const LEAD_MS = 130;
+export const LEAD_MS = 130;
 /** The soft edge, in px either side of the point reached. */
 const FEATHER = 12;
 
@@ -88,7 +88,7 @@ export function setClock(next: { ms: number; playing: boolean; rate: number; at:
 }
 
 /** The clock's time now, extrapolated while playing; null when it can't be trusted. */
-function clockMs(doc?: Document): number | null {
+export function clockMs(doc?: Document): number | null {
   if (!clock) return null;
   const age = Date.now() - clock.at;
   if (clock.playing) return age <= CLOCK_FRESH_MS ? clock.ms + age * clock.rate : null;
@@ -99,6 +99,9 @@ function clockMs(doc?: Document): number | null {
   }
   return clock.ms;
 }
+
+/** Whether the song's clock says it is playing (moving). */
+export const clockPlaying = () => !!clock?.playing;
 
 /** Starts the sweep on a line that has just become the one sung, or clears it (null). */
 export function sweep(doc: Document, line: SweepLine | null, previous: HTMLElement | null): void {
