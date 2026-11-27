@@ -1,6 +1,7 @@
 // Lyrics for a song Spotify has none for (or only unsynced ones).
 // Sources are asked at once. Preference: YouTube Music synced (licensed, timed to the
-// release) > LRCLIB synced > YouTube Music plain > LRCLIB plain; for a song written in another
+// release) > Unison synced (crowd-sourced, voted on, found by the recording's ISRC) > LRCLIB
+// synced > YouTube Music plain > Unison plain > LRCLIB plain; for a song written in another
 // script, a copy in that script first among the synced ones, then among the plain ones.
 import type { FoundLyrics, LyricLine, TrackMeta } from '../../shared/types';
 import { cacheDelete, cacheGet, cacheSet, once } from '../cache';
@@ -8,6 +9,7 @@ import { hash } from '../../shared/hash';
 import { lrclib } from './lrclib';
 import { parseLrc, plainLines } from './lrc';
 import { ytm } from './ytm';
+import { unison, type UnisonLyrics } from './unison';
 import { expectedScript, otherScripts, type Script } from '../../shared/scripts';
 import { mostlyInScript } from '../../shared/lineMix';
 
@@ -31,9 +33,11 @@ export interface Sources {
   lrclib: typeof lrclib;
   /** Licensed lyrics (YouTube Music). */
   ytm?: (meta: TrackMeta) => Promise<LicensedLyrics | null>;
+  /** Community-synced lyrics (Unison). */
+  unison?: (meta: TrackMeta) => Promise<UnisonLyrics | null>;
 }
 
-export const DEFAULT_SOURCES: Sources = { lrclib, ytm };
+export const DEFAULT_SOURCES: Sources = { lrclib, ytm, unison };
 
 export interface SearchResult {
   found: FoundLyrics | null;
@@ -46,19 +50,28 @@ export interface SearchResult {
 const hasWords = (lines: { text: string }[]) => lines.some((l) => l.text);
 
 export async function searchLyrics(meta: TrackMeta, sources: Sources = DEFAULT_SOURCES): Promise<SearchResult> {
-  const [l, y] = await Promise.allSettled([sources.lrclib(meta), sources.ytm ? sources.ytm(meta) : Promise.resolve(null)]);
+  const [l, y, u] = await Promise.allSettled([
+    sources.lrclib(meta),
+    sources.ytm ? sources.ytm(meta) : Promise.resolve(null),
+    sources.unison ? sources.unison(meta) : Promise.resolve(null),
+  ]);
   const lr = l.status === 'fulfilled' ? l.value : null;
   const yt = y.status === 'fulfilled' ? y.value : null;
-  const complete = l.status === 'fulfilled' && y.status === 'fulfilled';
+  const un = u.status === 'fulfilled' ? u.value : null;
+  const complete = l.status === 'fulfilled' && y.status === 'fulfilled' && u.status === 'fulfilled';
   const lrSynced = lr?.synced ? parseLrc(lr.synced) : null;
+  const fromUnison = (synced: boolean): FoundLyrics => ({ lines: un!.lines, synced, source: 'Unison', credit: un!.credit });
 
-  // In the order of preference: YouTube Music before LRCLIB, synced before plain.
+  // In the order of preference: YouTube Music (licensed), then Unison (voted on, the same
+  // recording by its ISRC), then LRCLIB; synced before plain.
   const synced: FoundLyrics[] = [
     ...(yt?.synced && hasWords(yt.lines) ? [{ lines: yt.lines, synced: true, source: yt.source }] : []),
+    ...(un?.synced && hasWords(un.lines) ? [fromUnison(true)] : []),
     ...(lrSynced && hasWords(lrSynced) ? [{ lines: lrSynced, synced: true, source: 'LRCLIB' }] : []),
   ];
   const plain: FoundLyrics[] = [
     ...(yt && hasWords(yt.lines) ? [{ lines: yt.lines, synced: false, source: yt.source }] : []),
+    ...(un && hasWords(un.lines) ? [{ ...fromUnison(false), lines: un.lines.map((x) => ({ startMs: 0, text: x.text })) }] : []),
     ...(lr?.plain ? [{ lines: plainLines(lr.plain), synced: false, source: 'LRCLIB' }] : []),
   ];
   // A song written in another script: a copy in that script before a romanized one (the

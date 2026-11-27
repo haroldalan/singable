@@ -48,7 +48,7 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Chinese pinyin, Thai, Russian, Arabic and more as well.
 >
 > AND MORE
-> • Lyrics for songs that have none, synced and credited.
+> • Lyrics for songs that have none (from YouTube Music, Unison and LRCLIB), synced and credited.
 > • Not this song's lyrics? One click sends a song back to the player's own, with Undo.
 > • The player stays as it is: its highlighting, scrolling, click-to-seek and colours.
 >
@@ -58,7 +58,7 @@ Every surface says the same thing in the same order: who it is for, what they ge
 >
 > FREE AND PRIVATE
 > Free and open source. No account, no analytics, nothing about you sent to the developer. To find
-> lyrics, a song's details (title, artist) go to LRCLIB and YouTube Music. To translate, its lyric
+> lyrics, a song's details (title, artist) go to LRCLIB, YouTube Music and Unison. To translate, its lyric
 > lines go to Google Translate and, for AI translations, to Singable's server, which keeps the
 > translation for the next listener and no IP address. AI translations can be switched off in the
 > popup. Every request is listed in the privacy policy.
@@ -138,8 +138,8 @@ not checked by native speakers.
 >
 > GRATIS DAN MENJAGA PRIVASIMU
 > Gratis dan sumber terbuka (open source). Tanpa akun, tanpa analitik, tidak ada data tentang kamu
-> yang dikirim ke pengembang. Untuk mencari lirik, info lagu (judul, artis) dikirim ke LRCLIB dan
-> YouTube Music. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
+> yang dikirim ke pengembang. Untuk mencari lirik, info lagu (judul, artis) dikirim ke LRCLIB,
+> YouTube Music, dan Unison. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
 > terjemahan AI, ke server Singable, yang menyimpan terjemahannya untuk pendengar berikutnya, tanpa
 > alamat IP. Terjemahan AI bisa dimatikan. Semua permintaan tercantum di kebijakan privasi.
 >
@@ -187,7 +187,7 @@ not checked by native speakers.
 >
 > GRATIS Y PRIVADO
 > Gratis y de código abierto. Sin cuenta, sin analíticas, nada sobre ti se envía al desarrollador.
-> Para encontrar letras, los datos de la canción (título, artista) van a LRCLIB y YouTube Music.
+> Para encontrar letras, los datos de la canción (título, artista) van a LRCLIB, YouTube Music y Unison.
 > Para traducir, las líneas de la letra van a Google Traductor y, con las traducciones con IA,
 > al servidor de Singable, que guarda la traducción para el siguiente oyente, sin tu dirección IP.
 > Las traducciones con IA se pueden desactivar. Cada envío figura en la política de privacidad.
@@ -235,8 +235,8 @@ not checked by native speakers.
 >
 > GRÁTIS E PRIVADO
 > Grátis e de código aberto. Sem conta, sem análise de uso, nada sobre você é enviado ao
-> desenvolvedor. Para achar a letra, os dados da música (título, artista) vão para o LRCLIB e o
-> YouTube Music. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
+> desenvolvedor. Para achar a letra, os dados da música (título, artista) vão para o LRCLIB, o
+> YouTube Music e o Unison. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
 > IA, para o servidor do Singable, que guarda a tradução para o próximo ouvinte, sem o seu
 > endereço IP. As traduções com IA podem ser desligadas. Cada envio está na política de
 > privacidade.

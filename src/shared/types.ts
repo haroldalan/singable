@@ -57,6 +57,15 @@ export interface FoundLyrics {
   synced: boolean;
   /** Shown in Spotify's "Lyrics provided by" footer. */
   source: string;
+  /** A source that asks to be credited with links (Unison): shown with the lyrics. */
+  credit?: LyricsCredit;
+}
+
+/** Links that go with lyrics: the song's page at their source, and who submitted them. */
+export interface LyricsCredit {
+  url: string;
+  by?: string;
+  byUrl?: string;
 }
 
 export interface NativeResult {
@@ -67,6 +76,8 @@ export interface NativeResult {
   aligned: boolean;
   /** The copy's text line for line with Spotify's answer (Spotify's line i is overlay[i]), when aligned. */
   overlay?: string[];
+  /** A source that asks to be credited with links (Unison): shown with the lyrics. */
+  credit?: LyricsCredit;
 }
 
 /** The AI translation server's answer for a song: its translation, line for line, or why there is none. */

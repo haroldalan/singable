@@ -360,5 +360,8 @@
   },
   "googleTranslateName": {
     "message": "Google Tradutor"
+  },
+  "submittedBy": {
+    "message": "Enviada por {1}."
   }
 }

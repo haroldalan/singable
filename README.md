@@ -76,7 +76,7 @@ Romanization and translation then work from the real text, which makes both far 
 
 ### Lyrics for songs Spotify has none for
 
-When Spotify has no lyrics, the extension looks on LRCLIB and YouTube Music, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
+When Spotify has no lyrics, the extension looks on YouTube Music, [Unison](https://unison.betterlyrics.org/) (Better Lyrics' community-synced lyrics, credited under the lyrics with the person who submitted them) and LRCLIB, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
 
 <p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics from LRCLIB in Spotify's lyrics view for a song Spotify has no lyrics for, credited Lyrics provided by LRCLIB · Singable" width="800"></p>
 
@@ -165,7 +165,7 @@ No. It works in Spotify's web player in Chrome, Edge, Brave and other Chromium b
 No. Free and Premium both work. (The mini player is a Premium feature of Spotify's.)
 
 **Is it free? Is it safe?**
-Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB and YouTube Music to find lyrics, and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
+Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics, and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
 
 **Something's wrong. What can I try?**
 - *No lyrics showing:* open them with Spotify's Lyrics button (the microphone).
@@ -178,7 +178,7 @@ Free and open source, under the MIT licence. No account, no analytics, nothing a
 
 ## Privacy
 
-No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration to LRCLIB and YouTube Music, and its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
+No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration (and its ISRC code) to LRCLIB, YouTube Music and Unison, and its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
 
 Singable is an independent open-source project, not affiliated with or endorsed by Spotify AB. Spotify is a trademark of Spotify AB.
 

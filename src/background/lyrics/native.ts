@@ -4,7 +4,7 @@
 //
 // Whole copies are judged, never patched line by line (the owner's call, 2026-11-10): one
 // source per song. Asked only when enough of Spotify's lines look romanized. A copy (YouTube
-// Music's licensed one, each distinct LRCLIB upload) qualifies when
+// Music's licensed one, Unison's, each distinct LRCLIB upload) qualifies when
 // - it is in the song's script (most of its lines),
 // - it is the same song: most of Spotify's romanized lines are found in it, in order, by
 //   content (and by time when both are timed), its romanization by us reading like them;
@@ -13,7 +13,7 @@
 // It is used as it is, with its own timings. Licensed beats crowd-sourced; then the copy
 // that covers more of the song. A copy whose lines match Spotify's one for one can also be
 // put over Spotify's lines when it arrives after Spotify drew them (overlay).
-import type { LyricLine, NativeResult, TrackMeta } from '../../shared/types';
+import type { LyricLine, LyricsCredit, NativeResult, TrackMeta } from '../../shared/types';
 export type { NativeResult };
 import { expectedScript, otherScripts, scriptShare, songScript, type Script } from '../../shared/scripts';
 import { hasRomanizedPart, looksRomanized } from '../../shared/lineMix';
@@ -23,6 +23,7 @@ import { romanizeLines } from '../text/romanize';
 import type { LicensedLyrics } from './find';
 import { lrclibCandidates } from './lrclib';
 import { ytm } from './ytm';
+import { unison, type UnisonLyrics } from './unison';
 import { parseLrc, plainLines } from './lrc';
 
 export interface NativeRequest {
@@ -37,6 +38,8 @@ export interface NativeRequest {
 export interface NativeSources {
   lrclib: (meta: TrackMeta) => Promise<{ lines: LyricLine[]; synced: boolean; durationKnown: boolean }[]>;
   ytm?: (meta: TrackMeta) => Promise<LicensedLyrics | null>;
+  /** Community-synced lyrics (Unison), crowd-sourced like LRCLIB's. */
+  unison?: (meta: TrackMeta) => Promise<UnisonLyrics | null>;
   romanize: (lines: string[], script: Script) => Promise<(string | null)[]>;
 }
 
@@ -257,7 +260,7 @@ function found(spotifyLine: string, group: number[], rom: string[]): boolean {
 /** Judges one copy as the song's lyrics, whole. */
 export async function fit(
   req: NativeRequest,
-  cand: { lines: LyricLine[]; synced: boolean; source: string },
+  cand: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit },
   script: Script,
   romanize: NativeSources['romanize'],
 ): Promise<Fitted | null> {
@@ -301,6 +304,7 @@ export async function fit(
     lines: cand.lines,
     synced: cand.synced,
     source: cand.source,
+    ...(cand.credit ? { credit: cand.credit } : {}),
     aligned: !!overlay,
     ...(overlay ? { overlay } : {}),
     coverage,
@@ -317,7 +321,8 @@ export interface NativeSearch {
 /** Better of two copies: licensed beats crowd-sourced; then the one covering more of the song. */
 function better(a: Fitted | null, b: Fitted): boolean {
   if (!a) return true;
-  const licensed = (f: Fitted) => f.source !== 'LRCLIB';
+  // Crowd-sourced: LRCLIB's uploads and Unison's community entries; the rest is licensed.
+  const licensed = (f: Fitted) => f.source !== 'LRCLIB' && f.source !== 'Unison';
   if (licensed(a) !== licensed(b)) return licensed(b);
   if (Math.abs(b.coverage - a.coverage) > 0.02) return b.coverage > a.coverage;
   if (b.scriptFit !== a.scriptFit) return b.scriptFit > a.scriptFit;
@@ -332,6 +337,7 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   // Both sources are asked at once (a song's first play has seconds, not minutes).
   const ytP = sources.ytm ? sources.ytm(req.meta).catch(() => { complete = false; return null; }) : Promise.resolve(null);
   const lrP = sources.lrclib(req.meta).catch(() => { complete = false; return []; });
+  const unP = sources.unison ? sources.unison(req.meta).catch(() => { complete = false; return null; }) : Promise.resolve(null);
   const answer = ({ coverage: _c, scriptFit: _s, ...result }: Fitted): NativeSearch => ({ result, complete });
   // YouTube Music's copy is licensed: when it is the song, in the language's usual script,
   // no copy of LRCLIB's would be taken over it (better()), so LRCLIB isn't waited for.
@@ -342,14 +348,17 @@ export async function searchNative(req: NativeRequest, sources: NativeSources): 
   // LRCLIB's copies need a known duration (matched to this recording); synced first; identical
   // uploads judged once.
   const lr = (await lrP).filter((c) => c.durationKnown).sort((a, b) => Number(b.synced) - Number(a.synced));
+  // Unison's entry: this recording by its ISRC, or a song of the same name and length.
+  const un = await unP;
+  const fromUnison = un ? [{ lines: un.lines, synced: un.synced, durationKnown: true, source: 'Unison', credit: un.credit }] : [];
   const seen = new Set<string>();
-  const distinct = lr.map((c) => ({ ...c, source: 'LRCLIB' })).filter((c) => {
+  const distinct = [...fromUnison, ...lr.map((c) => ({ ...c, source: 'LRCLIB' }))].filter((c) => {
     const key = `${c.synced}\n${c.lines.map((l) => l.text).join('\n')}`;
     if (seen.has(key) || seen.size >= MAX_COPIES) return false;
     seen.add(key);
     return true;
   });
-  const judge = async (copies: { lines: LyricLine[]; synced: boolean; source: string }[], as: Script): Promise<Fitted | null> => {
+  const judge = async (copies: { lines: LyricLine[]; synced: boolean; source: string; credit?: LyricsCredit }[], as: Script): Promise<Fitted | null> => {
     let found: Fitted | null = null;
     for (const c of copies) {
       const r = await fit(req, c, as, sources.romanize);
@@ -379,6 +388,7 @@ const DEFAULT_SOURCES: NativeSources = {
   lrclib: lrclibNative,
   // Spotify's lyrics are held for this lookup: both of YouTube Music's searches at once.
   ytm: (meta) => ytm(meta, fetch, { eager: true }),
+  unison: (meta) => unison(meta),
   // Scoring only (similarity of consonant skeletons): local romanizers, or a transliteration,
   // never Google; trying several copies must not cost several Google requests.
   romanize: (lines, script) => romanizeLines(lines, script, { google: async () => { throw new Error('local only'); } }),
@@ -387,9 +397,9 @@ const DEFAULT_SOURCES: NativeSources = {
 /**
  * Bump when the judging takes copies it used to refuse: a song remembered as "none" by an
  * older judge is looked up again (once). A found copy stays found. 2: the whole-text check.
- * 3: Punjabi copies in Shahmukhi.
+ * 3: Punjabi copies in Shahmukhi. 4: Unison's copies too.
  */
-const JUDGE_VERSION = 3;
+const JUDGE_VERSION = 4;
 const FOUND_TTL = 30 * 24 * 3600_000;
 const NONE_TTL = 3 * 24 * 3600_000;
 /** A source failed: look again soon. */

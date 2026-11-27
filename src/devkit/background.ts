@@ -6,6 +6,7 @@ import { lyricsKey } from '../background/lyrics/find';
 import type { TrackMeta } from '../shared/types';
 import { expectedScript, scriptShare } from '../shared/scripts';
 import { ytm } from '../background/lyrics/ytm';
+import { unison } from '../background/lyrics/unison';
 import { lrclibCandidates } from '../background/lyrics/lrclib';
 import { parseLrc, plainLines } from '../background/lyrics/lrc';
 import { processLines } from '../background/text/process';
@@ -151,7 +152,7 @@ const OPS: Record<string, Op> = {
       const inScript = script ? worded.filter((t) => scriptShare(t, script) >= 0.5).length / Math.max(1, worded.length) : null;
       return { source, synced, lines: worded.length, inScript: inScript == null ? null : Math.round(inScript * 100) / 100, ...(duration != null ? { duration } : {}) };
     };
-    const [yt, lr] = await Promise.allSettled([ytm(meta), lrclibCandidates(meta, fetch, { deep: true })]);
+    const [yt, lr, un] = await Promise.allSettled([ytm(meta), lrclibCandidates(meta, fetch, { deep: true }), unison(meta)]);
     return {
       script,
       durationS: Math.round(meta.durationMs / 1000),
@@ -159,6 +160,9 @@ const OPS: Record<string, Op> = {
       lrclib: lr.status === 'fulfilled'
         ? lr.value.map((r) => describe(r.syncedLyrics ? parseLrc(r.syncedLyrics) : plainLines(r.plainLyrics ?? ''), !!r.syncedLyrics, `LRCLIB ${r.id}`, r.duration))
         : `failed: ${String((lr.reason as Error)?.message ?? lr.reason)}`,
+      unison: un.status === 'fulfilled'
+        ? (un.value ? { ...describe(un.value.lines, un.value.synced, 'Unison'), exact: un.value.exact, wordTimed: !!un.value.words, language: un.value.language, credit: un.value.credit } : null)
+        : `failed: ${String((un.reason as Error)?.message ?? un.reason)}`,
     };
   },
   /** Puts a song into the "no lyrics anywhere" state, as a finished lookup that found nothing. */

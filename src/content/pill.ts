@@ -36,8 +36,18 @@ const CSS = `
 }
 .actions > button:hover, .actions > a:hover { background-color: rgba(0, 0, 0, .6); border-color: rgba(255, 255, 255, .3); }
 /* The suggested step stays white with black text: the backing above must not cover it. */
-.actions > .primary, .actions > .primary:hover { background-color: #fff; color: #000; border-color: transparent; }
-.actions > .working, .actions > .working:hover { background-color: rgba(0, 0, 0, .4); color: #fff; }
+.actions > .primary { background-color: #fff; color: #000; border-color: transparent; }
+/* Spotify's own pill buttons, measured on its page (2026-11-28): they grow to 104% on hover over
+   0.15 s with its easing, a white one turning #f0f0f0; pressed, back to their size. */
+.actions > button, .actions > a {
+  transition: background-color .15s cubic-bezier(.3, 0, 0, 1), border-color .15s cubic-bezier(.3, 0, 0, 1),
+    color .15s cubic-bezier(.3, 0, 0, 1), transform .15s cubic-bezier(.3, 0, 0, 1);
+}
+.actions > button:hover, .actions > a:hover { transform: scale(1.04); }
+.actions > .primary:hover { background-color: #f0f0f0; color: #000; }
+.actions > button:active, .actions > a:active { transform: scale(1); }
+.actions > .primary:active { background-color: #d9d9d9; }
+.actions > .working, .actions > .working:hover { background-color: rgba(0, 0, 0, .4); color: #fff; transform: none; }
 .capsule {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px;
   background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(4px) saturate(180%); backdrop-filter: blur(4px) saturate(180%);
@@ -92,6 +102,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset:
 .caption:empty { margin-top: -8px; }
 /* Reduced motion: busy shows still, the selected button dimmed and the spinner at rest. */
 @media (prefers-reduced-motion: reduce) {
+  .actions > button:hover, .actions > a:hover { transform: none; }
   .busy [aria-checked="true"]::before { animation: none; border-color: rgba(0, 0, 0, .45); }
   .working::before { animation: none; }
 }

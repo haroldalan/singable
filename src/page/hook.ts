@@ -239,7 +239,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           // in our romanization (lineStore.resolve).
           // A copy with its own timing: paired by start time instead.
           const shown = native.aligned ? l.lines : pairByTime(native.lines, l.lines, l.times);
-          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored', ...(shown.some(Boolean) ? { shown } : {}) });
+          emit('lyrics', { id, lines: native.lines.map((x) => x.text), language: lang, source: native.source, kind: 'restored', ...(shown.some(Boolean) ? { shown } : {}), ...(native.credit ? { credit: native.credit } : {}) });
           return json(buildColorLyrics(native, lang, raw), res);
         }
       }
@@ -255,7 +255,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
           const same = songScript(theirs) === songScript(l.lines, l.language) && sameLyrics(l.lines, theirs);
           note(`upgrade ${id} ${same ? 'taken' : 'refused: not the same words'} ${found.source}`);
           if (same) {
-            emit('lyrics', { id, lines: theirs, language: sungLanguage(l.language, meta?.languages), source: found.source, kind: 'upgraded' });
+            emit('lyrics', { id, lines: theirs, language: sungLanguage(l.language, meta?.languages), source: found.source, kind: 'upgraded', ...(found.credit ? { credit: found.credit } : {}) });
             return json(buildColorLyrics(found, l.language, raw), res);
           }
         }
@@ -273,7 +273,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     emit('missing', { id, found: !!found?.lines.length });
     if (!found?.lines.length) return null;
     const language = meta.languages[0] ?? null;
-    emit('lyrics', { id, lines: found.lines.map((l) => l.text), language, source: found.source, kind: 'found' });
+    emit('lyrics', { id, lines: found.lines.map((l) => l.text), language, source: found.source, kind: 'found', ...(found.credit ? { credit: found.credit } : {}) });
     return json(buildColorLyrics(found, language), res);
   }
 

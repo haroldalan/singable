@@ -15,7 +15,7 @@ export interface Api {
   clearCache: (req: Record<string, never>) => true;
   /** Whether each outside service is answering. */
   health: (req: Record<string, never>) => {
-    sources: Partial<Record<'lrclib' | 'ytm' | 'google' | 'ai', { ok: boolean; at: number; detail?: string }>>;
+    sources: Partial<Record<'lrclib' | 'ytm' | 'unison' | 'google' | 'ai', { ok: boolean; at: number; detail?: string }>>;
     googleBlockedUntil: number;
   };
   /** Tracks known to have no lyrics anywhere, and which of them are instrumentals. */

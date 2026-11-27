@@ -3,8 +3,8 @@
 // service's entry is written on its own, so recording one never touches another's, whatever
 // this worker has or hasn't read yet. Memory stands in where there is no session storage.
 
-export type Source = 'lrclib' | 'ytm' | 'google' | 'ai';
-const SOURCES: Source[] = ['lrclib', 'ytm', 'google', 'ai'];
+export type Source = 'lrclib' | 'ytm' | 'unison' | 'google' | 'ai';
+const SOURCES: Source[] = ['lrclib', 'ytm', 'unison', 'google', 'ai'];
 
 export interface SourceHealth {
   ok: boolean;

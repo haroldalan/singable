@@ -360,5 +360,8 @@
   },
   "googleTranslateName": {
     "message": "Google Terjemahan"
+  },
+  "submittedBy": {
+    "message": "Dikirim oleh {1}."
   }
 }

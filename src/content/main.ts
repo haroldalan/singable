@@ -1,6 +1,7 @@
+import { showCredit } from './credit';
 import { call } from '../shared/messages';
 import { loadSettings, loadSpotifyOnly, onSettingsChanged, onSpotifyOnlyChanged, saveSettings, setSpotifyOnly } from '../shared/settings';
-import type { FoundLyrics, Mode, TrackMeta } from '../shared/types';
+import type { FoundLyrics, LyricsCredit, Mode, TrackMeta } from '../shared/types';
 import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
@@ -37,7 +38,7 @@ export interface PageStatus {
     /** An instrumental (Spotify or LRCLIB says so): there are no lyrics to find. */
     instrumental: boolean;
     /** The lyrics on screen came from us: found, restored to their own script, or a synced copy. */
-    ours: { kind: Exclude<LyricsKind, 'spotify'>; source: string } | null;
+    ours: { kind: Exclude<LyricsKind, 'spotify'>; source: string; credit?: LyricsCredit } | null;
     /** The listener sent this song back to Spotify ("Wrong lyrics?"). */
     spotifyOnly: boolean;
     /**
@@ -176,7 +177,7 @@ export async function startContent(): Promise<void> {
   /** Songs whose lyrics view came back empty this session, by id. */
   const missing = new Map<string, TrackMeta>();
   /** Where each song's lyrics on screen came from. */
-  const kinds = new Map<string, { kind: LyricsKind; source: string }>();
+  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit }>();
   /** Track id -> its lyrics in the store (for the popup's row). */
   const songOf = new Map<string, Song>();
   const remember = (id: string, song: Song) => {
@@ -253,7 +254,7 @@ export async function startContent(): Promise<void> {
             // shows the copy itself (onLyrics).
             if (kinds.get(req.meta.id)?.kind === 'spotify' && r.aligned && r.overlay) {
               remember(req.meta.id, store.addRestored(req.lines, r.overlay, req.meta.languages[0] ?? null));
-              kinds.set(req.meta.id, { kind: 'restored', source: r.source });
+              kinds.set(req.meta.id, { kind: 'restored', source: r.source, ...(r.credit ? { credit: r.credit } : {}) });
             }
             return r;
           },
@@ -279,7 +280,7 @@ export async function startContent(): Promise<void> {
       onLyrics: (l) => {
         pageSeenAt = lyricsSeenAt = Date.now();
         missing.delete(l.id);
-        kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source });
+        kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source, ...(l.credit ? { credit: l.credit } : {}) });
         if (kinds.size > 300) kinds.delete(kinds.keys().next().value!);
         // A restored copy on screen is a song in its own script: our romanization of it is the
         // main line, not Spotify's romanized lines.
@@ -426,6 +427,10 @@ export async function startContent(): Promise<void> {
       : undefined;
     const sw = switchFor(lastView.song, settings);
     const onLyrics = lastView.lineCount > 0 && lyricsViewOpen();
+    // Lyrics that came with a credit (Unison): said, linked, after their last line.
+    const playing = currentMeta();
+    const ours = playing ? kinds.get(playing.id) : undefined;
+    showCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
     pill.update({
       mode: sw?.mode ?? settings.mode,
       modes: sw?.modes ?? ALL_MODES,
@@ -498,7 +503,7 @@ export async function startContent(): Promise<void> {
             // synced copy) mean there are lyrics.
             noLyrics: (noLyrics.has(m.id) || missing.has(m.id)) && !kinds.has(m.id),
             instrumental: instrumental.has(m.id) || m.languages.includes('zxx'),
-            ours: k && k.kind !== 'spotify' ? { kind: k.kind, source: k.source } : null,
+            ours: k && k.kind !== 'spotify' ? { kind: k.kind, source: k.source, ...(k.credit ? { credit: k.credit } : {}) } : null,
             spotifyOnly: spotifyOnly.has(m.id),
             plain: songOf.has(m.id) ? plainStatus(songOf.get(m.id)!, m, settings.targetLang) : null,
             language: songOf.get(m.id)?.language ?? m.languages.find((l) => l !== 'zxx') ?? null,

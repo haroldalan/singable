@@ -71,8 +71,8 @@ Tick **Website content** only.
 > to be translated and romanized, and, when AI translations are on (the default; a switch in
 > the popup turns them off), to Singable's own translation server, which sends them to
 > an AI model and keeps the translation so the next listener of that song gets it without
-> sending the lines. A song's title, artist and length are sent to LRCLIB and YouTube Music
-> to find lyrics. None of it is tied to the user: no account, no identifier, no cookies.
+> sending the lines. A song's title, artist and length (and its ISRC code) are sent to LRCLIB,
+> YouTube Music and Unison to find lyrics. None of it is tied to the user: no account, no identifier, no cookies.
 
 Left unticked, and why:
 
@@ -96,7 +96,7 @@ Tick all three:
 - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
 The transfers above (Google Translate, the translation server and its AI provider, LRCLIB,
-YouTube Music) are the item's purpose itself, which is the approved use case.
+YouTube Music, Unison) are the item's purpose itself, which is the approved use case.
 
 ## Privacy policy URL
 

@@ -158,6 +158,9 @@ button.link.armed { color: var(--bad); }
 button.link:hover { color: var(--text); }
 .song button.link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .song button.link:hover { color: var(--text); }
+/* Credits in the song row (Unison and who submitted the lyrics): links like the others. */
+.song .line a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.song .line a:hover { color: var(--text); }
 button:disabled { opacity: .6; cursor: default; }
 .heading { display: flex; align-items: baseline; justify-content: space-between; }
 .hint { font-size: 11px; color: var(--muted); }

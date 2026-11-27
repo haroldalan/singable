@@ -362,5 +362,9 @@
   "googleTranslateName": {
     "message": "Google Translate",
     "description": "Google Translate's name as Google uses it in this language (the popup's \"{1} isn't answering\" line)."
+  },
+  "submittedBy": {
+    "message": "Submitted by {1}.",
+    "description": "Who submitted lyrics found on Unison, as its terms ask (a link to their page). {1}: their name on Unison."
   }
 }
