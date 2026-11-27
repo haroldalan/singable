@@ -147,14 +147,29 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     const data = { ms: Math.round(media.currentTime * 1000), playing: !media.paused && !media.ended && !stalled, rate: media.playbackRate || 1, at: Date.now() };
     win.postMessage({ tag: TAG, dir: 'up', kind: 'event', type: 'clock', data } satisfies Up, win.location.origin);
   };
-  const watchMedia = (m: HTMLMediaElement) => {
-    if (media !== m) stalled = false;
-    media = m;
+  /**
+   * Watches a media element: from when it is made (Spotify may start a song on one it never calls
+   * play() on: seen 2026-11-29, the clock went quiet from a song started by a double click), and
+   * when it is played. The clock follows whichever one is playing and moving.
+   */
+  const watchMedia = (m: HTMLMediaElement, played: boolean) => {
+    if (played) {
+      if (media !== m) stalled = false;
+      media = m;
+    }
     if (watched.has(m)) return;
     watched.add(m);
-    for (const type of ['play', 'playing', 'pause', 'seeked', 'ratechange', 'timeupdate', 'ended', 'waiting']) {
+    // "seeking": the new place is known at once (Spotify redraws its lines before "seeked").
+    for (const type of ['play', 'playing', 'pause', 'seeking', 'seeked', 'ratechange', 'timeupdate', 'ended', 'waiting']) {
       m.addEventListener(type, () => {
-        if (m !== media) return;
+        if (m !== media) {
+          // Another element playing and moving: it is the song now.
+          if ((type === 'playing' || type === 'timeupdate') && !m.paused && !m.ended) {
+            media = m;
+            stalled = false;
+            lastTime = m.currentTime;
+          } else return;
+        }
         if (type === 'play' || type === 'waiting') stalled = true;
         else if (type === 'playing') stalled = false;
         // Moving again (some players say "playing" only once): its time has gone on.
@@ -168,9 +183,18 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
   if (Media) {
     const realPlay = Media.prototype.play;
     Media.prototype.play = function (this: HTMLMediaElement, ...args: Parameters<HTMLMediaElement['play']>) {
-      try { watchMedia(this); } catch { /* never in the way of playing */ }
+      try { watchMedia(this, true); } catch { /* never in the way of playing */ }
       return realPlay.apply(this, args);
     };
+    const Doc = win.Document as typeof Document | undefined;
+    if (Doc) {
+      const realCreate = Doc.prototype.createElement;
+      Doc.prototype.createElement = function (this: Document, ...args: Parameters<Document['createElement']>) {
+        const el = realCreate.apply(this, args);
+        try { if (el instanceof Media) watchMedia(el, false); } catch { /* never in the way */ }
+        return el;
+      } as Document['createElement'];
+    }
   }
 
   const call = (type: string, data: unknown, timeoutMs: number) =>

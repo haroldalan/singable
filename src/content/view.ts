@@ -72,7 +72,14 @@ export class View {
     this.observer = new win.MutationObserver((records) => {
       // Our own attribute writes trigger nothing (only these attributes are observed):
       // Spotify's media switch, which says whether the view shows lyrics, and a lyric line's
-      // class, which Spotify changes as the song reaches the line (it keeps the element).
+      // class, which Spotify changes as the song reaches the line.
+      // Lines Spotify draws anew (it replaces the line it leaves and the line it lights, at every
+      // line change, 2026-11-28) are decorated now, before they are painted: a pass on the next
+      // frame sometimes came a frame late, and the line blinked without its romanized line,
+      // translation, look and sweep.
+      const win2 = this.doc.defaultView ?? window;
+      const isLine = (n: Node) => n instanceof win2.Element && n.matches(LINE_SELECTOR);
+      if (records.some((r) => [...r.addedNodes].some(isLine))) return this.pass();
       for (const r of records) {
         if (r.type === 'characterData' || r.addedNodes.length || r.attributeName === 'aria-checked') return this.schedule();
         if (r.attributeName === 'class' && (r.target as Element).matches?.(LINE_SELECTOR)) return this.schedule();

@@ -2,13 +2,15 @@
 //
 // Spotify lights a line by its own reckoning of where the song is, which is off from the audio
 // by up to half a second either way, and differently each time playing starts (measured
-// 2026-11-28: 0.5 s late in one run, 0.4 s early in the next). The word sweep follows the audio
-// (sweep.ts), so the two disagreed at every line change: a line lit and dimmed, waiting for
-// its first word, or lit half sung. Here the audio decides: a line is lit from just before its
-// first word, and lines Spotify sees otherwise are given the look Spotify gives the state they
-// are really in (sung, being sung, coming), copied from Spotify's own lines, never set by us.
-// Spotify still scrolls by its own reckoning: early is how Better Lyrics scrolls on purpose,
-// and late leaves the lit line a moment below the middle.
+// 2026-11-28: 0.5 s late in one run, 0.4 s early in the next, 1.4 s late after a reload). The
+// word sweep follows the audio (sweep.ts), so the two disagreed at every line change: a line
+// lit and dimmed, waiting for its first word, or lit half sung. Here the audio decides: every
+// line with words is given the look of where it really is (sung, being sung, coming), from
+// just before its first word. The looks are Spotify's own, read from an unseen copy of a line
+// with each of the classes Spotify gives those states, so they follow every song's colours and
+// Spotify's restyles; nothing about them is set by us. Spotify still scrolls by its own
+// reckoning: early is how Better Lyrics scrolls on purpose, and late leaves the lit line a
+// moment below the middle.
 import { normalizeLine } from '../shared/fingerprint';
 import { lineText } from './decorate';
 
@@ -17,12 +19,36 @@ type State = 'past' | 'now' | 'next';
 const STATES: State[] = ['past', 'now', 'next'];
 const HAS_WORDS = /[\p{L}\p{N}]/u;
 
-/** Spotify's look for each state (the line element's colour and opacity), as last seen settled. */
-const looks: Partial<Record<State, { color: string; opacity: string }>> = {};
-/** The line Spotify lights, and since when (its look is read once it has settled). */
-let spotifyNow: { el: Element | null; since: number } = { el: null, since: 0 };
-/** Spotify fades a line's look over 0.1 s: read only after this long. */
-const SETTLED_MS = 300;
+/** The class Spotify gives a line in each state, as learned from its lines. */
+const classOf: Partial<Record<State, string>> = {};
+/** Spotify's look for each state (a line's colour and opacity), and when it was read. */
+const looks: Partial<Record<State, { color: string; opacity: string; cls: string; at: number }>> = {};
+/** Looks are read again this often: a song's colours change with the song. */
+const LOOK_FRESH_MS = 1000;
+/** Spotify's looks as read (dev kit). */
+export const litLooks = () => ({ ...looks });
+/** Whether Spotify's class for every state is known (until then, ask for another pass soon). */
+export const looksKnown = () => STATES.every((st) => !!classOf[st]);
+
+/** Spotify's look for a line class: an unseen copy of a line with that class, beside the lines. */
+function lookOf(doc: Document, sample: HTMLElement, cls: string, now: number): { color: string; opacity: string } | null {
+  const st = Object.entries(looks).find(([, l]) => l.cls === cls)?.[0] as State | undefined;
+  const had = st ? looks[st] : undefined;
+  if (had && now - had.at < LOOK_FRESH_MS) return had;
+  const parent = sample.parentElement;
+  if (!parent) return had ?? null;
+  const copy = doc.createElement(sample.tagName);
+  copy.className = cls;
+  copy.textContent = '.';
+  copy.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none';
+  parent.append(copy);
+  try {
+    const cs = getComputedStyle(copy);
+    return { color: cs.color, opacity: cs.opacity };
+  } finally {
+    copy.remove();
+  }
+}
 
 /** For each line on screen, its place in the lyrics (`lines`), in order; null where none fits. */
 export function placeLines(els: Element[], lines: string[]): (number | null)[] {
@@ -54,15 +80,25 @@ export function lightLines(
   starts: number[],
   nowMs: number | null,
   leadMs: number,
-  at = performance.now(),
+  now = Date.now(),
 ): { el: HTMLElement; j: number } | null {
-  const worded = els.filter((el) => HAS_WORDS.test(el.textContent ?? ''));
-  // Spotify's own states: the lines after the one it lights share one class, which the last line has.
-  const coming = worded[worded.length - 1]?.className;
-  let s = worded.length - 1;
-  while (s >= 0 && worded[s].className === coming) s--;
-  const spotifyAt = s; // -1: none lit yet
-  if (worded[s] !== spotifyNow.el) spotifyNow = { el: worded[s] ?? null, since: at };
+  // Lines with any text, "♪" (an instrumental break) included: Spotify lights those too.
+  const shown = els.filter((el) => (el.textContent ?? '').trim());
+  // Spotify's classes for each state: the lines after the one it lights share one class, which
+  // the last line has (learned once; the line it lights is then found by its class).
+  let spotifyAt: number;
+  if (classOf.now) spotifyAt = shown.map((el) => el.className).lastIndexOf(classOf.now);
+  else {
+    const coming = shown[shown.length - 1]?.className;
+    spotifyAt = shown.length - 1;
+    while (spotifyAt >= 0 && shown[spotifyAt].className === coming) spotifyAt--;
+    if (spotifyAt >= 0 && coming) classOf.next = coming;
+  }
+  if (spotifyAt >= 0) {
+    classOf.now = shown[spotifyAt].className;
+    if (spotifyAt + 1 < shown.length) classOf.next = shown[spotifyAt + 1].className;
+    if (spotifyAt > 0) classOf.past = shown[spotifyAt - 1].className;
+  }
 
   let lit: { el: HTMLElement; j: number } | null = null;
   if (nowMs != null) {
@@ -73,29 +109,29 @@ export function lightLines(
     els.forEach((el, i) => { const p = place[i]; if (p != null && p <= j && (best < 0 || p >= (place[best] ?? -1))) best = i; });
     if (j >= 0 && best >= 0) lit = { el: els[best], j: place[best]! };
   }
-  const litAt = lit ? worded.indexOf(lit.el) : -1;
+  const litAt = lit ? shown.indexOf(lit.el) : -1;
 
-  worded.forEach((el, i) => {
-    const theirs: State = spotifyAt < 0 ? 'next' : i < spotifyAt ? 'past' : i === spotifyAt ? 'now' : 'next';
-    const ours: State | null = nowMs == null ? null : litAt < 0 ? 'next' : i < litAt ? 'past' : i === litAt ? 'now' : 'next';
-    if (ours == null || ours === theirs) {
-      const had = el.hasAttribute(LIT_ATTR);
-      el.removeAttribute(LIT_ATTR);
-      // Spotify's own look for this state, read where it has settled and is Spotify's alone: two
-      // lines either side of the one it lights (those next to it change as it moves on), or that
-      // line itself once lit for a while; never a line just given back (it fades over 0.1 s).
-      const settled = theirs === 'now' ? at - spotifyNow.since >= SETTLED_MS : Math.abs(i - spotifyAt) === 2;
-      if (settled && spotifyAt >= 0 && !had) {
-        const st = getComputedStyle(el);
-        looks[theirs] = { color: st.color, opacity: st.opacity };
-      }
-    } else {
-      // A look not read yet (early in a song, Spotify hasn't lit a line two past one): the other
-      // unlit look, rather than two lines lit at once.
-      const use = looks[ours] ? ours : ours === 'past' && looks.next ? 'next' : ours === 'next' && looks.past ? 'past' : null;
-      if (use) el.setAttribute(LIT_ATTR, use);
-      else el.removeAttribute(LIT_ATTR);
+  // The looks, read from Spotify's classes; a sung or coming look not known yet (early in a
+  // song) borrows the other, rather than a line lit that isn't.
+  const sample = shown[0];
+  for (const st of STATES) {
+    const cls = classOf[st];
+    const look = cls && sample ? lookOf(doc, sample, cls, now) : null;
+    if (look && cls) looks[st] = { ...look, cls, at: looks[st]?.cls === cls && now - (looks[st]?.at ?? 0) < LOOK_FRESH_MS ? looks[st]!.at : now };
+  }
+  const usable = (st: State): State | null => (looks[st] ? st : st === 'past' && looks.next ? 'next' : st === 'next' && looks.past ? 'past' : null);
+  const clocked = nowMs != null && !!looks.now;
+
+  // Only lines with words are given a look ("♪" is Spotify's to draw).
+  shown.forEach((el, i) => {
+    if (!clocked || !HAS_WORDS.test(el.textContent ?? '')) {
+      if (el.hasAttribute(LIT_ATTR)) el.removeAttribute(LIT_ATTR);
+      return;
     }
+    const ours: State = litAt < 0 ? 'next' : i < litAt ? 'past' : i === litAt ? 'now' : 'next';
+    const use = usable(ours);
+    if (!use) el.removeAttribute(LIT_ATTR);
+    else if (el.getAttribute(LIT_ATTR) !== use) el.setAttribute(LIT_ATTR, use);
   });
   const root = doc.documentElement.style;
   for (const st of STATES) {

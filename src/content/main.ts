@@ -7,7 +7,7 @@ import { Bridge } from './bridge';
 import { modeForKey } from './keys';
 import { LINE_SELECTOR, STYLE, lineText, viewScroller } from './decorate';
 import { LEAD_MS, clockMs, clockPlaying, pauseState, pauseSweep, setClock, sweep, type SweepLine } from './sweep';
-import { lightLines, placeLines, unlight } from './litLine';
+import { lightLines, litLooks, looksKnown, placeLines, unlight } from './litLine';
 import { ALL_MODES, plainSong, switchFor } from './modes';
 import { LineStore, normalizeLine, type Song } from './lineStore';
 import { Pill, type Notice } from './pill';
@@ -464,30 +464,6 @@ export async function startContent(): Promise<void> {
   /** The line the word sweep is on. */
   let swept: HTMLElement | null = null;
 
-  /**
-   * The line being sung, for the sweep (every part of it shown fills in): its times in the
-   * lyrics the page gave, found by its text near its place in the list. None for unsynced
-   * lyrics or a line still waiting for its romanization or translation.
-   */
-  function sweepLine(current: ViewState['current'], ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] } | undefined): SweepLine | null {
-    if (!current || !ours?.times || !ours.lines) return null;
-    const { el, index } = current;
-    if (el.hasAttribute('data-sk-wait')) return null;
-    const text = lineText(el);
-    if (!/\p{L}/u.test(text)) return null;
-    // Its place in the page's lyrics: the same text nearest its place in the list, else its place.
-    const own = normalizeLine(text);
-    let j = -1;
-    ours.lines.forEach((l, i) => { if (normalizeLine(l) === own && (j < 0 || Math.abs(i - index) < Math.abs(j - index))) j = i; });
-    if (j < 0) j = index;
-    const startMs = ours.times[j];
-    if (startMs == null) return null;
-    // No word times for this line: no sweep (a guessed pace was often wrong).
-    const words = ours.words?.[j];
-    if (!words?.length) return null;
-    return { el, text, startMs, nextStartMs: ours.times[j + 1] ?? null, words };
-  }
-
   /** A line of the lyrics swept: `el` on screen, at place `j` in `ours`. Null without word times. */
   function sweepAt(el: HTMLElement, j: number, ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] }): SweepLine | null {
     if (el.hasAttribute('data-sk-wait') || !ours.times) return null;
@@ -503,6 +479,10 @@ export async function startContent(): Promise<void> {
     return (ours.times ?? []).map((t, j) => (floor = Math.max(floor, ours.words?.[j]?.[0]?.startMs ?? t)));
   }
 
+  /** The last lighting decision (dev kit). */
+  let litDebug: Record<string, unknown> | null = null;
+  /** The line last swept (dev kit). */
+  let sweptLine: SweepLine | null = null;
   /** The next line change by the song's clock. */
   let litTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -528,19 +508,25 @@ export async function startContent(): Promise<void> {
     const timed = settings.wordSweep && !!ours?.times && !!ours.lines && !!ours.words?.some((w) => w.length);
     const nowMs = timed ? clockMs(document) : null;
     const starts = timed ? startsOf(ours!) : [];
-    const lit = timed && els.length ? lightLines(document, els, placeLines(els, ours!.lines!), starts, nowMs, LEAD_MS) : null;
+    const place = timed && els.length ? placeLines(els, ours!.lines!) : [];
+    const lit = timed && els.length ? lightLines(document, els, place, starts, nowMs, LEAD_MS) : null;
+    if (DEVKIT) litDebug = { nowMs: nowMs == null ? null : Math.round(nowMs), j: lit?.j ?? null, els: els.length, placed: place.filter((p) => p != null).length, first: place.find((p) => p != null) ?? null, at: Date.now(), looks: Object.keys(litLooks()).join(','), attrs: els.map((e, i) => e.getAttribute('data-sk-lit') ? `${i}${e.getAttribute('data-sk-lit')}` : '').filter(Boolean).join(' ') };
     if (!timed || !els.length) unlight(lastView.container ?? document);
     clearTimeout(litTimer);
-    if (nowMs != null && clockPlaying()) {
+    if (timed && els.length && !looksKnown()) {
+      // Spotify's looks not all read yet (a line fading in or out): another pass soon.
+      litTimer = setTimeout(render, 250);
+    } else if (nowMs != null && clockPlaying()) {
       const next = starts[(lit?.j ?? -1) + 1];
       if (next != null) litTimer = setTimeout(render, Math.max(10, next - LEAD_MS - nowMs + 5));
     }
     // The word sweep on that line.
-    const line = !onLyrics || !settings.wordSweep ? null
-      : lit ? sweepAt(lit.el, lit.j, ours!)
-      : nowMs == null ? sweepLine(lastView.current, ours) : null;
+    // Only by the song's clock: without it (the song playing on another device, or not played
+    // since the page loaded), no sweep.
+    const line = onLyrics && lit ? sweepAt(lit.el, lit.j, ours!) : null;
     sweep(document, line, swept);
     swept = line?.el ?? null;
+    sweptLine = line;
     // Before the sweep's first frame: a line swept on reopening the lyrics while paused starts held.
     pauseSweep(document, swept);
     pill.update({
@@ -702,7 +688,7 @@ export async function startContent(): Promise<void> {
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),
-          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState() },
+          sweep: { current: lastView.current?.index ?? null, line: sweptLine && { startMs: sweptLine.startMs, next: sweptLine.nextStartMs, words: sweptLine.words.length, text: sweptLine.text.slice(0, 20) }, swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState(), lit: litDebug },
           songs: store.summary(),
         };
       },
