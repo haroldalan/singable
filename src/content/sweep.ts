@@ -65,10 +65,45 @@ let labelChangedAt = -Infinity;
 /** Starts the sweep on a line that has just become the one sung, or clears it (null). */
 export function sweep(doc: Document, line: SweepLine | null, previous: HTMLElement | null): void {
   if (previous && previous !== line?.el) clearSweep(previous);
-  if (!line || line.el.hasAttribute(SWEEP_ATTR)) return;
+  if (!line) return;
   const el = line.el;
+  // Already sweeping: the line's look may have changed under it (the mode switched, a
+  // translation arrived, the window resized): its masks are measured again, its progress kept.
+  if (el.hasAttribute(SWEEP_ATTR)) {
+    if (el.dataset.skSweepLook !== lookOf(el)) {
+      const swept = masks(doc, el);
+      if (swept.length) el.setAttribute(SWEEP_ATTR, swept.join(' '));
+      else clearSweep(el);
+    }
+    return;
+  }
+  const swept = masks(doc, el);
+  if (!swept.length) return;
+  // One pace for every part: the words' own times, or the line's length.
+  const durationMs = line.words?.length
+    ? Math.max(200, line.words[line.words.length - 1].endMs - line.startMs)
+    : sungFor(line.text, line.nextStartMs != null ? line.nextStartMs - line.startMs : 4000);
+  el.style.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
+  el.style.setProperty('--sk-sweep-ease', easing(line, durationMs));
+  // Already some way into the line (the page reloaded, the lyrics were reopened, the song was
+  // paused mid-line): the fill starts there, not at the line's start.
+  const at = songPosition(doc);
+  const into = at != null && at >= line.startMs && (line.nextStartMs == null || at < line.nextStartMs) ? at - line.startMs : 0;
+  el.style.setProperty('--sk-sweep-delay', `${-Math.round(into + LEAD_MS)}ms`);
+  el.dataset.skSweepStart = String(line.startMs);
+  el.setAttribute(SWEEP_ATTR, swept.join(' '));
+}
+
+/** What the masks depend on: which parts are shown, their texts, and the line's width. */
+function lookOf(el: HTMLElement): string {
+  return [el.getAttribute('data-sk-big'), el.getAttribute('data-sk-a'), el.getAttribute('data-sk-b'), el.hasAttribute('data-sk-hide'), el.hasAttribute('data-sk-compact'), el.clientWidth].join('\n');
+}
+
+/** Lays out the mask of every part of the line shown; the parts it swept. */
+function masks(doc: Document, el: HTMLElement): Slot[] {
   const swept: Slot[] = [];
   for (const slot of ['a', 'b', 'c'] as Slot[]) {
+    for (const p of ['img', 'size', 'pos']) el.style.removeProperty(`--sk-sweep-${p}-${slot}`);
     const text = slotText(el, slot);
     const rows = text ? layout(doc, el, slot, text) : [];
     if (!rows.length) continue;
@@ -95,20 +130,8 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
     el.style.setProperty(`--sk-sweep-pos-${slot}`, poses.join(', '));
     swept.push(slot);
   }
-  if (!swept.length) return;
-  // One pace for every part: the words' own times, or the line's length.
-  const durationMs = line.words?.length
-    ? Math.max(200, line.words[line.words.length - 1].endMs - line.startMs)
-    : sungFor(line.text, line.nextStartMs != null ? line.nextStartMs - line.startMs : 4000);
-  el.style.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
-  el.style.setProperty('--sk-sweep-ease', easing(line, durationMs));
-  // Already some way into the line (the page reloaded, the lyrics were reopened, the song was
-  // paused mid-line): the fill starts there, not at the line's start.
-  const at = songPosition(doc);
-  const into = at != null && at >= line.startMs && (line.nextStartMs == null || at < line.nextStartMs) ? at - line.startMs : 0;
-  el.style.setProperty('--sk-sweep-delay', `${-Math.round(into + LEAD_MS)}ms`);
-  el.dataset.skSweepStart = String(line.startMs);
-  el.setAttribute(SWEEP_ATTR, swept.join(' '));
+  el.dataset.skSweepLook = lookOf(el);
+  return swept;
 }
 
 /**
@@ -182,6 +205,7 @@ export function clearSweep(el: HTMLElement): void {
   el.removeAttribute(SWEEP_ATTR);
   el.removeAttribute('data-sk-paused');
   delete el.dataset.skSweepStart;
+  delete el.dataset.skSweepLook;
   for (const p of ['img-a', 'size-a', 'pos-a', 'img-b', 'size-b', 'pos-b', 'img-c', 'size-c', 'pos-c', 'ms', 'ease', 'delay']) el.style.removeProperty(`--sk-sweep-${p}`);
 }
 
