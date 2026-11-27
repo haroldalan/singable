@@ -1,4 +1,4 @@
-import { showCredit } from './credit';
+import { linkCredit } from './credit';
 import { call } from '../shared/messages';
 import { loadSettings, loadSpotifyOnly, onSettingsChanged, onSpotifyOnlyChanged, saveSettings, setSpotifyOnly } from '../shared/settings';
 import type { FoundLyrics, LyricsCredit, Mode, TrackMeta } from '../shared/types';
@@ -427,10 +427,10 @@ export async function startContent(): Promise<void> {
       : undefined;
     const sw = switchFor(lastView.song, settings);
     const onLyrics = lastView.lineCount > 0 && lyricsViewOpen();
-    // Lyrics that came with a credit (Unison): said, linked, after their last line.
+    // Lyrics that came with a credit (Unison): its names linked in Spotify's footer.
     const playing = currentMeta();
     const ours = playing ? kinds.get(playing.id) : undefined;
-    showCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
+    linkCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
     pill.update({
       mode: sw?.mode ?? settings.mode,
       modes: sw?.modes ?? ALL_MODES,

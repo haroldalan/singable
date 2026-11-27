@@ -323,7 +323,7 @@ let lastNote = '';
  * (Bomnal) · BTS"; the green dot before it when all is well: see renderStatus), then one line
  * of text (with an inline link, e.g. Undo) and at most two buttons.
  */
-function songRow(c: NonNullable<PageStatus['current']>, text: string | (string | Node)[], actions: Action[], inline?: Action) {
+function songRow(c: NonNullable<PageStatus['current']>, text: string, actions: Action[], inline?: Action) {
   const head = document.createElement('div');
   head.className = 'title';
   const dot = document.createElement('span');
@@ -351,14 +351,13 @@ function songRow(c: NonNullable<PageStatus['current']>, text: string | (string |
   const line = document.createElement('div');
   line.className = 'line';
   const label = document.createElement('span');
-  if (typeof text === 'string') label.textContent = text;
-  else label.append(...text);
+  label.textContent = text;
   const buttons = document.createElement('span');
   buttons.className = 'actions';
   if (inline) label.append(' ', button({ ...inline, link: true }, song));
   for (const a of actions) buttons.append(button(a, song));
   line.append(label, buttons);
-  song.replaceChildren(head, ...(text.length || actions.length ? [line] : []));
+  song.replaceChildren(head, ...(text || actions.length ? [line] : []));
   song.classList.toggle('stacked', actions.length > 1);
   song.hidden = false;
 }
@@ -407,36 +406,6 @@ function translatorText(c: NonNullable<PageStatus['current']>): string {
 /** Two sentences of the song row as one. */
 const both = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
-/** A link that opens in a new tab. */
-function linkTo(text: string, href: string): HTMLAnchorElement {
-  const a = document.createElement('a');
-  a.href = href;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  a.textContent = text;
-  return a;
-}
-
-/** A message with its {1} as a link: "Lyrics from [Unison]." */
-function withLink(key: MessageKey, text: string, href: string): (string | Node)[] {
-  const [before, after = ''] = t(key, '\u0001').split('\u0001');
-  return [before, linkTo(text, href), after];
-}
-
-/**
- * Where lyrics we found came from, and whoever asks to be thanked for them, linked (Unison:
- * its song page and the person who submitted them, as its terms ask).
- */
-function sourceLine(c: NonNullable<PageStatus['current']>): string | (string | Node)[] {
-  const ours = c.ours!;
-  const key = FROM[ours.kind] ?? 'lyricsFrom';
-  const credit = ours.credit;
-  if (!credit) return both(t(key, ours.source), translatorText(c));
-  const by = credit.by ? [' ', ...(credit.byUrl ? withLink('submittedBy', credit.by, credit.byUrl) : [t('submittedBy', credit.by)])] : [];
-  const tr = translatorText(c);
-  return [...withLink(key, ours.source, credit.url), ...by, ...(tr ? [' ', tr] : [])];
-}
-
 function renderSong(page: PageStatus, note = '') {
   lastPage = page;
   lastNote = note;
@@ -481,7 +450,7 @@ function renderSong(page: PageStatus, note = '') {
     return;
   }
   if (c.ours) {
-    songRow(c, sourceLine(c), [],
+    songRow(c, both(t(FROM[c.ours.kind] ?? 'lyricsFrom', c.ours.source), translatorText(c)), [],
       { label: t('wrongLyrics'), title: t('wrongLyricsTitle'), run: choose(true) });
     return;
   }

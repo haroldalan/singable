@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { linesOf, parseClock, parseTtml, unison } from '../../src/background/lyrics/unison';
 import { searchLyrics } from '../../src/background/lyrics/find';
-import { showCredit } from '../../src/content/credit';
+import { linkCredit } from '../../src/content/credit';
 import type { TrackMeta } from '../../src/shared/types';
 
 const meta: TrackMeta = { id: 'x'.repeat(22), name: 'Paper Moon', artists: ['The Lanterns'], album: 'Night', durationMs: 200_000, isrc: 'QZ1234567890', languages: ['en'], hasLyrics: false };
@@ -105,38 +105,34 @@ describe('Unison among the sources', () => {
   });
 });
 
-describe('the Unison credit after the lyrics', () => {
+describe('the Unison credit in Spotify\'s footer', () => {
+  const credit = { url: 'https://unison.betterlyrics.org/song/abc123', by: 'MoonWriter', byUrl: 'https://unison.betterlyrics.org/curator/k1' };
   const view = () => {
-    document.body.innerHTML = '<div id="view"><div id="lines"><div data-testid="lyrics-line">one</div><div data-testid="lyrics-line">two</div></div></div>';
+    document.body.innerHTML = '<div id="view"><div data-testid="lyrics-line">one</div><div id="footer"><p>Lyrics provided by Unison · MoonWriter · Singable</p></div></div>';
     return document.getElementById('view')!;
   };
-  const credit = { url: 'https://unison.betterlyrics.org/song/abc123', by: 'MoonWriter', byUrl: 'https://unison.betterlyrics.org/curator/k1' };
 
-  it('follows the last line, with both links, once', () => {
+  it('links Unison and the submitter where Spotify credits them, once', () => {
     const v = view();
-    showCredit(v, 'Unison', credit);
-    showCredit(v, 'Unison', credit);
-    const lines = [...v.querySelectorAll('#lines > *')];
-    expect(lines).toHaveLength(3);
-    const line = lines[2] as HTMLElement;
-    expect(line.hasAttribute('data-sk-credit')).toBe(true);
-    expect(line.textContent).toBe('Lyrics from Unison. Submitted by MoonWriter.');
-    expect([...line.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.target])).toEqual([
+    linkCredit(v, 'Unison', credit);
+    linkCredit(v, 'Unison', credit);
+    const p = v.querySelector('#footer p')!;
+    expect(p.textContent).toBe('Lyrics provided by Unison · submitted by MoonWriter · Singable');
+    expect([...p.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.target])).toEqual([
       ['Unison', credit.url, '_blank'],
       ['MoonWriter', credit.byUrl, '_blank'],
     ]);
+    expect(v.querySelectorAll('[data-sk-credit]')).toHaveLength(1);
   });
 
-  it('moves back to the end when Spotify adds lines after it, and goes with the lyrics', () => {
+  it('does it again when Spotify redraws its footer, and leaves other footers alone', () => {
     const v = view();
-    showCredit(v, 'Unison', credit);
-    const more = document.createElement('div');
-    more.setAttribute('data-testid', 'lyrics-line');
-    v.querySelector('#lines')!.append(more);
-    showCredit(v, 'Unison', credit);
-    expect(v.querySelector('#lines')!.lastElementChild!.hasAttribute('data-sk-credit')).toBe(true);
-    expect(v.querySelectorAll('[data-sk-credit]')).toHaveLength(1);
-    showCredit(v, '', null);
-    expect(v.querySelectorAll('[data-sk-credit]')).toHaveLength(0);
+    linkCredit(v, 'Unison', credit);
+    v.querySelector('#footer')!.innerHTML = '<p>Lyrics provided by Unison · MoonWriter · Singable</p>';
+    linkCredit(v, 'Unison', credit);
+    expect(v.querySelectorAll('#footer a')).toHaveLength(2);
+    document.body.innerHTML = '<div id="view"><p>Lyrics provided by LRCLIB · Singable</p></div>';
+    linkCredit(document.getElementById('view'), 'LRCLIB', null);
+    expect(document.querySelectorAll('a')).toHaveLength(0);
   });
 });

@@ -92,11 +92,8 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
-/* The credit some found lyrics come with (credit.ts): after the last line, in the quiet style of
-   Spotify's own "Lyrics provided by" footer, its links underlined. */
-[data-sk-credit] { margin-top: 24px; font-size: 14px; font-weight: 400; line-height: 1.5; opacity: 0.7; color: inherit; }
+/* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). */
 [data-sk-credit] a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-[data-sk-credit] a:hover { opacity: 1; }
 /* A line passing under the switcher where it sits over the lines (a narrow window): the part
    under it fades out, the line only, never the colour Spotify paints behind (pill.ts sets how
    far down). */
@@ -217,8 +214,8 @@ export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {
     for (const a of ATTRS) el.removeAttribute(a);
   }
-  // Our credit lines under found lyrics (credit.ts).
-  for (const el of root.querySelectorAll('[data-sk-credit]')) el.remove();
+  // Our links in Spotify's footer (credit.ts): back to its plain text.
+  for (const el of root.querySelectorAll('[data-sk-credit]')) el.replaceWith(el.textContent ?? '');
 }
 
 /** The element that scrolls Spotify's lyrics view (inside `container`), or null. */
