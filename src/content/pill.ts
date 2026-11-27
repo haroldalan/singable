@@ -5,14 +5,13 @@
 // only once the animation ends. Inside, they arrive (and leave) with the view.
 // - the mode switcher (Original / Romanized / Translated): 3.1.6's capsule, centred 12 px
 //   under Spotify's lyrics header, shown only while the lyrics view is open, offering only
-//   the modes that change something for the song; lines are kept from passing under it;
+//   the modes that change something for the song;
 // - in the same spot, the actions for a song nothing was found for (Search again / Add to
 //   LRCLIB), under Spotify's own "no lyrics" message rather than repeating it.
 // Spotify's font comes from its page (@font-face applies inside shadow roots).
 import type { Mode } from '../shared/types';
 import { t, type MessageKey } from '../shared/i18n';
 import type { Anchor } from './view';
-import { viewScroller } from './decorate';
 
 const FONT = `SpotifyMixUI, CircularSp, "Circular Std", system-ui, -apple-system, "Segoe UI", sans-serif`;
 
@@ -115,9 +114,6 @@ export class Pill {
   private noticeCapsule: HTMLDivElement;
   private noticeCaption: HTMLDivElement;
   private noticeKey = '';
-  /** Spotify's scroller in the view the switcher was last in (null: none found), and the one kept clear. */
-  private scroller: { container: Element; box: HTMLElement | null } | null = null;
-  private cleared: HTMLElement | null = null;
 
   constructor(onPick: (m: Mode) => void) {
     const shadow = this.host.attachShadow({ mode: 'closed' });
@@ -159,7 +155,7 @@ export class Pill {
   /** Where the switcher and the notice are (dev kit). */
   debugState() {
     const at = (el: HTMLElement) => (el.hidden ? null : { top: el.style.top, left: el.style.left });
-    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth, caption: this.switcherCaption.textContent ?? '', switcherButtons: !this.switcherCapsule.hidden, keptClear: this.cleared?.style.getPropertyValue('--sk-clear') || null };
+    return { mounted: this.host.isConnected, switcher: at(this.switcher), notice: at(this.noticeSlot), noticeMaxWidth: this.noticeSlot.style.maxWidth, caption: this.switcherCaption.textContent ?? '', switcherButtons: !this.switcherCapsule.hidden };
   }
 
   /** Puts the controls in `container` (the lyrics view), or on body. */
@@ -170,7 +166,6 @@ export class Pill {
 
   remove() {
     this.host.remove();
-    this.keepClear(null);
   }
 
   /**
@@ -196,32 +191,6 @@ export class Pill {
       place(this.switcher, o.anchor!, this.host);
     }
     this.switcher.hidden = !show;
-    this.keepClear(show ? o.container ?? null : null);
-  }
-
-  /**
-   * Keeps lines from passing under the switcher once the view scrolls: the top of Spotify's
-   * scroller, down to just under the switcher and its caption, is masked (data-sk-clear in
-   * decorate.ts). A mask, not padding: the lines stay where Spotify puts them, at rest and
-   * when it centres the line being sung. Not on a scroller that paints a background of its
-   * own, which the mask would cut away too. Null: nothing kept clear.
-   */
-  private keepClear(container: Element | null) {
-    if (container && (this.scroller?.container !== container || (this.scroller.box && !this.scroller.box.isConnected))) {
-      const box = viewScroller(container);
-      this.scroller = { container, box: box && paintsNothing(box) ? box : null };
-    }
-    const box = container ? this.scroller?.box ?? null : null;
-    const clear = box ? Math.round(this.switcher.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 4) : 0;
-    const keep = clear > 0 ? box : null;
-    if (this.cleared && this.cleared !== keep) {
-      this.cleared.removeAttribute('data-sk-clear');
-      this.cleared.style.removeProperty('--sk-clear');
-    }
-    this.cleared = keep;
-    if (!keep) return;
-    if (!keep.hasAttribute('data-sk-clear')) keep.setAttribute('data-sk-clear', '');
-    if (keep.style.getPropertyValue('--sk-clear') !== `${clear}px`) keep.style.setProperty('--sk-clear', `${clear}px`);
   }
 
   /** Actions in the switcher's spot when the lyrics view is open but empty; null hides them. */
@@ -277,11 +246,6 @@ function slot(label: string): [HTMLDivElement, HTMLDivElement, HTMLDivElement] {
   return [outer, capsule, caption];
 }
 
-/** Whether an element paints no background of its own. */
-function paintsNothing(el: Element): boolean {
-  const s = getComputedStyle(el);
-  return (s.backgroundImage || 'none') === 'none' && /^(|transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor);
-}
 
 /** Puts a slot at the anchor's viewport spot, measured from where the host sits. */
 function place(el: HTMLElement, a: Anchor, host: Element) {

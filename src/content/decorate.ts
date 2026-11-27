@@ -90,9 +90,6 @@ ${L} { overflow-anchor: none; }
 /* Spotify's "no lyrics" message in a view we opened: the box for the lines stays a full view
    tall under it, empty, and the view scrolls into that blank. Held still while our notice shows. */
 [data-sk-still] { overflow: hidden !important; }
-/* The top of the lyrics view under our switcher: lines fade out before they reach it rather than
-   pass under it (pill.ts keeps it clear, and sets how far down). */
-[data-sk-clear] { mask-image: linear-gradient(transparent var(--sk-clear), #000 calc(var(--sk-clear) + 16px)); }
 `;
 
 export interface Decoration {
@@ -203,7 +200,7 @@ export function apply(el: Element, d: Decoration) {
   setAttr(el, 'data-sk-dir', d.big ? d.dir : null);
 }
 
-const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still', 'data-sk-clear'];
+const ATTRS = ['data-sk-a', 'data-sk-b', 'data-sk-big', 'data-sk-hide', 'data-sk-alias', 'data-sk-dir', 'data-sk-compact', 'data-sk-wait', 'data-sk-still'];
 
 export function clear(root: ParentNode = document) {
   for (const el of root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(','))) {

@@ -107,37 +107,6 @@ describe('the switcher as a radio group', () => {
   });
 });
 
-describe('the lines under the switcher', () => {
-  function setup() {
-    document.body.innerHTML = '<div id="view"><div id="header"></div><div id="sc" style="overflow-y: scroll; height: 600px"><div style="height: 1300px"></div></div></div>';
-    const sc = document.getElementById('sc')!;
-    Object.defineProperty(sc, 'clientHeight', { value: 600 });
-    sc.getBoundingClientRect = () => ({ top: 100, bottom: 700, left: 0, right: 1384, width: 1384, height: 600, x: 0, y: 100, toJSON() {} });
-    return { sc, view: document.getElementById('view')! };
-  }
-
-  it('are kept clear of it: the scroller is masked down to just under it, and no more once it hides', () => {
-    const { sc, view } = setup();
-    const { pill, root } = made();
-    // The switcher (and its caption) end 207 px down the page; the scroller starts at 100.
-    const slot = root.querySelector<HTMLElement>('.slot')!;
-    slot.getBoundingClientRect = () => ({ top: 148, bottom: 207, left: 0, right: 0, width: 0, height: 59, x: 0, y: 148, toJSON() {} });
-    pill.update({ ...state, visible: true, anchor, container: view });
-    expect(sc.hasAttribute('data-sk-clear')).toBe(true);
-    expect(sc.style.getPropertyValue('--sk-clear')).toBe('111px');
-    pill.update({ ...state, visible: false, anchor, container: view });
-    expect(sc.hasAttribute('data-sk-clear')).toBe(false);
-    expect(sc.style.getPropertyValue('--sk-clear')).toBe('');
-  });
-
-  it('are left alone in a scroller that paints its own background (the mask would cut it away)', () => {
-    const { sc, view } = setup();
-    sc.style.backgroundColor = 'rgb(40, 40, 40)';
-    new Pill(() => {}).update({ ...state, visible: true, anchor, container: view });
-    expect(sc.hasAttribute('data-sk-clear')).toBe(false);
-  });
-});
-
 describe('the no-lyrics notice', () => {
   const search = { label: 'Search again', run: () => {} };
   const add = { label: 'Add lyrics to LRCLIB', href: 'https://lrclib.net/' };
