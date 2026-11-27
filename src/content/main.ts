@@ -436,17 +436,33 @@ export async function startContent(): Promise<void> {
   let swept: HTMLElement | null = null;
 
   /**
-   * The line being sung, for the sweep: its main slot and text, and its times in the lyrics the
-   * page gave (found by its text near its place in the list). None for unsynced lyrics, a
-   * translation shown as the main line, or a line still waiting for its romanization.
+   * The line being sung, for the sweep: the slot to sweep and its text, and its times in the
+   * lyrics the page gave (found by its text near its place in the list). The main line when it
+   * is the original or the romanized one; under a translation, the line sung along to beneath
+   * it: the romanized one when it is shown, else the original. None for unsynced lyrics or a line
+   * still waiting for its romanization.
    */
   function sweepLine(current: ViewState['current'], ours: { lines?: string[]; times?: number[]; words?: TimedWord[][] } | undefined): SweepLine | null {
     if (!current || !ours?.times || !ours.lines) return null;
     const { el, index } = current;
+    if (el.hasAttribute('data-sk-wait')) return null;
     const big = el.getAttribute('data-sk-big');
-    if (big === 'b' || el.hasAttribute('data-sk-wait')) return null;
-    const slot = big === 'a' ? 'a' : 'c';
-    const text = slot === 'a' ? el.getAttribute('data-sk-a') ?? '' : lineText(el);
+    const a = el.getAttribute('data-sk-a');
+    const romanized = a && lastView.song ? store.resolve(lastView.song, lineText(el))?.info.romanized : null;
+    // The slot drawn before Spotify's text holds the romanized line (not, on a copy put over
+    // Spotify's lines, a translation shown as the main line).
+    const romShown = !!a && a === romanized;
+    const originalShown = !el.hasAttribute('data-sk-hide');
+    let slot: 'a' | 'c';
+    if (big === 'a') {
+      if (!romShown) return null;
+      slot = 'a';
+    } else if (big === 'b') {
+      if (romShown) slot = 'a';
+      else if (originalShown) slot = 'c';
+      else return null;
+    } else slot = 'c';
+    const text = slot === 'a' ? a ?? '' : lineText(el);
     if (!/\p{L}/u.test(text)) return null;
     // Its place in the page's lyrics: the same text nearest its place in the list, else its place.
     const own = normalizeLine(lineText(el));

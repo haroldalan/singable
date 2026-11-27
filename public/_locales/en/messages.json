@@ -369,6 +369,10 @@
   },
   "wordSweep": {
     "message": "Word by word",
-    "description": "Switch: the line being sung fills in word by word as it is sung (no description under it: the popup has no room)."
+    "description": "Switch: the line being sung fills in word by word as it is sung."
+  },
+  "wordSweepDesc": {
+    "message": "The line fills in as it's sung",
+    "description": "Under the word-by-word switch."
   }
 }

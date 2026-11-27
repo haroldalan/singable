@@ -366,5 +366,8 @@
   },
   "wordSweep": {
     "message": "Kata demi kata"
+  },
+  "wordSweepDesc": {
+    "message": "Baris terisi saat dinyanyikan"
   }
 }

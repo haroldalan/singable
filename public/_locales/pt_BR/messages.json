@@ -366,5 +366,8 @@
   },
   "wordSweep": {
     "message": "Palavra por palavra"
+  },
+  "wordSweepDesc": {
+    "message": "A linha se preenche enquanto é cantada"
   }
 }
