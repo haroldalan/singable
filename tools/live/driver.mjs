@@ -57,6 +57,8 @@ const browser = FIREFOX
         // SK_UI_LANG=id: Chrome in another language (macOS reads AppleLanguages), to see the
         // extension's own words in that language (public/_locales).
         ...(process.env.SK_UI_LANG ? ['-AppleLanguages', `(${process.env.SK_UI_LANG})`, `--lang=${process.env.SK_UI_LANG}`] : []),
+        // SK_MUTE=1: no sound from the test browser (user tests that play songs for a long time).
+        ...(process.env.SK_MUTE === '1' ? ['--mute-audio'] : []),
       ],
     });
 
@@ -98,6 +100,11 @@ async function workerTarget() {
   return targets.find((t) => t.type() === 'service_worker' && t.url().includes(extId));
 }
 
+let popupPage = null;
+function thePopup() {
+  if (!popupPage || popupPage.isClosed()) throw new Error('no popup open: popupOpen first');
+  return popupPage;
+}
 const handlers = {
   async eval({ js }) {
     const page = await spotifyPage();
@@ -172,6 +179,69 @@ const handlers = {
     const page = await spotifyPage();
     await page.keyboard.press(key);
     return 'pressed';
+  },
+  // ── As a person would: typing, key chords, the mouse wheel, hovering (user tests) ──
+  async type({ text }) {
+    const page = await spotifyPage();
+    await page.keyboard.type(text, { delay: 30 });
+    return 'typed';
+  },
+  /** Keys held together, e.g. {"keys": ["Alt", "Shift", "KeyR"]}. */
+  async combo({ keys }) {
+    const page = await spotifyPage();
+    for (const k of keys) await page.keyboard.down(k);
+    for (const k of [...keys].reverse()) await page.keyboard.up(k);
+    return 'pressed';
+  },
+  async scroll({ x, y, dy = 400, dx = 0 }) {
+    const page = await spotifyPage();
+    await page.mouse.move(x, y);
+    await page.mouse.wheel({ deltaX: dx, deltaY: dy });
+    return 'scrolled';
+  },
+  async hover({ x, y }) {
+    const page = await spotifyPage();
+    await page.mouse.move(x, y);
+    return 'hovered';
+  },
+  // ── The popup, in a tab of its own at the popup's size (the toolbar's popup can't be driven) ──
+  // It shows the Spotify tab, as the toolbar's popup does. scheme: "light" or "dark", as the
+  // system's setting would make it. Unlike the toolbar's popup, it stays open when you go back
+  // to Spotify: popupClose closes it, as clicking away from the real one would.
+  async popupOpen({ scheme } = {}) {
+    if (popupPage && !popupPage.isClosed()) await popupPage.close();
+    popupPage = await browser.newPage();
+    await popupPage.setViewport({ width: 320, height: 600, deviceScaleFactor: 2 });
+    if (scheme) await popupPage.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+    await popupPage.goto(`chrome-extension://${extId}/popup.html`, { waitUntil: 'load' });
+    await new Promise((r) => setTimeout(r, 400));
+    return 'open';
+  },
+  async popupShot({ file }) {
+    const out = path.resolve(file || path.join(root, '.live/popup.png'));
+    await thePopup().screenshot({ path: out, fullPage: true });
+    return out;
+  },
+  async popupClick({ x, y }) { await thePopup().mouse.click(x, y); return 'clicked'; },
+  async popupKey({ key }) { await thePopup().keyboard.press(key); return 'pressed'; },
+  async popupType({ text }) { await thePopup().keyboard.type(text, { delay: 30 }); return 'typed'; },
+  async popupScroll({ x = 160, y = 300, dy = 300 }) { const p = thePopup(); await p.mouse.move(x, y); await p.mouse.wheel({ deltaY: dy }); return 'scrolled'; },
+  /** A screenshot of another tab (a page a link opened): {index} as `tabs` lists them, default the last. */
+  async tabShot({ index, file }) {
+    const pages = await browser.pages();
+    const page = pages[index ?? pages.length - 1];
+    if (!page) throw new Error('no such tab');
+    await page.bringToFront();
+    await new Promise((r) => setTimeout(r, 800));
+    const out = path.resolve(file || path.join(root, '.live/tab.png'));
+    await page.screenshot({ path: out });
+    return { url: page.url(), file: out };
+  },
+  async popupClose() {
+    if (popupPage && !popupPage.isClosed()) await popupPage.close();
+    popupPage = null;
+    await (await spotifyPage()).bringToFront();
+    return 'closed';
   },
   async goto({ url }) {
     const page = await spotifyPage();
