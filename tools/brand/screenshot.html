@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- A 1280 × 800 store screenshot: headline, line, and one capture.
-     #h=<headline, *words* in white>&s=<subline>&img=<capture>&side=1 (capture at the side, for the popup) -->
+     #h=<headline, *words* in white>&s=<subline>&img=<capture>&side=1 (capture at the side, for the popup)
+     &frame=1: the capture in a browser window at open.spotify.com, Singable's button in its toolbar
+     (where the extension lives, which a tester couldn't picture) -->
 <meta charset="utf-8"><link rel="stylesheet" href="brand.css">
 <style>
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; padding: 0 70px; }
@@ -12,9 +14,27 @@
   body.side { flex-direction: row; gap: 80px; }
   body.side header { text-align: left; max-width: 520px; }
   body.side .shot { width: 360px; border-radius: 14px; }
+  /* A browser window round the capture: a toolbar drawn as Chrome's dark one, with the address
+     and Singable's button (its real mark) pinned at the right. */
+  .window { width: 1140px; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,0.5); background: #2b2d30; }
+  .window .shot { display: block; width: 100%; border-radius: 0; box-shadow: none; }
+  .bar { height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 20px; background: #2b2d30; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .dots { display: flex; gap: 8px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.18); }
+  .url { flex: 1; height: 34px; border-radius: 17px; background: #1e1f22; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 16px; color: rgba(255,255,255,0.8); }
+  .url svg { opacity: 0.6; }
+  .btn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+  .btn svg { display: block; }
 </style>
 <div class="brand"><i class="mark" data-size="40"></i>Singable</div>
 <header><h1 id="h"></h1><p id="s"></p></header>
+<div class="window" id="window" hidden>
+  <div class="bar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="url"><svg width="12" height="14" viewBox="0 0 12 14"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="#fff"/><path d="M3.5 6V4.2a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="#fff" stroke-width="1.6"/></svg>open.spotify.com</div>
+    <div class="btn" title="Singable"><i class="mark" data-size="24"></i></div>
+  </div>
+</div>
 <img class="shot" id="img" alt="">
 <script src="mark.js"></script>
 <script>
@@ -23,4 +43,9 @@
   document.getElementById('s').textContent = q.get('s');
   document.getElementById('img').src = q.get('img');
   if (q.get('side')) document.body.classList.add('side');
+  if (q.get('frame')) {
+    const w = document.getElementById('window');
+    w.hidden = false;
+    w.append(document.getElementById('img'));
+  }
 </script>

@@ -259,32 +259,39 @@ named, and where lyric lines go.
 
 In `../store-assets-singable/` (beside this repository): `chrome-and-edge/` (1280 × 800
 screenshots, of which the Chrome Web Store takes five; `marquee-1400x560.png`,
-`small-tile-440x280.png`), `firefox/` (seven screenshots) and `github-social-preview.png`. The
-images of the earlier order and the earlier indigo-and-saffron look are in each folder's `previous/`. Upload the screenshots in this order,
-replacing the old ones:
+`small-tile-440x280.png`), `chrome-and-edge/id/`, `es/` and `pt_BR/` (the localized sets, below),
+`firefox/` (seven screenshots) and `github-social-preview.png`. Earlier images are in each folder's
+`previous/` (the set before the user test of 2026-11-27 in `previous/2026-11-23/`). Upload the
+screenshots in this order, replacing the old ones:
 
-1. **"Sing K-pop the way it sounds."** A Korean song romanized, Hangul beneath: what a new
-   install shows. The one most people see. (`screenshot-1-korean-romanized.png`)
+1. **"Sing K-pop the way it sounds."** A Korean song romanized, Hangul beneath, in a browser window
+   at open.spotify.com with Singable's button in the toolbar (a tester couldn't picture where the
+   extension lives). What a new install shows; the one most people see.
+   (`screenshot-1-korean-romanized.png`)
 2. **"Han/Rom/Eng, one switch away."** The same song with all three lines.
    (`screenshot-2-kpop-three-lines.png`)
 3. **"In your language, not only English."** The same song translated into Indonesian.
    (`screenshot-3-your-language.png`)
-4. **"J-pop and anime too."** A Japanese song romanized. (`screenshot-4-jpop.png`)
-5. **"And every other script."** A Tamil song with all three lines. (`screenshot-5-every-script.png`)
-
-**Captions for the next render** (the user test, 2026-11-27: "too" made a J-pop fan feel an
-afterthought, and a Tamil listener nearly scrolled past; the images above still have the old
-ones). The captions are set in `tools/brand/render.mjs`:
-
-- 2: sub-line "The Hangul, how it sounds and what it means, in your own language."
-- 4: **"J-pop and anime, *as they're sung.*"**, sub-line "Japanese read word by word: は as
-  "wa", not "ha"."
-- 5: **"Tamil, Hindi and *every other script.*"**, sub-line "Indian songs back in their own
-  script; Chinese, Thai, Arabic and more."
+4. **"J-pop and anime, as they're sung."** A Japanese song romanized; "は as "wa", not "ha"".
+   (`screenshot-4-jpop.png`)
+5. **"Tamil, Hindi and every other script."** A Tamil song with all three lines.
+   (`screenshot-5-every-script.png`)
 6. **"Your songs in their own script."** A Hindi song restored to Devanagari (Firefox only;
-   `screenshot-6-original-script.png`, with its earlier caption).
+   `screenshot-6-original-script.png`).
 7. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB (Firefox only;
-   `screenshot-7-found-lyrics.png`, with its earlier caption).
+   `screenshot-7-found-lyrics.png`).
+
+**Localized screenshots** (Chrome Web Store only; Firefox's add-ons site has one set). In the
+dashboard's Store listing, pick the language at the top (Indonesian, Spanish, Portuguese
+(Brazil)), then drop that folder's five files, in the same order, into **Localized screenshots**.
+Visitors in that language see them before the global ones (the store's documented order:
+localized video, localized screenshots, global video, global screenshots), so each set is a full
+five with the hook first, not only the two that differ. Each has the captions in its language,
+and its translation lines in that language: screenshots 2, 3 and 5 (Indonesian keeps the global
+3, which is already in Indonesian). Indonesian says "Han/Rom/Indo" (the phrase that told the
+Indonesian tester it was for her); Spanish and Portuguese say "the three lines", as their
+descriptions do, since "Han/Rom/PT" read as jargon. Captions written by Claude, not checked by
+native speakers.
 
 They are captures of the real extension on Spotify (tools/live), cropped to the lyrics (kept in
 `.live/brand/`) and placed on the templates in `tools/brand/`. The templates are plain pages:

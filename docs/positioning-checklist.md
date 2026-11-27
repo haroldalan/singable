@@ -71,8 +71,10 @@ Branch: `positioning-singable`. Ships with the store update already pending, nev
       (Google Translate, Singable's server) and that the server keeps no IP address; Han/Rom/Eng
       is explained where it first appears; the Indonesian and Portuguese wording the testers
       tripped on is replaced (docs/store-listing.md).
-- [ ] **Screenshot captions 2, 4 and 5** rendered again with the captions in
-      docs/store-listing.md ("Captions for the next render").
+- [x] **Screenshots rendered again** (2026-11-28): captions 2, 4 and 5 as the user test asked;
+      screenshot 1 in a browser window with Singable's button; the Tamil capture retaken with
+      today's spelling; full localized sets for Indonesian, Spanish and Portuguese (captions and
+      translation lines in each language). To upload with the next store update.
 - [x] Build for Chrome, Firefox and Edge; unit tests (445); typecheck; Mozilla's checker (0 errors,
       the 1 known warning). The dev kit build ran in the test Chrome (romanizing, translating into
       Indonesian, all three lines). The store builds' name from `_locales` is seen first in the

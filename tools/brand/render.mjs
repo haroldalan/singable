@@ -43,22 +43,55 @@ function render(page, w, h, out, scale = 1) {
 }
 
 // The store screenshots, in upload order (docs/store-listing.md). *Words* are the white ones.
+// [file, headline, subline, capture, in a browser window]
 const SHOTS = [
-  ['screenshot-1-korean-romanized', 'Sing K-pop *the way it sounds.*', 'Every line romanized, with the Hangul beneath, in time with the song.', 'kpop-romanized'],
-  ['screenshot-2-kpop-three-lines', 'Han/Rom/Eng, *one switch away.*', 'Turn on All three lines and your own language joins in.', 'kpop-three'],
+  ['screenshot-1-korean-romanized', 'Sing K-pop *the way it sounds.*', 'Every line romanized, with the Hangul beneath, in time with the song.', 'kpop-romanized', true],
+  ['screenshot-2-kpop-three-lines', 'Han/Rom/Eng, *one switch away.*', 'The Hangul, how it sounds and what it means, in your own language.', 'kpop-three'],
   ['screenshot-3-your-language', 'In your language, *not only English.*', 'Indonesian here. Spanish, Portuguese, Filipino and over 130 more.', 'kpop-indonesian'],
-  ['screenshot-4-jpop', 'J-pop and anime *too.*', 'Japanese read word by word, as it’s pronounced.', 'jpop-romanized'],
-  ['screenshot-5-every-script', 'And *every other script.*', 'Chinese, Thai, Hindi, Tamil, Arabic, Russian and more.', 'hero-tamil'],
+  ['screenshot-4-jpop', 'J-pop and anime, *as they’re sung.*', 'Japanese read word by word: は as “wa”, not “ha”.', 'jpop-romanized'],
+  ['screenshot-5-every-script', 'Tamil, Hindi and *every other script.*', 'Indian songs back in their own script; Chinese, Thai, Arabic and more.', 'hero-tamil'],
   // Firefox only.
   ['screenshot-6-original-script', 'Your songs in *their own script.*', 'Hindi, Tamil and Punjabi songs, back in the script they were written in.', 'restored-hindi'],
   ['screenshot-7-found-lyrics', 'Lyrics *Spotify doesn’t have.*', 'Found on LRCLIB and YouTube Music, synced and credited in Spotify’s own lyrics view.', 'found'],
 ];
-SHOTS.forEach(([name, h, s, capture], i) => {
-  const hash = new URLSearchParams({ h, s, img: `../../.live/brand/${capture}.png` }).toString();
-  const page = `screenshot.html#${hash}`;
-  render(page, 1280, 800, join(STORE, 'firefox', `${name}.png`));
-  if (i < 5) render(page, 1280, 800, join(STORE, 'chrome-and-edge', `${name}.png`));
+// The Chrome Web Store's localized screenshots (one set of five per store language, shown before
+// the global ones to visitors in that language): the words in that language, and the
+// captures with a translation line in it. Not checked by native speakers.
+const LOCALIZED = {
+  id: [
+    ['Nyanyikan K-pop *sesuai bunyinya.*', 'Tiap baris dalam huruf Latin, Hangul di bawahnya, seirama dengan lagunya.'],
+    ['Han/Rom/Indo, *satu klik saja.*', 'Hangul, cara bacanya, dan artinya dalam bahasa Indonesia.', 'kpop-three-id'],
+    ['Dalam bahasamu, *bukan hanya Inggris.*', 'Bahasa Indonesia di sini, atau lebih dari 130 bahasa lain.', 'kpop-indonesian'],
+    ['J-pop dan anime, *sesuai cara dinyanyikan.*', 'Bahasa Jepang dibaca kata demi kata: は dibaca “wa”, bukan “ha”.'],
+    ['Tamil, Hindi, *dan aksara lain.*', 'Lagu India kembali ke aksara aslinya; juga Mandarin, Thai, Arab, dan lainnya.', 'hero-tamil-id'],
+  ],
+  es: [
+    ['Canta K-pop *como suena.*', 'Cada línea romanizada, con el hangul debajo, al ritmo de la canción.'],
+    ['Las tres líneas, *con un clic.*', 'El hangul, cómo suena y qué significa, en español.', 'kpop-three-es'],
+    ['En tu idioma, *no solo en inglés.*', 'Español aquí, o cualquiera de más de 130 idiomas.', 'kpop-translated-es'],
+    ['J-pop y anime, *como se cantan.*', 'El japonés leído palabra por palabra: は suena “wa”, no “ha”.'],
+    ['Tamil, hindi y *todas las demás escrituras.*', 'Canciones indias en su escritura original; también chino, tailandés, árabe y más.', 'hero-tamil-es'],
+  ],
+  pt_BR: [
+    ['Cante K-pop *do jeito que soa.*', 'Cada linha romanizada, com o hangul embaixo, no ritmo da música.'],
+    ['As três linhas, *com um clique.*', 'O hangul, como soa e o que significa, em português.', 'kpop-three-pt'],
+    ['No seu idioma, *não só em inglês.*', 'Português aqui, ou qualquer um de mais de 130 idiomas.', 'kpop-translated-pt'],
+    ['J-pop e anime, *do jeito que se canta.*', 'O japonês lido palavra por palavra: は soa “wa”, não “ha”.'],
+    ['Tâmil, hindi e *todas as outras escritas.*', 'Músicas indianas de volta à escrita original; também chinês, tailandês, árabe e mais.', 'hero-tamil-pt'],
+  ],
+};
+const page = (h, s, capture, frame) =>
+  `screenshot.html#${new URLSearchParams({ h, s, img: `../../.live/brand/${capture}.png`, ...(frame ? { frame: '1' } : {}) })}`;
+SHOTS.forEach(([name, h, s, capture, frame], i) => {
+  render(page(h, s, capture, frame), 1280, 800, join(STORE, 'firefox', `${name}.png`));
+  if (i < 5) render(page(h, s, capture, frame), 1280, 800, join(STORE, 'chrome-and-edge', `${name}.png`));
 });
+for (const [locale, shots] of Object.entries(LOCALIZED)) {
+  shots.forEach(([h, s, capture], i) => {
+    const [name, , , global, frame] = SHOTS[i];
+    render(page(h, s, capture ?? global, frame), 1280, 800, join(STORE, 'chrome-and-edge', locale, `${name}.png`));
+  });
+}
 render('banner.html', 1400, 560, join(STORE, 'chrome-and-edge/marquee-1400x560.png'));
 render('tile.html', 440, 280, join(STORE, 'chrome-and-edge/small-tile-440x280.png'));
 render('banner.html', 1280, 640, join(STORE, 'github-social-preview.png'));
