@@ -6,7 +6,7 @@ import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
 import { STYLE, lineText, viewScroller } from './decorate';
-import { pauseSweep, sweep, type SweepLine } from './sweep';
+import { pauseState, pauseSweep, sweep, type SweepLine } from './sweep';
 import { ALL_MODES, plainSong, switchFor } from './modes';
 import { LineStore, normalizeLine, type Song } from './lineStore';
 import { Pill, type Notice } from './pill';
@@ -491,6 +491,7 @@ export async function startContent(): Promise<void> {
     const line = onLyrics && settings.wordSweep ? sweepLine(lastView.current, ours) : null;
     sweep(document, line, swept);
     swept = line?.el ?? null;
+    // Before the sweep's first frame: a line swept on reopening the lyrics while paused starts held.
     pauseSweep(document, swept);
     pill.update({
       mode: sw?.mode ?? settings.mode,
@@ -643,7 +644,7 @@ export async function startContent(): Promise<void> {
           lyricsViewOpen: lyricsViewOpen(),
           pill: pill.debugState(),
           colours: colourSource(),
-          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { slot: l.slot, startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null },
+          sweep: { current: lastView.current?.index ?? null, line: (() => { try { const p = currentMeta(); const l = sweepLine(lastView.current, p ? kinds.get(p.id) : undefined); return l ? { slot: l.slot, startMs: l.startMs, next: l.nextStartMs, words: l.words?.length ?? 0, text: l.text.slice(0, 20) } : null; } catch (e) { return String(e); } })(), swept: swept?.getAttribute('data-sk-sweep') ?? null, pause: pauseState() },
           songs: store.summary(),
         };
       },

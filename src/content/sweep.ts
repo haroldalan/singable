@@ -4,8 +4,8 @@
 // song reaches it), the line gets one animation, from its start to its end, of a single number
 // (--sk-p, 0 to 1) that the mask follows row by row; its pace is even, or follows the words' own times
 // as a linear() curve when the lyrics have them (Unison's). Where the rows are comes from the
-// browser: a copy of the line's text, set off screen in the same font and width. Paused with the
-// song. Only the original and the romanized line sweep; a translation keeps Spotify's highlight.
+// browser: a copy of the line's text, set unseen in the same font and width. Held while the
+// player bar's time stands still (paused). Only the original and the romanized line sweep; a translation keeps Spotify's highlight.
 import type { TimedWord } from '../shared/types';
 import { sungFor } from './sweepMath';
 
@@ -27,9 +27,21 @@ export interface SweepLine {
   words?: TimedWord[];
 }
 
-/** The play button's label when the line started: the song was playing then. */
+/** The player bar's time (m:ss) as last seen, and when it last changed: it moves every second while the song plays. */
+let shownTime = '';
+let timeMovedAt = -Infinity;
+/** How long the time may stand still before the song counts as paused. */
+const STILL_MS = 1300;
+let recheck: ReturnType<typeof setTimeout> | undefined;
+/**
+ * The play button's label while the time was seen moving (playing, in the page's language):
+ * when it reads otherwise, the song has just been paused, without waiting for the time to stand
+ * still. Learned only from the time moving, never assumed.
+ */
 let playingLabel: string | null = null;
-const playButton = (doc: Document) => doc.querySelector('[data-testid="control-button-playpause"]');
+/** The play button's label as last seen, and when it last changed. */
+let shownLabel: string | null = null;
+let labelChangedAt = -Infinity;
 
 /** Starts the sweep on a line that has just become the one sung, or clears it (null). */
 export function sweep(doc: Document, line: SweepLine | null, previous: HTMLElement | null): void {
@@ -65,16 +77,44 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
   s.setProperty('--sk-sweep-ms', `${Math.round(durationMs)}ms`);
   s.setProperty('--sk-sweep-ease', easing(line, durationMs));
   s.setProperty('--sk-sweep-delay', `${-LEAD_MS}ms`);
-  playingLabel = playButton(doc)?.getAttribute('aria-label') ?? null;
   line.el.setAttribute(SWEEP_ATTR, line.slot);
 }
 
-/** Holds the sweep while the song is paused (the play button no longer reads as it did while playing). */
+/**
+ * Holds the sweep while the song is paused: the play button no longer reads as it did while the
+ * time moved, or the player bar's time hasn't moved for STILL_MS (Spotify says nothing else that
+ * works in every language; its media session stays "none").
+ * Called on every pass, so the time is watched whatever the lyrics view shows; while a line is
+ * swept, looked at again until it ends.
+ */
 export function pauseSweep(doc: Document, el: HTMLElement | null): void {
-  if (!el?.hasAttribute(SWEEP_ATTR)) return;
-  const paused = playingLabel != null && playButton(doc)?.getAttribute('aria-label') !== playingLabel;
+  clearTimeout(recheck);
+  const time = doc.querySelector('[data-testid="playback-position"]')?.textContent ?? '';
+  const now = performance.now();
+  const label = doc.querySelector('[data-testid="control-button-playpause"]')?.getAttribute('aria-label') ?? null;
+  if (label !== shownLabel) {
+    shownLabel = label;
+    labelChangedAt = now;
+  }
+  if (time !== shownTime) {
+    // The first look tells nothing about moving.
+    if (shownTime) {
+      timeMovedAt = now;
+      // Learned while the button has held still: on a pause, Spotify sets the time once more
+      // (to where it stopped) just as the button changes, which is no sign of playing.
+      if (now - labelChangedAt >= 1500) playingLabel = label;
+    }
+    shownTime = time;
+  }
+  if (!el?.isConnected || !el.hasAttribute(SWEEP_ATTR)) return;
+  // The button, once its playing label is known (at once, both ways); until then, the time.
+  const paused = playingLabel != null ? label !== playingLabel : now - timeMovedAt >= STILL_MS;
   el.toggleAttribute('data-sk-paused', paused);
+  recheck = setTimeout(() => pauseSweep(doc, el), 400);
 }
+
+/** What the pause watch knows (dev kit). */
+export const pauseState = () => ({ shownTime, sinceMovedMs: Math.round(performance.now() - timeMovedAt), playingLabel });
 
 export function clearSweep(el: HTMLElement): void {
   el.removeAttribute(SWEEP_ATTR);
