@@ -64,4 +64,9 @@ export const EVENT_OK: { [K in keyof PageEvents]: (v: unknown) => v is PageEvent
   },
   error: (v): v is string => str(v, 2000),
   alive: (v): v is null => v === null,
+  clock: (v): v is PageEvents['clock'] => {
+    const c = v as PageEvents['clock'];
+    return !!c && typeof c === 'object' && typeof c.playing === 'boolean' &&
+      [c.ms, c.rate, c.at].every((n) => typeof n === 'number' && Number.isFinite(n)) && c.ms >= 0 && c.rate > 0 && c.rate <= 4;
+  },
 };

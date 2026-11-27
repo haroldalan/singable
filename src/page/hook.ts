@@ -127,6 +127,45 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     }
     post(msg);
   };
+  /**
+   * The song's exact place, for the word sweep. Spotify plays through a media element it never
+   * puts in the page, so it is caught as it starts playing; its time goes to the content script
+   * on play, pause, seek and rate changes, and on its own time updates (about four a second).
+   * The page's other signs are coarse: the progress bar moves in one-second steps, and Spotify
+   * marks a lyric line about half a second after it starts (measured 2026-11-28).
+   */
+  let media: HTMLMediaElement | null = null;
+  /** Waiting for data: not moving, though not paused. */
+  let stalled = false;
+  const watched = new WeakSet<HTMLMediaElement>();
+  const sendClock = () => {
+    if (!ready || !media) return;
+    const data = { ms: Math.round(media.currentTime * 1000), playing: !media.paused && !media.ended && !stalled, rate: media.playbackRate || 1, at: Date.now() };
+    win.postMessage({ tag: TAG, dir: 'up', kind: 'event', type: 'clock', data } satisfies Up, win.location.origin);
+  };
+  const watchMedia = (m: HTMLMediaElement) => {
+    if (media !== m) stalled = false;
+    media = m;
+    if (watched.has(m)) return;
+    watched.add(m);
+    for (const type of ['play', 'playing', 'pause', 'seeked', 'ratechange', 'timeupdate', 'ended', 'waiting']) {
+      m.addEventListener(type, () => {
+        if (m !== media) return;
+        if (type === 'waiting') stalled = true;
+        else if (type === 'playing' || type === 'seeked') stalled = false;
+        sendClock();
+      });
+    }
+  };
+  const Media = win.HTMLMediaElement as typeof HTMLMediaElement | undefined;
+  if (Media) {
+    const realPlay = Media.prototype.play;
+    Media.prototype.play = function (this: HTMLMediaElement, ...args: Parameters<HTMLMediaElement['play']>) {
+      try { watchMedia(this); } catch { /* never in the way of playing */ }
+      return realPlay.apply(this, args);
+    };
+  }
+
   const call = (type: string, data: unknown, timeoutMs: number) =>
     new Promise<unknown>((resolve) => {
       const id = nextId++;
@@ -151,6 +190,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
       // Say so before any song has gone by: the popup tells a page nothing has happened on
       // (Spotify just opened, nothing played yet) from a page this script isn't in.
       if (msg.kind === 'ready') win.postMessage({ tag: TAG, dir: 'up', kind: 'event', type: 'alive', data: null } satisfies Up, win.location.origin);
+      if (msg.kind === 'ready') sendClock();
     } else if (msg.kind === 'reply') {
       replies.get(msg.id)?.(msg.data);
       replies.delete(msg.id);
@@ -227,6 +267,15 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
       const meta = await metaFor(id);
       await settled();
       note(`lyrics ${id} ${l.syncType} script=${songScript(l.lines, l.language)} meta=${meta ? 'yes' : 'no'}`);
+      // Dev kit: Unison's own lines and timing in place of Spotify's, untouched.
+      if (config.unisonOnly && meta && l.syncType !== 'UNSYNCED') {
+        const u = (await call('unisonLyrics', meta, timing.lookupMs)) as FoundLyrics | null;
+        note(`unison-only ${id} ${u ? (u.words ? 'word-timed' : u.synced ? 'line-timed' : 'plain') : 'none'}`);
+        if (u?.synced) {
+          emit('lyrics', { id, lines: u.lines.map((x) => x.text), language: sungLanguage(l.language, meta.languages), source: 'Unison', kind: 'upgraded', ...(u.credit ? { credit: u.credit } : {}), ...timesOf(u) });
+          return json(buildColorLyrics(u, l.language, raw), res);
+        }
+      }
       // Romanized lyrics for a song written in another script: restore the original script.
       const ours = !spotifyOnly.has(id);
       const lang = ours && meta ? romanizedLanguage(l.lines, meta, l.language) : null;

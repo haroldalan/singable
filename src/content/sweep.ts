@@ -8,6 +8,11 @@
 // guessed from a line's length was often visibly wrong, and the owner preferred none to a
 // guess (2026-11-28). Where the rows are comes from the browser: a copy of each part's text,
 // set unseen in the same font and width. Held while the song is paused.
+//
+// Timed by the song's own clock (the media element playing it, sent by the page: setClock):
+// Spotify marks a line about half a second after it starts, so the fill waits for, or catches
+// up with, the song. Without that clock (the song playing on another device), by Spotify's
+// progress bar and play button.
 import type { TimedWord } from '../shared/types';
 
 export const SWEEP_ATTR = 'data-sk-sweep';
@@ -64,6 +69,37 @@ let playingLabel: string | null = null;
 let shownLabel: string | null = null;
 let labelChangedAt = -Infinity;
 
+/** The media element's time as last sent (PageEvents.clock). */
+let clock: { ms: number; playing: boolean; rate: number; at: number } | null = null;
+/** A fill this far from the song's clock is put back on it (a seek). */
+const DRIFT_MS = 120;
+/** While playing, the clock is trusted this long after its last word (it sends ~4 a second). */
+const CLOCK_FRESH_MS = 2000;
+
+/**
+ * Takes the song's clock; true when the fill should be put on it now (played, paused, or
+ * moved: somewhere else than where it was heading).
+ */
+export function setClock(next: { ms: number; playing: boolean; rate: number; at: number }): boolean {
+  const before = clockMs();
+  const was = clock;
+  clock = next;
+  return !was || was.playing !== next.playing || before == null || Math.abs(before - next.ms) > DRIFT_MS * 2;
+}
+
+/** The clock's time now, extrapolated while playing; null when it can't be trusted. */
+function clockMs(doc?: Document): number | null {
+  if (!clock) return null;
+  const age = Date.now() - clock.at;
+  if (clock.playing) return age <= CLOCK_FRESH_MS ? clock.ms + age * clock.rate : null;
+  // Paused here: trusted while the player bar agrees (the song may go on on another device).
+  if (doc) {
+    const shown = seconds(doc.querySelector('[data-testid="playback-position"]')?.textContent ?? '');
+    if (Number.isFinite(shown) && Math.abs(shown - Math.floor(clock.ms / 1000)) > 1) return null;
+  }
+  return clock.ms;
+}
+
 /** Starts the sweep on a line that has just become the one sung, or clears it (null). */
 export function sweep(doc: Document, line: SweepLine | null, previous: HTMLElement | null): void {
   if (previous && previous !== line?.el) clearSweep(previous);
@@ -87,8 +123,10 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
   el.style.setProperty('--sk-sweep-ease', easing(line, durationMs));
   // Already some way into the line (the page reloaded, the lyrics were reopened, the song was
   // paused mid-line): the fill starts there, not at the line's start.
+  // By the song's clock, also before the line starts (Spotify marked it early): the fill waits.
   const at = songPosition(doc);
-  const into = at != null && at >= line.startMs && (line.nextStartMs == null || at < line.nextStartMs) ? at - line.startMs : 0;
+  const inLine = at != null && (line.nextStartMs == null || at.ms < line.nextStartMs);
+  const into = !inLine ? 0 : at.exact ? Math.max(at.ms - line.startMs, -2000) : Math.max(0, at.ms - line.startMs);
   el.style.setProperty('--sk-sweep-delay', `${-Math.round(into + LEAD_MS)}ms`);
   el.dataset.skSweepStart = String(line.startMs);
   el.setAttribute(SWEEP_ATTR, swept.join(' '));
@@ -145,25 +183,28 @@ function syncToSong(doc: Document, el: HTMLElement, onlyBeyondMs = 0): void {
   const start = Number(el.dataset.skSweepStart);
   const anim = el.getAnimations?.().find((a) => (a as CSSAnimation).animationName === 'sk-sweep');
   if (pos == null || !Number.isFinite(start) || !anim?.effect) return;
-  // The animation's active time is its current time less its (negative) delay.
+  // The animation's active time is its current time less its delay.
   const delay = Number(anim.effect.getTiming().delay) || 0;
-  const want = Math.max(0, pos - start + LEAD_MS);
+  const want = pos.exact ? pos.ms - start + LEAD_MS : Math.max(0, pos.ms - start + LEAD_MS);
   const now = Number(anim.currentTime ?? 0) - delay;
   if (onlyBeyondMs && Math.abs(want - now) <= onlyBeyondMs) return;
   anim.currentTime = want + delay;
 }
 
 /**
- * Where the song is, in ms: Spotify's progress bar draws it as a share of the song's length (a
- * custom property with many decimals), on a range input whose max is the length. Its value
- * itself is rounded to 5 s steps; its text, to seconds. null when it can't be read.
+ * Where the song is, in ms: by its clock (exact), else by Spotify's progress bar, which draws it
+ * as a share of the song's length (a custom property with many decimals) on a range input whose
+ * max is the length: exact while paused, in one-second steps while playing. null when neither
+ * can be read.
  */
-function songPosition(doc: Document): number | null {
+function songPosition(doc: Document): { ms: number; exact: boolean } | null {
+  const c = clockMs(doc);
+  if (c != null) return { ms: c, exact: true };
   const bar = doc.querySelector('[data-testid="playback-progressbar"]');
   const max = Number(bar?.querySelector('input[type="range"]')?.getAttribute('max'));
   const drawn = bar?.querySelector<HTMLElement>('[style*="--progress-bar-transform"]')?.style.getPropertyValue('--progress-bar-transform');
   const share = parseFloat(drawn ?? '');
-  return Number.isFinite(max) && max > 0 && Number.isFinite(share) ? (share / 100) * max : null;
+  return Number.isFinite(max) && max > 0 && Number.isFinite(share) ? { ms: (share / 100) * max, exact: false } : null;
 }
 
 /**
@@ -194,15 +235,16 @@ export function pauseSweep(doc: Document, el: HTMLElement | null): void {
     shownTime = time;
   }
   if (!el?.isConnected || !el.hasAttribute(SWEEP_ATTR)) return;
-  // The button, once its playing label is known (at once, both ways); until then, the time.
-  const paused = playingLabel != null ? label !== playingLabel : now - timeMovedAt >= STILL_MS;
+  // The song's clock when there is one; else the button, once its playing label is known (at
+  // once, both ways); until then, the time.
+  const exact = clockMs(doc) != null;
+  const paused = exact ? !clock!.playing : playingLabel != null ? label !== playingLabel : now - timeMovedAt >= STILL_MS;
   if (paused !== el.hasAttribute('data-sk-paused')) {
     el.toggleAttribute('data-sk-paused', paused);
     syncToSong(doc, el);
   } else if (!paused) {
-    // A seek: the song is somewhere else than the fill says (by more than the progress bar's
-    // one-second steps): the fill jumps there.
-    syncToSong(doc, el, SEEK_MS);
+    // Off the song (a seek; by the progress bar, more than its one-second steps): back on it.
+    syncToSong(doc, el, exact ? DRIFT_MS : SEEK_MS);
   }
   recheck = setTimeout(() => pauseSweep(doc, el), 400);
 }
@@ -214,7 +256,7 @@ function seconds(t: string): number {
 }
 
 /** What the pause watch knows (dev kit). */
-export const pauseState = () => ({ shownTime, sinceMovedMs: Math.round(performance.now() - timeMovedAt), playingLabel });
+export const pauseState = () => ({ shownTime, sinceMovedMs: Math.round(performance.now() - timeMovedAt), playingLabel, clock: clockMs(document) });
 
 export function clearSweep(el: HTMLElement): void {
   el.removeAttribute(SWEEP_ATTR);

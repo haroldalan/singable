@@ -8,6 +8,7 @@ import { ensurePauseLoaded, googleBlockedUntil } from './text/google';
 import { japaneseAnalyzer } from './text/japanese';
 import { restoreNative } from './lyrics/native';
 import { wordTiming } from './lyrics/timing';
+import { unison } from './lyrics/unison';
 import { processLines } from './text/process';
 import { aiLookup, aiTranslate, aiServes } from './text/ai';
 import { installHeaderRules } from './net';
@@ -62,6 +63,10 @@ export function startBackground(): void {
     },
     restoreNative: (req) => restoreNative(req),
     wordTiming: (req) => wordTiming(req),
+    unisonLyrics: async (meta) => {
+      const u = await unison(meta);
+      return u ? { lines: u.lines, synced: u.synced, source: 'Unison', credit: u.credit, ...(u.words ? { words: u.words } : {}) } : null;
+    },
     process: (req) => processLines(req),
     aiLookup: (req) => aiLookup(req),
     aiTranslate: (req) => aiTranslate(req),

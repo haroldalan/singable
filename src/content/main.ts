@@ -6,7 +6,7 @@ import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
 import { LINE_SELECTOR, STYLE, lineText, viewScroller } from './decorate';
-import { pauseState, pauseSweep, sweep, type SweepLine } from './sweep';
+import { pauseState, pauseSweep, sweep, type SweepLine, setClock } from './sweep';
 import { ALL_MODES, plainSong, switchFor } from './modes';
 import { LineStore, normalizeLine, type Song } from './lineStore';
 import { Pill, type Notice } from './pill';
@@ -216,7 +216,10 @@ export async function startContent(): Promise<void> {
   let reloadTimer: ReturnType<typeof setInterval> | undefined;
   let pageSeenAt = 0;
   let lyricsSeenAt = 0;
-  const pageConfig = () => ({ spotifyOnly: [...spotifyOnly] });
+  /** Dev kit: Unison's own lyrics and timing in place of Spotify's (PageConfig.unisonOnly); kept for the tab across reloads. */
+  const UNISON_ONLY = 'sk-dev-unison-only';
+  let unisonOnly = DEVKIT && (() => { try { return sessionStorage.getItem(UNISON_ONLY) === '1'; } catch { return false; } })();
+  const pageConfig = () => ({ spotifyOnly: [...spotifyOnly], ...(DEVKIT && unisonOnly ? { unisonOnly } : {}) });
 
   const store = new LineStore(
     (req) => call('process', req),
@@ -264,6 +267,7 @@ export async function startContent(): Promise<void> {
   const bridge = new Bridge(
     {
       findLyrics: find,
+      ...(DEVKIT ? { unisonLyrics: (meta: TrackMeta) => call('unisonLyrics', meta) } : {}),
       restoreNative: (req) => {
         const id = req.meta.id;
         const found = call('restoreNative', req).then(
@@ -325,6 +329,10 @@ export async function startContent(): Promise<void> {
         if (m.found) missing.delete(m.id);
         else if (meta) missing.set(m.id, meta);
         render();
+      },
+      // The song's clock: on a play, pause or seek, the sweep is put on it now.
+      onClock(c) {
+        if (setClock(c)) render();
       },
       onAlive() {
         pageSeenAt ||= Date.now();
@@ -630,6 +638,12 @@ export async function startContent(): Promise<void> {
       });
     serveDevkit({
       page: asPopup,
+      unisonOnly: (on) => {
+        unisonOnly = !!on;
+        try { if (unisonOnly) sessionStorage.setItem(UNISON_ONLY, '1'); else sessionStorage.removeItem(UNISON_ONLY); } catch { /* private window */ }
+        bridge.setConfig(pageConfig());
+        return unisonOnly;
+      },
       status: async () => ({
         build: BUILD,
         page: await asPopup({ sk: 'page-status' }),

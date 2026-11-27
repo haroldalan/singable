@@ -8,6 +8,8 @@ import { EVENT_OK, isNativeRequest, isTrackMeta } from '../shared/validate';
 export interface BridgeHandlers {
   findLyrics(meta: TrackMeta): Promise<FoundLyrics | null>;
   restoreNative(req: { meta: TrackMeta; lines: string[]; times: number[]; synced: boolean }): Promise<NativeResult | null>;
+  /** Dev kit builds only: Unison's own copy of a song (PageConfig.unisonOnly). */
+  unisonLyrics?(meta: TrackMeta): Promise<FoundLyrics | null>;
   onMeta(meta: TrackMeta): void;
   onLyrics(l: { id: string; lines: string[]; language: string | null; source: string; kind: LyricsKind; shown?: string[]; credit?: LyricsCredit; times?: number[]; words?: TimedWord[][] }): void;
   /** Spotify had no lyrics for a song and asked for them: whether we found any. */
@@ -15,6 +17,8 @@ export interface BridgeHandlers {
   onError(message: string): void;
   /** The page script is running in this page (before any song went by). */
   onAlive?(): void;
+  /** Where the song is, exactly (PageEvents.clock). */
+  onClock?(c: PageEvents['clock']): void;
 }
 
 export class Bridge {
@@ -48,6 +52,7 @@ export class Bridge {
     missing: (d) => this.h.onMissing(d),
     error: (d) => this.h.onError(d),
     alive: () => this.h.onAlive?.(),
+    clock: (d) => this.h.onClock?.(d),
   };
 
   private send(msg: Down) {
@@ -62,6 +67,11 @@ export class Bridge {
       const type = msg.type as keyof PageEvents;
       if (!Object.hasOwn(EVENT_OK, type) || !EVENT_OK[type](msg.data)) return;
       (this.deliver[type] as (data: unknown) => void)(msg.data);
+    } else if (msg.kind === 'call' && msg.type === 'unisonLyrics' && this.h.unisonLyrics) {
+      (isTrackMeta(msg.data) ? this.h.unisonLyrics(msg.data) : Promise.resolve(null)).then(
+        (v) => this.send({ tag: TAG, dir: 'down', kind: 'reply', id: msg.id, data: v }),
+        () => this.send({ tag: TAG, dir: 'down', kind: 'reply', id: msg.id, data: null }),
+      );
     } else if (msg.kind === 'call' && (msg.type === 'findLyrics' || msg.type === 'restoreNative')) {
       // Only well-formed requests reach the background; anything else is answered with null.
       const run =

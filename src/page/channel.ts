@@ -15,6 +15,11 @@ export interface PageEvents {
   missing: { id: string; found: boolean };
   error: string;
   alive: null;
+  /**
+   * Where the song is, from the media element playing it: `ms` at `at` (Date.now()), moving at
+   * `rate` while `playing`. Sent on play, pause, seek and the element's own time updates.
+   */
+  clock: { ms: number; playing: boolean; rate: number; at: number };
 }
 
 export type Up =
@@ -31,6 +36,8 @@ export type Down =
 export interface PageConfig {
   /** Tracks the listener sent back to Spotify ("Not this song"): leave them as Spotify has them. */
   spotifyOnly: string[];
+  /** Dev kit only: Spotify's synced lyrics replaced by Unison's own lines and timing, untouched. */
+  unisonOnly?: boolean;
 }
 
 /** Where a song's lyrics on screen came from. */
