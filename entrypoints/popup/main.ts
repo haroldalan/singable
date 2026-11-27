@@ -155,10 +155,11 @@ function openLanguages(open: boolean, refocus = true) {
 
 function choose(code: string | undefined) {
   if (!code) return;
+  const left = current;
   current = code;
   langName.textContent = labelOf(code);
   void saveSettings({ targetLang: code });
-  void rememberLanguage(code).then((r) => { recent = r; }, () => {});
+  void rememberLanguage(code, left).then((r) => { recent = r; }, () => {});
   openLanguages(false);
 }
 

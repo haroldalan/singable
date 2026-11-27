@@ -62,6 +62,17 @@ describe('recent languages', () => {
     await resetSettings();
     expect(await loadRecentLanguages()).toEqual([]);
   });
+  it('keep the language left as well: one set before they were kept stays near the top', async () => {
+    const { loadRecentLanguages, rememberLanguage } = await import('../../src/shared/settings');
+    // French was set long ago (never chosen from this list); English is chosen now.
+    expect(await rememberLanguage('en', 'fr')).toEqual(['en', 'fr']);
+    // Back to French, then Tamil: each move keeps the one left right behind.
+    await rememberLanguage('fr', 'en');
+    expect(await rememberLanguage('ta', 'fr')).toEqual(['ta', 'fr', 'en']);
+    // Choosing the language already in use changes nothing but its place.
+    expect(await rememberLanguage('ta', 'ta')).toEqual(['ta', 'fr', 'en']);
+    expect(await loadRecentLanguages()).toEqual(['ta', 'fr', 'en']);
+  });
 });
 
 describe('the shortcuts, in brief', () => {

@@ -156,9 +156,14 @@ export async function loadRecentLanguages(): Promise<string[]> {
   }
 }
 
-/** Puts a language chosen just now first among the recent ones. */
-export async function rememberLanguage(code: string): Promise<string[]> {
-  const next = [code, ...(await loadRecentLanguages()).filter((c) => c !== code)].slice(0, RECENT_LANGS_MAX);
+/**
+ * Puts a language chosen just now first among the recent ones, and the one it replaces right
+ * after it: a language set before recent ones were kept (or never chosen from this list) stays
+ * near the top once it is left, rather than dropping back into the long list.
+ */
+export async function rememberLanguage(code: string, left?: string | null): Promise<string[]> {
+  const first = left && left !== code ? [code, left] : [code];
+  const next = [...first, ...(await loadRecentLanguages()).filter((c) => !first.includes(c))].slice(0, RECENT_LANGS_MAX);
   await chrome.storage.sync.set({ [RECENT_LANGS]: next });
   return next;
 }
