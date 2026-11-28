@@ -41,6 +41,10 @@ await __skDev.log(30)                   // the page script's decisions + the bac
 await __skDev.toolbarClick()            // press the toolbar button on the tab in front: what it did, what the popup shows
 await __skDev.toolbarClick({ delay: 4000 }) // press later (to close the Spotify tab first); toolbarResult() has the outcome
 await __skDev.popupText()               // the open popup's text, or null
+await __skDev.popupSize(['…'])          // the open popup's width, height, anything overflowing, lines each given description takes
+(await __skDev.state()).sweep           // Word by word: the line lit and swept, the audio clock, Spotify's looks, passes made
+await __skDev.unisonOnly(true)          // songs show Unison's own lines and word timing instead of Spotify's (then fresh())
+await __skDev.rawTiming(true)           // Unison's word times on Spotify's lines kept on Unison's own clock (reloads)
 await __skDev.closePopup()
 await __skDev.reloadExtension()         // open Spotify tabs get the new scripts, no page reload
 ```

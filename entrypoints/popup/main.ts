@@ -610,7 +610,21 @@ if (DEVKIT) {
         return Math.round(desc.getBoundingClientRect().height / parseFloat(getComputedStyle(desc).lineHeight || '1'));
       });
       if (desc) desc.textContent = was;
-      reply(JSON.stringify({ width: d.clientWidth, height: d.scrollHeight, viewport: innerHeight, over, wrapped, tried }));
+      // The footer's rows, as drawn and with the longest "Made with" and "Privacy" tried in it.
+      const foot = document.querySelector('footer');
+      const made = document.querySelector('footer .made > span');
+      const priv = document.querySelector('footer .privacy');
+      const rows = () => (foot ? Math.round(foot.getBoundingClientRect().height) : 0);
+      const footer = [rows()];
+      if (made && priv && msg.texts?.length === 2) {
+        const [m, p] = [made.textContent, priv.textContent];
+        made.textContent = msg.texts[0];
+        priv.textContent = msg.texts[1];
+        footer.push(rows());
+        made.textContent = m;
+        priv.textContent = p;
+      }
+      reply(JSON.stringify({ width: d.clientWidth, height: d.scrollHeight, viewport: innerHeight, over, wrapped, tried, footer }));
     }
     else if (msg?.skDevPopup === 'close') { reply('closing'); setTimeout(() => window.close(), 0); }
     return false;

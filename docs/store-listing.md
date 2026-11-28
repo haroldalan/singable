@@ -48,9 +48,11 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Chinese pinyin, Thai, Russian, Arabic and more as well.
 >
 > AND MORE
+> • Word by word: on songs with word timing (from Unison), the line being sung fills in as it's
+>   sung, in time with the music.
 > • Lyrics for songs that have none (from YouTube Music, Unison and LRCLIB), synced and credited.
 > • Not this song's lyrics? One click sends a song back to the player's own, with Undo.
-> • The player stays as it is: its highlighting, scrolling, click-to-seek and colours.
+> • The player stays as it is: its scrolling, click-to-seek and colours.
 >
 > HOW TO USE IT
 > Open open.spotify.com in this browser (same account, same playlists), play a song and click the
@@ -58,7 +60,7 @@ Every surface says the same thing in the same order: who it is for, what they ge
 >
 > FREE AND PRIVATE
 > Free and open source. No account, no analytics, nothing about you sent to the developer. To find
-> lyrics, a song's details (title, artist) go to LRCLIB, YouTube Music and Unison. To translate, its lyric
+> lyrics and word timing, a song's details (title, artist) go to LRCLIB, YouTube Music and Unison. To translate, its lyric
 > lines go to Google Translate and, for AI translations, to Singable's server, which keeps the
 > translation for the next listener and no IP address. AI translations can be switched off in the
 > popup. Every request is listed in the privacy policy.
@@ -123,7 +125,8 @@ not checked by native speakers.
 > TIGA BARIS, SATU KLIK
 > Klik ikon Singable di pojok kanan atas browser, lalu nyalakan "Tiga baris sekaligus":
 > romanisasi, lirik asli, dan terjemahan di setiap baris. Atau satu per satu, lewat tombol mode
-> (Asli/Romanisasi/Terjemahan) di atas lirik, atau tekan O (Asli), R, atau T di keyboard.
+> (Asli/Romanisasi/Terjemahan) di atas lirik, atau tekan O (Asli), R, atau T di keyboard. Di lagu
+> yang punya sinkronisasi per kata, baris yang sedang dinyanyikan terisi kata demi kata.
 >
 > DALAM BAHASAMU, BUKAN HANYA INGGRIS
 > Tiap baris diterjemahkan Google Terjemahan ke bahasa Indonesia atau lebih dari 130 bahasa lain.
@@ -138,7 +141,7 @@ not checked by native speakers.
 >
 > GRATIS DAN MENJAGA PRIVASIMU
 > Gratis dan sumber terbuka (open source). Tanpa akun, tanpa analitik, tidak ada data tentang kamu
-> yang dikirim ke pengembang. Untuk mencari lirik, info lagu (judul, artis) dikirim ke LRCLIB,
+> yang dikirim ke pengembang. Untuk mencari lirik dan sinkronisasi per kata, info lagu (judul, artis) dikirim ke LRCLIB,
 > YouTube Music, dan Unison. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
 > terjemahan AI, ke server Singable, yang menyimpan terjemahannya untuk pendengar berikutnya, tanpa
 > alamat IP. Terjemahan AI bisa dimatikan. Semua permintaan tercantum di kebijakan privasi.
@@ -172,7 +175,8 @@ not checked by native speakers.
 > LAS TRES LÍNEAS, CON UN CLIC
 > Haz clic en el icono de Singable en la barra del navegador y activa "Las tres líneas":
 > romanizada, original y traducida en cada línea. O una por una, con el selector sobre la letra o
-> las teclas O, R y T.
+> las teclas O, R y T. En las canciones con sincronización por palabras, la línea que se canta se
+> va llenando palabra por palabra.
 >
 > EN TU IDIOMA, NO SOLO EN INGLÉS
 > Cada línea traducida por Google Traductor al español o a cualquiera de más de 130
@@ -187,7 +191,7 @@ not checked by native speakers.
 >
 > GRATIS Y PRIVADO
 > Gratis y de código abierto. Sin cuenta, sin analíticas, nada sobre ti se envía al desarrollador.
-> Para encontrar letras, los datos de la canción (título, artista) van a LRCLIB, YouTube Music y Unison.
+> Para encontrar letras y su sincronización por palabras, los datos de la canción (título, artista) van a LRCLIB, YouTube Music y Unison.
 > Para traducir, las líneas de la letra van a Google Traductor y, con las traducciones con IA,
 > al servidor de Singable, que guarda la traducción para el siguiente oyente, sin tu dirección IP.
 > Las traducciones con IA se pueden desactivar. Cada envío figura en la política de privacidad.
@@ -221,6 +225,8 @@ not checked by native speakers.
 > AS TRÊS LINHAS, COM UM CLIQUE
 > Clique no ícone do Singable na barra do navegador e ative "As três linhas": romanizada, original
 > e traduzida em cada linha. Ou uma de cada vez, com o seletor sobre a letra ou as teclas O, R e T.
+> Nas músicas com sincronização por palavra, a linha cantada vai se preenchendo palavra por
+> palavra.
 >
 > NO SEU IDIOMA, NÃO SÓ EM INGLÊS
 > Cada linha traduzida pelo Google Tradutor para o português ou para qualquer um de mais de 130
@@ -235,7 +241,7 @@ not checked by native speakers.
 >
 > GRÁTIS E PRIVADO
 > Grátis e de código aberto. Sem conta, sem análise de uso, nada sobre você é enviado ao
-> desenvolvedor. Para achar a letra, os dados da música (título, artista) vão para o LRCLIB, o
+> desenvolvedor. Para achar a letra e a sincronização por palavra, os dados da música (título, artista) vão para o LRCLIB, o
 > YouTube Music e o Unison. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
 > IA, para o servidor do Singable, que guarda a tradução para o próximo ouvinte, sem o seu
 > endereço IP. As traduções com IA podem ser desligadas. Cada envio está na política de

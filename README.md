@@ -30,7 +30,7 @@ You know the chorus by sound, not by letter. Singable shows every line of a K-po
 | | |
 | :--- | :--- |
 | **What it is** | A browser extension for Spotify's web player ([open.spotify.com](https://open.spotify.com)) |
-| **What it does** | Shows K-pop and J-pop lyrics romanized with their own script beneath, translated into your language, or all three at once. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, and finds lyrics for songs Spotify has none for |
+| **What it does** | Shows K-pop and J-pop lyrics romanized with their own script beneath, translated into your language, or all three at once. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, finds lyrics for songs Spotify has none for, and fills each line in word by word as it's sung, on songs with word timing |
 | **Works in** | Chrome, Edge, Brave and other Chromium browsers; Firefox 142+ — on the desktop. Not the Spotify desktop app or the mobile apps |
 | **Spotify account** | Free or Premium |
 | **Price** | Free, open source (MIT) |
@@ -53,6 +53,10 @@ Korean is spelled as it's pronounced, the way fans write it: *gachi*, not *gati*
 Turn on **All three lines** in the popup and every line shows its romanization, the original and the translation together, the way lyric videos lay them out.
 
 <p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics of a Korean song showing each line romanized, in Hangul, and translated" width="800"></p>
+
+### Word by word, in time with the music
+
+On songs with word timing, the line being sung fills in as it's sung, every part of it at once: the romanized line, the original and the translation. The timing comes from [Unison](https://unison.betterlyrics.org/) (Better Lyrics' community-synced lyrics, credited in Spotify's footer with the person who submitted it), laid onto the lyrics Spotify shows, and the fill follows the song's own audio, to within a few milliseconds. Lines without word timing aren't swept: a guessed pace is visibly wrong. Turn it off with **Word by word** in the popup.
 
 ### In your language, not only English
 
@@ -90,7 +94,7 @@ If no lyrics exist anywhere, the lyrics view says so, with **Search again** and 
 - **Wrong lyrics?** — one click in the popup sends a song back to Spotify's own lyrics, with Undo.
 - **Everywhere Spotify shows lyrics** — the expanded Now Playing view, the lyrics card in the sidebar, and the mini player.
 - **Synced across your devices** — your choices follow you through your browser's sync.
-- **Spotify stays Spotify** — highlighting, scrolling, click-to-seek, colours and layouts are Spotify's own.
+- **Spotify stays Spotify** — scrolling, click-to-seek, colours and layouts are Spotify's own. While lines fill in word by word, the line lit follows the song's audio, in Spotify's own colours.
 
 ---
 
@@ -149,6 +153,9 @@ With Singable, yes: turn on **All three lines** in the popup and each line shows
 **Is this Spotify Karaoke?**
 Yes: Spotify Karaoke is now called Singable. Same extension, same settings, updated in place. The new name says what it's for (singing along), and an extension's name shouldn't borrow Spotify's.
 
+**Can the lyrics light up word by word, like karaoke?**
+Yes, on songs with word timing: Singable takes it from Unison, a community database of word-synced lyrics, and fills in each line as it's sung. Coverage depends on what people have timed there; other songs keep Spotify's line-by-line highlight.
+
 **How do I translate Spotify lyrics into English (or my own language)?**
 Pick **Translated** on the lyrics, and choose the language in the popup under **Translate into**.
 
@@ -165,7 +172,7 @@ No. It works in Spotify's web player in Chrome, Edge, Brave and other Chromium b
 No. Free and Premium both work. (The mini player is a Premium feature of Spotify's.)
 
 **Is it free? Is it safe?**
-Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics, and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
+Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics (and Unison for word timing), and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
 
 **Something's wrong. What can I try?**
 - *No lyrics showing:* open them with Spotify's Lyrics button (the microphone).
@@ -178,7 +185,7 @@ Free and open source, under the MIT licence. No account, no analytics, nothing a
 
 ## Privacy
 
-No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration (and its ISRC code) to LRCLIB, YouTube Music and Unison, and its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
+No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration (and its ISRC code) to LRCLIB, YouTube Music and Unison (to Unison also for word timing, while Word by word is on), and its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
 
 Singable is an independent open-source project, not affiliated with or endorsed by Spotify AB. Spotify is a trademark of Spotify AB.
 

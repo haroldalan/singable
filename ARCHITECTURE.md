@@ -67,9 +67,10 @@ original-script line. A copy with its own line breaks waits for the song's next 
 ```
 page (MAIN world, document_start)        content (isolated world)            background (service worker)
  fetch hook                               bridge: page RPC <-> runtime         lyrics: LRCLIB, YouTube Music,
-  metadata/4  -> report, add has_lyrics   line map: text -> processed            matching, cache
+  metadata/4  -> report, add has_lyrics   line map: text -> processed            Unison, matching, cache
   color-lyrics 200 -> report lines        decorator: data-sk-* on lines        text: script detection,
   color-lyrics 404 -> ask, answer         mode pill (shadow DOM)                 romanizers, translation, cache
+ media elements -> clock                  word sweep, lit line (by clock)      word timing: Unison, aligned
                                           settings (storage.sync)
 ```
 
@@ -97,6 +98,21 @@ page (MAIN world, document_start)        content (isolated world)            bac
 - Waiting: `LineStore.status` is the one place that says where a song stands (on its way,
   can't be had, nothing to say); the lines (`data-sk-wait`, drawn by `decorate.ts`), the
   switcher's pulse and the caption all read it.
+- Word by word (`src/content/sweep.ts`, `litLine.ts`): the line being sung fills in, every
+  part of it shown, by a CSS animation per line (a mask per part, one number animated) at the
+  pace of its words' times. The times are Unison's: lyrics found there carry them, and for any
+  other lyrics (Spotify's own included) the background asks Unison for the same recording and
+  lays its timed letters onto the lines shown (`src/background/lyrics/timing.ts`,
+  `src/shared/wordAlign.ts`: an alignment over the whole song that favours runs and word
+  starts; a line takes times only when most of its letters line up in runs, a song only when
+  half its lines do). It all runs by the song's own clock: the page hook watches every media
+  element from when it is made and sends the playing one's time (Firefox steps it by ~40 ms;
+  the freshest recent reading is used). Spotify's own highlight runs up to a second off the
+  audio, so while lines are swept the clock decides which line is lit too, every line given
+  the look Spotify gives its state, read from an unseen copy of a line with Spotify's class for
+  it. Spotify replaces the two lines it changes at every highlight move: the view decorates
+  added lines inside its MutationObserver callback, before they are painted. No clock (the
+  song on another device, or not played since the page loaded): no sweep.
 - `src/shared/`: types, the message protocol (one typed table), settings.
 - `server/`: the translation server, a Cloudflare Worker and one Durable Object (its own
   package). As a song's lyrics load, the background (`src/background/text/ai.ts` aiLookup)
