@@ -1,6 +1,6 @@
 // Plays one song start to end in the live harness and checks every painted frame: two lines lit,
 // the sweep missing from the lit line, a romanized or translated line missing, errors, passes a second.
-//   node tools/live/sweep-soak.mjs "song artist" [seconds]
+//   node tools/live/sweep-soak.mjs "song artist" [seconds]   (NO_DECO=1: don't count missing sub-lines, for Original alone)
 const q = process.argv[2] ?? '怪物 YOASOBI';
 const secs = Number(process.argv[3] ?? 215);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +25,7 @@ await sleep(2500);
 await ev(`(()=>{const b=document.querySelector("[data-testid=lyrics-button]"); if(b && b.getAttribute("data-active")!=="true") b.click(); return 1})()`);
 await sleep(1500);
 const r0 = await ev(`Promise.resolve(__skDev.state()).then(s=>JSON.stringify({renders:s.sweep.renders, name:s.playing.name}))`);
-await ev(`(()=>{ window.__S={frames:0, twoLit:0, gapOnLit:0, undecorated:0, maxFrameGap:0, errors:0}; const HAS=/[\\p{L}\\p{N}]/u; let lastT=performance.now(); let prevSw=null; window.addEventListener("error",()=>window.__S.errors++); const t0=performance.now(); const tick=()=>{ setTimeout(()=>{ const S=window.__S; const now=performance.now(); S.maxFrameGap=Math.max(S.maxFrameGap, now-lastT); lastT=now; S.frames++; const all=[...document.querySelectorAll("[data-testid=lyrics-line]")]; const lit=all.filter(e=>e.getAttribute("data-sk-lit")==="now"); if(lit.length>1) S.twoLit++; const sw=document.querySelector("[data-sk-sweep]"); if(lit.length===1 && prevSw && prevSw===lit[0] && !sw) S.gapOnLit++; prevSw=sw; const nonLatin=all.filter(e=>/[^\\x00-\\u024f\\s\\p{P}]/u.test(e.textContent||"") && HAS.test(e.textContent||"")); S.undecorated += nonLatin.some(e=>!e.hasAttribute("data-sk-a") && !e.hasAttribute("data-sk-b") && !e.hasAttribute("data-sk-wait")) ? 1 : 0; },0); if(performance.now()-t0<${secs * 1000}) requestAnimationFrame(tick); }; requestAnimationFrame(tick); return 1 })()`);
+await ev(`(()=>{ window.__S={frames:0, twoLit:0, gapOnLit:0, undecorated:0, maxFrameGap:0, errors:0}; const HAS=/[\\p{L}\\p{N}]/u; let lastT=performance.now(); let prevSw=null; window.addEventListener("error",()=>window.__S.errors++); const t0=performance.now(); const tick=()=>{ setTimeout(()=>{ const S=window.__S; const now=performance.now(); S.maxFrameGap=Math.max(S.maxFrameGap, now-lastT); lastT=now; S.frames++; const all=[...document.querySelectorAll("[data-testid=lyrics-line]")]; const lit=all.filter(e=>e.getAttribute("data-sk-lit")==="now"); if(lit.length>1) S.twoLit++; const sw=document.querySelector("[data-sk-sweep]"); if(lit.length===1 && prevSw && prevSw===lit[0] && !sw) S.gapOnLit++; prevSw=sw; const nonLatin=all.filter(e=>/[^\\x00-\\u024f\\s\\p{P}]/u.test(e.textContent||"") && HAS.test(e.textContent||"")); if (${process.env.NO_DECO === '1' ? 'true' : 'false'}) {} else S.undecorated += nonLatin.some(e=>!e.hasAttribute("data-sk-a") && !e.hasAttribute("data-sk-b") && !e.hasAttribute("data-sk-wait")) ? 1 : 0; },0); if(performance.now()-t0<${secs * 1000}) requestAnimationFrame(tick); }; requestAnimationFrame(tick); return 1 })()`);
 await sleep(secs * 1000 + 1000);
 const res = await ev(`JSON.stringify(window.__S)`);
 const r1 = await ev(`Promise.resolve(__skDev.state()).then(s=>JSON.stringify({renders:s.sweep.renders, name:s.playing.name}))`);

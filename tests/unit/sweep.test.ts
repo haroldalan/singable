@@ -77,3 +77,16 @@ describe('a clock that moves in steps (Firefox)', () => {
     now.mockRestore();
   });
 });
+
+describe('a clock that loses time (a hiccup)', () => {
+  it('drops readings that run ahead of the newest by more than a step', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+    mod.setClock({ ms: 10_000, playing: true, rate: 1, at: 100_000 });
+    // 500 ms later the song has moved on only 430 ms.
+    now.mockReturnValue(100_500);
+    mod.setClock({ ms: 10_430, playing: true, rate: 1, at: 100_500 });
+    now.mockReturnValue(100_600);
+    expect(mod.clockMs()).toBe(10_530);
+    now.mockRestore();
+  });
+});

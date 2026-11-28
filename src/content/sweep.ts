@@ -55,8 +55,8 @@ let recheck: ReturnType<typeof setTimeout> | undefined;
 
 /** The media element's time as last sent (PageEvents.clock). */
 let clock: { ms: number; playing: boolean; rate: number; at: number } | null = null;
-/** A fill this far from the song's clock is put back on it (a seek). */
-const DRIFT_MS = 120;
+/** A fill this far from the song's clock is put back on it (a seek, a resume's first moments). */
+const DRIFT_MS = 60;
 /** While playing, the clock is trusted this long after its last word (it sends ~4 a second). */
 const CLOCK_FRESH_MS = 2000;
 
@@ -72,14 +72,18 @@ export function setClock(next: { ms: number; playing: boolean; rate: number; at:
   // Firefox moves a media element's time in steps of about 40 ms, so a reading is up to that
   // old (never ahead): while it plays on, the freshest of the last few readings is the best.
   if (moved || !next.playing) readings = [];
+  // A reading that runs ahead of this one by more than a step: the song lost time since (a
+  // hiccup), and it no longer counts.
+  readings = readings.filter((r) => next.at - r.at <= READINGS_MS && r.ms + (next.at - r.at) * next.rate <= next.ms + STEP_MS);
   readings.push({ ms: next.ms, at: next.at });
-  readings = readings.filter((r) => next.at - r.at <= READINGS_MS);
   return moved;
 }
 
 /** The clock's recent readings while playing on (see setClock). */
 let readings: { ms: number; at: number }[] = [];
 const READINGS_MS = 2500;
+/** Firefox's steps are about 40 ms: a reading further ahead than this is not a step. */
+const STEP_MS = 50;
 
 /** The clock's time now, extrapolated while playing; null when it can't be trusted. */
 export function clockMs(doc?: Document): number | null {
@@ -129,6 +133,9 @@ export function sweep(doc: Document, line: SweepLine | null, previous: HTMLEleme
   el.style.setProperty('--sk-sweep-delay', `${-Math.round(into + LEAD_MS)}ms`);
   el.dataset.skSweepStart = String(line.startMs);
   el.setAttribute(SWEEP_ATTR, swept.join(' '));
+  // The animation starts on the next frame drawn, which a busy one (the rows just measured)
+  // makes late: once it runs, it is put exactly where the song is.
+  (doc.defaultView ?? window).requestAnimationFrame(() => { if (el.hasAttribute(SWEEP_ATTR)) syncToSong(doc, el); });
 }
 
 /** What the masks depend on: which parts are shown, their texts, and the line's width. */
