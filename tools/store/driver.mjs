@@ -6,7 +6,7 @@
 //   open -na "Google Chrome" --args --user-data-dir=$PWD/.live/store-profile https://chrome.google.com/webstore/devconsole
 // Then:  node tools/store/driver.mjs   and send commands to 127.0.0.1:9445 (JSON {cmd, ...}):
 //   goto {url} · eval {js} · click {selector} · clickAt {x, y} · type {text} · key {key}
-//   upload {selector, files: [paths]} · shot {file?, full?} · tabs · quit
+//   upload {selector, files: [paths]} · shot {file?, full?} · tabs · close {tab} · quit
 // Every command acts on the tab in front (`tab: n` for another).
 import http from 'node:http';
 import path from 'node:path';
@@ -26,8 +26,11 @@ const browser = await puppeteer.launch({
   args: ['--no-first-run', '--no-default-browser-check', '--window-size=1400,950'],
 });
 
+// "Leave this page?" and other dialogs would hold a command for ever: accept them.
+const handled = new WeakSet();
 async function pageOf(tab) {
   const pages = await browser.pages();
+  for (const p of pages) if (!handled.has(p)) { handled.add(p); p.on('dialog', (d) => d.accept().catch(() => {})); }
   if (!pages.length) return browser.newPage();
   if (tab != null) return pages[tab];
   for (const p of pages) if (await p.evaluate('document.visibilityState === "visible"').catch(() => false)) return p;
@@ -70,6 +73,12 @@ const handlers = {
     const out = path.resolve(file || path.join(root, '.live/store-shot.png'));
     await (await pageOf(tab)).screenshot({ path: out, fullPage: full });
     return out;
+  },
+  /** Closes a tab (`tab: n`), leaving at least one. */
+  async close({ tab }) {
+    const pages = await browser.pages();
+    if (pages.length > 1 && pages[tab]) await pages[tab].close();
+    return (await browser.pages()).map((p, i) => `${i} ${p.url()}`);
   },
   async tabs() {
     return (await browser.pages()).map((p, i) => `${i} ${p.url()}`);
