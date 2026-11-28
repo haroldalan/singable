@@ -56,7 +56,7 @@ Turn on **All three lines** in the popup and every line shows its romanization, 
 
 ### Never lose your place in a fast verse
 
-On songs fans have timed word by word, the line fills in as it's sung: the romanization, the Hangul and the translation together, right on the beat. The timing comes from [Unison](https://unison.betterlyrics.org/), where fans time songs word by word, and whoever timed the song is credited under the lyrics. Songs nobody has timed yet keep Spotify's line-by-line highlight. **Word by word** in the popup turns it off.
+On songs timed word by word, the line fills in as it's sung: the romanization, the Hangul and the translation together, right on the beat. Songs without word timing keep Spotify's line-by-line highlight. **Word by word** in the popup turns it off.
 
 <p align="center"><img src="assets/word-by-word.gif" alt="EXO's Tempo with all three lines: the romanized line, the Hangul and the English translation fill in together as each line is sung" width="800"></p>
 
@@ -82,7 +82,7 @@ Romanization and translation then work from the real text, which makes both far 
 
 ### Lyrics for songs Spotify has none for
 
-When Spotify has no lyrics, the extension looks on YouTube Music, [Unison](https://unison.betterlyrics.org/) (Better Lyrics' community-synced lyrics, credited under the lyrics with the person who submitted them) and LRCLIB, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
+When Spotify has no lyrics, the extension looks on YouTube Music, Unison and LRCLIB, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
 
 <p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics in Spotify's lyrics view for a song Spotify has none for, found by Singable" width="800"></p>
 
@@ -156,7 +156,7 @@ With Singable, yes: turn on **All three lines** in the popup and each line shows
 Yes: Spotify Karaoke is now called Singable. Same extension, same settings, updated in place. The new name says what it's for (singing along), and an extension's name shouldn't borrow Spotify's.
 
 **Can the lyrics fill in word by word as the song goes?**
-Yes, on songs fans have timed word by word on Unison: each line fills in as it's sung, so you can follow a fast rap verse word for word. Not every song is timed yet; the rest keep Spotify's line-by-line highlight.
+Yes, on songs timed word by word: each line fills in as it's sung, so you can follow a fast rap verse word for word. Not every song is timed yet; the rest keep Spotify's line-by-line highlight.
 
 **How do I translate Spotify lyrics into English (or my own language)?**
 Pick **Translated** on the lyrics, and choose the language in the popup under **Translate into**.

@@ -364,9 +364,6 @@
   "submittedBy": {
     "message": "enviada por {1}"
   },
-  "wordTimingFrom": {
-    "message": "sincronización por palabras de {1}"
-  },
   "wordSweep": {
     "message": "Palabra por palabra"
   },

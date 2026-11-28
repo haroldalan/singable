@@ -364,9 +364,6 @@
   "submittedBy": {
     "message": "dikirim oleh {1}"
   },
-  "wordTimingFrom": {
-    "message": "sinkronisasi per kata dari {1}"
-  },
   "wordSweep": {
     "message": "Kata demi kata"
   },

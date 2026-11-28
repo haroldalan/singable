@@ -83,7 +83,8 @@ async function testSong(q) {
   const footer = await ev(FOOTER);
   const timed = st.timed > 0;
   check(song, timed ? `word timing on ${st.timed}/${st.lines.length} lines` : 'no word timing (expected for this song?)', true);
-  check(song, 'timing credit matches', timed === /word timing from Unison|provided by Unison/.test(footer), footer);
+  // Unison is credited only under its own lyrics, never for timing laid onto others.
+  check(song, 'no timing credit in the footer', !/word timing from/i.test(footer), footer);
 
   if (timed) {
     const pl = await ev(`Promise.resolve(__skDev.state()).then(s=>JSON.stringify(s.sweep.lit))`);

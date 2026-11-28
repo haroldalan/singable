@@ -2,14 +2,14 @@
 // has the song timed word by word, laid onto the lines on screen (wordAlign.ts). Only the
 // timing is taken; the lines shown stay the ones they were. Asked only while Word by word is
 // on (the content script decides).
-import type { LyricsCredit, TimedWord, TrackMeta } from '../../shared/types';
+import type { TimedWord, TrackMeta } from '../../shared/types';
 import { alignWords, type TimedLine } from '../../shared/wordAlign';
 import { cacheGet, cacheSet, once } from '../cache';
 import { hash } from '../../shared/hash';
 import { unison } from './unison';
 
 /** Unison's word-timed copy of a song, as kept. */
-interface Kept { lines: TimedLine[]; words: TimedWord[][]; credit: LyricsCredit }
+interface Kept { lines: TimedLine[]; words: TimedWord[][] }
 interface Stored { u: Kept | null; at: number; complete: boolean }
 
 /** A word-timed copy rarely changes. */
@@ -31,7 +31,7 @@ function timedCopy(meta: TrackMeta, ask: typeof unison, now: number): Promise<Ke
     let complete = true;
     try {
       const found = await ask(meta);
-      if (found?.synced && found.words) u = { lines: found.lines, words: found.words, credit: found.credit };
+      if (found?.synced && found.words) u = { lines: found.lines, words: found.words };
     } catch {
       complete = false;
     }
@@ -43,17 +43,16 @@ function timedCopy(meta: TrackMeta, ask: typeof unison, now: number): Promise<Ke
 }
 
 /**
- * Per shown line, its words with their times (an empty list: no timing for that line), and
- * who to credit; null when Unison has no word timing for the song, or none of it fits.
+ * Per shown line, its words with their times (an empty list: no timing for that line); null when Unison has no word timing for the song, or none of it fits.
  */
 export async function wordTiming(
   req: { meta: TrackMeta; lines: TimedLine[]; ownClock?: boolean },
   ask: typeof unison = unison,
   now = Date.now(),
-): Promise<{ words: TimedWord[][]; credit: LyricsCredit } | null> {
+): Promise<{ words: TimedWord[][] } | null> {
   const copy = await timedCopy(req.meta, ask, now);
   if (!copy) return null;
   const { words } = alignWords(req.lines, copy, !!req.ownClock);
   if (!words.some(Boolean)) return null;
-  return { words: words.map((w) => w ?? []), credit: copy.credit };
+  return { words: words.map((w) => w ?? []) };
 }

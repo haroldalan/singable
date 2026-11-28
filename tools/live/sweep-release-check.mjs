@@ -30,7 +30,7 @@ await ev(`(()=>{const b=document.querySelector("[data-testid=lyrics-button]"); i
 const swept = await waitFor(`!!document.querySelector("[data-sk-sweep]")`, (v) => v === true, 20000, 400);
 check('a line is swept', swept === true);
 const footer = await ev(`(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); for(let n=w.nextNode();n;n=w.nextNode()) if(/provided by/i.test(n.data)) return n.parentElement.innerText; return ""})()`);
-check('word timing credited in the footer', /word timing from Unison/.test(footer), footer);
+check('no timing credit in the footer', !/word timing from/i.test(footer), footer);
 // The probe's own media element (for the true time): pause and play so it is caught.
 await ev(`(document.querySelector("[data-testid=control-button-playpause]").click(),1)`);
 await sleep(600);

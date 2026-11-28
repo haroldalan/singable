@@ -1,4 +1,4 @@
-import { creditTiming, linkCredit } from './credit';
+import { linkCredit } from './credit';
 import { call } from '../shared/messages';
 import { loadSettings, loadSpotifyOnly, onSettingsChanged, onSpotifyOnlyChanged, saveSettings, setSpotifyOnly } from '../shared/settings';
 import type { FoundLyrics, LyricsCredit, Mode, TimedWord, TrackMeta } from '../shared/types';
@@ -183,9 +183,9 @@ export async function startContent(): Promise<void> {
    * Each track's lyrics as the page last gave them: where they came from, their credit, and for
    * the word sweep (sweep.ts) their lines with their start times and, when known, word times.
    */
-  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][]; timing?: LyricsCredit }>();
+  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][] }>();
   /**
-   * Word timing from Unison for a song's lyrics that came without it (Spotify's own, most
+   * Word timing (Unison's) for a song's lyrics that came without it (Spotify's own, most
    * often), while Word by word is on: kept with the lyrics it was laid onto, and dropped with
    * them when the page gives the song's lyrics again.
    */
@@ -196,7 +196,7 @@ export async function startContent(): Promise<void> {
     const lines = k.lines.map((text, i) => ({ text, startMs: k.times![i] }));
     void call('wordTiming', { meta, lines, ...(DEVKIT && rawTiming ? { ownClock: true } : {}) }).then((r) => {
       if (!r || kinds.get(id) !== k) return;
-      kinds.set(id, { ...k, words: r.words, timing: r.credit });
+      kinds.set(id, { ...k, words: r.words });
       render();
     }).catch(() => {});
   };
@@ -517,9 +517,6 @@ export async function startContent(): Promise<void> {
     const playing = currentMeta();
     const ours = playing ? kinds.get(playing.id) : undefined;
     linkCredit(onLyrics ? lastView.container : null, ours?.source ?? '', ours?.kind !== 'spotify' ? ours?.credit ?? null : null);
-    // Word timing taken from Unison: credited at the end of that footer.
-    const lastLine = onLyrics ? [...(lastView.container?.querySelectorAll(LINE_SELECTOR) ?? [])].pop() ?? null : null;
-    creditTiming(onLyrics ? lastView.container : null, lastLine, settings.wordSweep ? ours?.timing ?? null : null);
     // The line being sung: by the song's own clock while its lines are swept word by word (Spotify
     // lights lines up to half a second off the audio: litLine.ts); else the one Spotify lights.
     const els = onLyrics && lastView.container ? [...lastView.container.querySelectorAll<HTMLElement>(LINE_SELECTOR)] : [];

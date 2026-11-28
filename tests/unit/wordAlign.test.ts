@@ -1,9 +1,8 @@
-// Word timing from Unison laid onto the lines shown (wordAlign.ts, timing.ts), and its credit
-// in Spotify's footer. Lines here are made up.
+// Word timing from Unison laid onto the lines shown (wordAlign.ts, timing.ts). Lines here are
+// made up.
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { alignWords, type TimedLine } from '../../src/shared/wordAlign';
-import { creditTiming } from '../../src/content/credit';
 import { installChromeStorage } from '../helpers/chrome';
 import type { TimedWord, TrackMeta } from '../../src/shared/types';
 
@@ -73,12 +72,14 @@ describe('asking Unison for word timing', () => {
     installChromeStorage();
   });
 
-  it('lays it onto the lines, credits it, and asks once', async () => {
+  // Unison's licence asks for a credit wherever its lyrics are shown; timing laid onto other
+  // lyrics carries none.
+  it('lays it onto the lines, with no credit, and asks once', async () => {
     const { wordTiming } = await import('../../src/background/lyrics/timing');
     const c = copy([[1000, 'paper moon rise'], [4000, 'over the lantern sea'], [8000, 'hold the light']]);
     const ask = vi.fn(async () => ({ lines: c.lines, synced: true, words: c.words, credit, exact: true, language: 'en' }));
     const r = await wordTiming({ meta, lines }, ask, 1_000);
-    expect(r?.credit).toEqual(credit);
+    expect(r).not.toHaveProperty('credit');
     expect(r?.words.map((w) => w.length)).toEqual([3, 4, 3]);
     await wordTiming({ meta, lines }, ask, 2_000);
     expect(ask).toHaveBeenCalledTimes(1);
@@ -94,33 +95,6 @@ describe('asking Unison for word timing', () => {
     expect(await again({ meta: other, lines }, down, 1_000)).toBeNull();
     await again({ meta: other, lines }, down, 1_000 + 31 * 60_000);
     expect(down).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('the word timing credit in Spotify\'s footer', () => {
-  const credit = { url: 'https://unison.betterlyrics.org/song/abc123', by: 'MoonWriter', byUrl: 'https://unison.betterlyrics.org/curator/k1' };
-  const view = () => {
-    document.body.innerHTML = '<div id="view"><div class="line">one</div><div class="line" id="last">two</div><div id="footer"><p>Lyrics provided by Musixmatch</p></div></div>';
-    return [document.getElementById('view')!, document.getElementById('last')!] as const;
-  };
-
-  it('follows the footer once, linked, and goes when there is no timing', () => {
-    const [v, last] = view();
-    creditTiming(v, last, credit);
-    creditTiming(v, last, credit);
-    const p = v.querySelector('#footer p')!;
-    expect(p.textContent).toBe('Lyrics provided by Musixmatch · word timing from Unison · submitted by MoonWriter');
-    expect([...p.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([credit.url, credit.byUrl]);
-    creditTiming(v, last, null);
-    expect(p.textContent).toBe('Lyrics provided by Musixmatch');
-  });
-
-  it('is put back when Spotify redraws its footer', () => {
-    const [v, last] = view();
-    creditTiming(v, last, credit);
-    v.querySelector('#footer')!.innerHTML = '<p>Lyrics provided by Musixmatch</p>';
-    creditTiming(v, last, credit);
-    expect(v.querySelectorAll('[data-sk-timing]')).toHaveLength(1);
   });
 });
 

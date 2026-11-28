@@ -111,8 +111,8 @@ ${L}[data-sk-lit="next"] { color: var(--sk-lit-next-color) !important; opacity: 
 /* The credit some found lyrics come with, linked in Spotify's own footer (credit.ts). Above the
    clear strip Spotify keeps along the bottom of the lyrics view, which the footer sits under
    once the lyrics are scrolled to their end (it took the clicks, 2026-11-28). */
-[data-sk-credit], [data-sk-timing] { position: relative; z-index: 2; }
-[data-sk-credit] a, [data-sk-timing] a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+[data-sk-credit] { position: relative; z-index: 2; }
+[data-sk-credit] a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* A line passing under the switcher where it sits over the lines (a narrow window): the part
    under it fades out, the line only, never the colour Spotify paints behind (pill.ts sets how
    far down). */
@@ -235,7 +235,6 @@ export function clear(root: ParentNode = document) {
   }
   // Our links in Spotify's footer (credit.ts): back to its plain text.
   for (const el of root.querySelectorAll('[data-sk-credit]')) el.replaceWith(el.textContent ?? '');
-  for (const el of root.querySelectorAll('[data-sk-timing]')) el.remove();
 }
 
 /** The element that scrolls Spotify's lyrics view (inside `container`), or null. */

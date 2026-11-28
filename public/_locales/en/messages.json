@@ -367,10 +367,6 @@
     "message": "submitted by {1}",
     "description": "In Spotify's footer under lyrics from Unison, after \"Unison ·\": who submitted them, linked to their page (Unison's terms). {1}: their name on Unison. Lowercase: it continues \"Lyrics provided by Unison ·\"."
   },
-  "wordTimingFrom": {
-    "message": "word timing from {1}",
-    "description": "In Spotify's footer under lyrics that came without word timing, after its own \"Lyrics provided by …\" and \" · \": where the word-by-word timing came from. {1}: \"Unison\", linked to the song's page there (Unison's terms). Lowercase: it continues the footer's line. Followed by \" · submitted by {name}\"."
-  },
   "wordSweep": {
     "message": "Word by word",
     "description": "Switch: the line being sung fills in word by word as it is sung."

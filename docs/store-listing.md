@@ -48,8 +48,8 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Chinese pinyin, Thai, Russian, Arabic and more as well.
 >
 > AND MORE
-> • Word by word: on songs fans have timed (on Unison), each line fills in as it's sung, so you
->   never lose your place in a fast verse.
+> • Word by word: on songs timed word by word, each line fills in as it's sung, so you never
+>   lose your place in a fast verse.
 > • Lyrics for songs that have none (from YouTube Music, Unison and LRCLIB), synced and credited.
 > • Not this song's lyrics? One click sends a song back to the player's own, with Undo.
 > • The player stays as it is: its scrolling, click-to-seek and colours.
