@@ -18,6 +18,8 @@
   --wash: transparent;
   --wash-strength: 0.55;
   --bad: #ff7a8a;
+  --star: #f5c518;
+  --star-glow: rgba(245, 197, 24, .35);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
@@ -37,6 +39,8 @@
     --on-accent: #ffffff;
     --wash-strength: 0.7;
     --bad: #c42b3c;
+    --star: #d99a00;
+    --star-glow: rgba(217, 154, 0, .25);
     color-scheme: light;
   }
 }
@@ -47,7 +51,7 @@ body {
   padding: 8px 16px;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 -apple-system, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+  font: 14px/1.35 -apple-system, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
   position: relative;
   isolation: isolate;
 }
@@ -198,25 +202,39 @@ a:hover { color: var(--text); }
 .confirm button:hover { border-color: var(--text); }
 .confirm button.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 600; }
 
-footer { flex-wrap: wrap; gap: 4px 8px; }
-footer .social { display: flex; gap: 10px; }
+footer { flex-wrap: wrap; gap: 4px 6px; }
+footer .social { display: flex; gap: 8px; }
 footer .social a { display: flex; }
 footer .made { margin-left: auto; text-align: right; }
-footer .privacy, footer .star { text-decoration: underline; text-underline-offset: 2px; }
-footer .star { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
-footer .star-icon { flex: none; }
-footer .made { flex-basis: 100%; }
+footer .privacy { text-decoration: underline; text-underline-offset: 2px; margin-right: auto; }
+/* The GitHub star: a card of its own above the footer, which now keeps to one row (a longer
+   language may still wrap it). */
+.star-card {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 7px 12px;
+  border-radius: 10px; background: var(--raised); color: var(--text); font-size: 13px; font-weight: 700;
+  text-decoration: none; transition: background-color .15s cubic-bezier(.3,0,0,1), transform .15s cubic-bezier(.3,0,0,1);
+}
+.star-card:hover { background: var(--hover); color: var(--text); }
+.star-card:active { transform: scale(.98); }
+.star-card .star-icon {
+  flex: none; fill: var(--star); filter: drop-shadow(0 0 6px var(--star-glow));
+  transition: transform .35s cubic-bezier(.3,0,0,1);
+}
+.star-card:hover .star-icon { transform: rotate(72deg) scale(1.12); }
+.star-card .star-go { flex: none; margin-left: auto; color: var(--muted); transition: transform .15s cubic-bezier(.3,0,0,1), color .15s; }
+.star-card:hover .star-go { transform: translate(2px, -2px); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .star-card, .star-card * { transition: none; } }
 .row .dropdown { flex: none; }
 .row.storage .links { flex-direction: column; align-items: flex-end; gap: 4px; }
 #storage-info { white-space: nowrap; }
 
 /* The popup is at most 600 px tall: tighter spacing keeps it whole. */
 .hint-line { margin: 3px 0 0; }
-footer { padding-top: 2px; }
+footer { padding-top: 0; border-top: 0; }
 
 /* A keyboard user sees where they are: these are plain text buttons and links. */
 button.link:focus-visible, .links button:focus-visible, .song button:focus-visible, .confirm button:focus-visible,
-a:focus-visible, .dropdown:focus-visible, .star:focus-visible {
+a:focus-visible, .dropdown:focus-visible, .star-card:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
