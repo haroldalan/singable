@@ -194,7 +194,7 @@ export async function startContent(): Promise<void> {
     const meta = metas.get(id);
     if (!settings.wordSweep || !k?.times || !k.lines || k.words || !meta) return;
     const lines = k.lines.map((text, i) => ({ text, startMs: k.times![i] }));
-    void call('wordTiming', { meta, lines }).then((r) => {
+    void call('wordTiming', { meta, lines, ...(DEVKIT && rawTiming ? { ownClock: true } : {}) }).then((r) => {
       if (!r || kinds.get(id) !== k) return;
       kinds.set(id, { ...k, words: r.words, timing: r.credit });
       render();
@@ -217,6 +217,9 @@ export async function startContent(): Promise<void> {
   let reloadTimer: ReturnType<typeof setInterval> | undefined;
   let pageSeenAt = 0;
   let lyricsSeenAt = 0;
+  /** Dev kit: Unison's word times on Spotify's lines kept on Unison's own clock (not moved to fit Spotify's line starts). */
+  const RAW_TIMING = 'sk-dev-raw-timing';
+  const rawTiming = DEVKIT && (() => { try { return sessionStorage.getItem(RAW_TIMING) === '1'; } catch { return false; } })();
   /** Dev kit: Unison's own lyrics and timing in place of Spotify's (PageConfig.unisonOnly); kept for the tab across reloads. */
   const UNISON_ONLY = 'sk-dev-unison-only';
   let unisonOnly = DEVKIT && (() => { try { return sessionStorage.getItem(UNISON_ONLY) === '1'; } catch { return false; } })();
@@ -675,6 +678,11 @@ export async function startContent(): Promise<void> {
       });
     serveDevkit({
       page: asPopup,
+      rawTiming: (on) => {
+        try { if (on) sessionStorage.setItem(RAW_TIMING, '1'); else sessionStorage.removeItem(RAW_TIMING); } catch { /* private window */ }
+        location.reload();
+        return !!on;
+      },
       unisonOnly: (on) => {
         unisonOnly = !!on;
         try { if (unisonOnly) sessionStorage.setItem(UNISON_ONLY, '1'); else sessionStorage.removeItem(UNISON_ONLY); } catch { /* private window */ }

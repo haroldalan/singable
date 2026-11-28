@@ -123,3 +123,12 @@ describe('the word timing credit in Spotify\'s footer', () => {
     expect(v.querySelectorAll('[data-sk-timing]')).toHaveLength(1);
   });
 });
+
+describe("the copy's own clock, kept", () => {
+  it('lines up by the clock difference but keeps the times as the copy has them', () => {
+    const lines: [number, string][] = [[1000, 'paper moon rise'], [4000, 'over the lantern sea'], [8000, 'hold the light'], [12000, 'all night long']];
+    const a = alignWords(shown(lines), copy(lines.map(([t, s]) => [t + 300, s])), true);
+    expect(a.offsetMs).toBe(300);
+    expect(a.words.map((w) => w![0].startMs)).toEqual([1300, 4300, 8300, 12300]);
+  });
+});

@@ -75,8 +75,11 @@ function offsetOf(shown: TimedLine[], source: TimedLine[]): number {
   return diffs[Math.floor(diffs.length / 2)];
 }
 
-/** Lays `source`'s word times onto `shown` (see the top of this file). */
-export function alignWords(shown: TimedLine[], source: { lines: TimedLine[]; words: TimedWord[][] }): Aligned {
+/**
+ * Lays `source`'s word times onto `shown` (see the top of this file), on the shown lines' clock;
+ * `ownClock`: the source's own times kept (its clock difference used only to line the two up).
+ */
+export function alignWords(shown: TimedLine[], source: { lines: TimedLine[]; words: TimedWord[][] }, ownClock = false): Aligned {
   const none: Aligned = { words: shown.map(() => null), offsetMs: 0 };
   const offsetMs = offsetOf(shown, source.lines);
 
@@ -176,7 +179,8 @@ export function alignWords(shown: TimedLine[], source: { lines: TimedLine[]; wor
     if (found && found / runs >= MIN_RUN) words[line] = timedLine(shown[line].text, own.slice(i0, i1), ps.map((p) => (p < 0 ? null : src[p])));
     i0 = i1;
   }
-  return words.filter(Boolean).length >= sung * MIN_LINES ? { words, offsetMs } : none;
+  if (words.filter(Boolean).length < sung * MIN_LINES) return none;
+  return ownClock && offsetMs ? { words: words.map((w) => w && w.map((x) => ({ ...x, startMs: x.startMs + offsetMs, endMs: x.endMs + offsetMs }))), offsetMs } : { words, offsetMs };
 }
 
 /**

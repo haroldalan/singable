@@ -8,7 +8,7 @@ export interface Api {
   /** The song's lyrics in its own script, when Spotify serves them romanized. */
   restoreNative: (req: { meta: TrackMeta; lines: string[]; times: number[]; synced: boolean }) => NativeResult | null;
   /** Word timing for lyrics without it, from Unison, per line (empty: that line has none). null: none. */
-  wordTiming: (req: { meta: TrackMeta; lines: { startMs: number; text: string }[] }) => { words: TimedWord[][]; credit: LyricsCredit } | null;
+  wordTiming: (req: { meta: TrackMeta; lines: { startMs: number; text: string }[]; ownClock?: boolean }) => { words: TimedWord[][]; credit: LyricsCredit } | null;
   /** Dev kit: Unison's own copy of a song (unisonOnly), its lines, timing and credit. */
   unisonLyrics: (meta: TrackMeta) => FoundLyrics | null;
   /** "Search again" for one song: forgets earlier results and asks the sources now. */

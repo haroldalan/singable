@@ -47,13 +47,13 @@ function timedCopy(meta: TrackMeta, ask: typeof unison, now: number): Promise<Ke
  * who to credit; null when Unison has no word timing for the song, or none of it fits.
  */
 export async function wordTiming(
-  req: { meta: TrackMeta; lines: TimedLine[] },
+  req: { meta: TrackMeta; lines: TimedLine[]; ownClock?: boolean },
   ask: typeof unison = unison,
   now = Date.now(),
 ): Promise<{ words: TimedWord[][]; credit: LyricsCredit } | null> {
   const copy = await timedCopy(req.meta, ask, now);
   if (!copy) return null;
-  const { words } = alignWords(req.lines, copy);
+  const { words } = alignWords(req.lines, copy, !!req.ownClock);
   if (!words.some(Boolean)) return null;
   return { words: words.map((w) => w ?? []), credit: copy.credit };
 }

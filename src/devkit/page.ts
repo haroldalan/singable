@@ -68,6 +68,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     closePopup: () => request('closePopup'),
     reloadExtension: () => request('reloadExtension'),
     unisonOnly: (on = true) => request('unisonOnly', on),
+    rawTiming: (on = true) => request('rawTiming', on),
   };
   Object.defineProperty(win, '__skDev', { value: Object.freeze(api), enumerable: false });
 }
