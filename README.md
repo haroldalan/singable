@@ -205,6 +205,6 @@ How it works: [ARCHITECTURE.md](ARCHITECTURE.md) — the short version is that S
 
 ## Support
 
-Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose) or [ping me on Discord](https://discord.com/users/370486976643727360). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/singable/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
+Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose) or come say hi in the [Discord](https://discord.gg/58FpWrA7FK). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/singable/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
 
 <p align="center"><sub>Made by Harold Alan · MIT licence</sub></p>

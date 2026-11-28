@@ -29,3 +29,4 @@ Key facts:
 
 - [Source code](https://github.com/haroldalan/singable)
 - [Issues](https://github.com/haroldalan/singable/issues): bug reports and requests
+- [Discord](https://discord.gg/58FpWrA7FK): help, romanization fixes and ideas

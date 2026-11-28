@@ -65,6 +65,8 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > translation for the next listener and no IP address. AI translations can be switched off in the
 > popup. Every request is listed in the privacy policy.
 >
+> Questions or ideas? Join the Discord: https://discord.gg/58FpWrA7FK
+>
 > Formerly Spotify Karaoke: same extension, same settings, updated in place.
 >
 > Singable is an independent open-source project, not affiliated with or endorsed by Spotify AB.
@@ -147,6 +149,8 @@ not checked by native speakers.
 > terjemahan AI, ke server Singable, yang menyimpan terjemahannya untuk pendengar berikutnya, tanpa
 > alamat IP. Terjemahan AI bisa dimatikan. Semua permintaan tercantum di kebijakan privasi.
 >
+> Ada pertanyaan atau ide? Gabung di Discord: https://discord.gg/58FpWrA7FK
+>
 > CARA PAKAI
 > Buka open.spotify.com di browser ini (akun dan playlist yang sama), putar lagu, lalu klik tombol
 > Lirik. Bisa untuk akun Free dan Premium. Bukan untuk aplikasi desktop atau ponsel.
@@ -196,6 +200,8 @@ not checked by native speakers.
 > Para traducir, las líneas de la letra van a Google Traductor y, con las traducciones con IA,
 > al servidor de Singable, que guarda la traducción para el siguiente oyente, sin tu dirección IP.
 > Las traducciones con IA se pueden desactivar. Cada envío figura en la política de privacidad.
+>
+> ¿Preguntas o ideas? Únete al Discord: https://discord.gg/58FpWrA7FK
 >
 > CÓMO USARLO
 > Abre open.spotify.com en este navegador (la misma cuenta, las mismas listas), pon una canción y
@@ -247,6 +253,8 @@ not checked by native speakers.
 > IA, para o servidor do Singable, que guarda a tradução para o próximo ouvinte, sem o seu
 > endereço IP. As traduções com IA podem ser desligadas. Cada envio está na política de
 > privacidade.
+>
+> Dúvidas ou ideias? Entre no Discord: https://discord.gg/58FpWrA7FK
 >
 > COMO USAR
 > Abra open.spotify.com neste navegador (a mesma conta, as mesmas playlists), toque uma música e
