@@ -487,12 +487,15 @@ export async function startContent(): Promise<void> {
   /** The next line change by the song's clock: when (song time), and its timer. */
   let litTimer: ReturnType<typeof setTimeout> | undefined;
   let nextChangeAt: number | null = null;
+  /** Spotify's classes not all learned yet: another pass soon too. */
+  let learnSoon = false;
   /** Aims the timer at the next line change by the clock as now read (each reading is fresher). */
   function aimLitTimer() {
     clearTimeout(litTimer);
     const now = clockMs(document);
-    if (nextChangeAt == null || now == null || !clockPlaying()) return;
-    litTimer = setTimeout(render, Math.max(0, nextChangeAt - now + 2));
+    const change = nextChangeAt != null && now != null && clockPlaying() ? Math.max(0, nextChangeAt - now + 2) : Infinity;
+    const wait = Math.min(change, learnSoon ? 250 : Infinity);
+    if (wait < Infinity) litTimer = setTimeout(render, wait);
   }
 
   /** Passes made (dev kit: how busy the page keeps us). */
@@ -524,19 +527,16 @@ export async function startContent(): Promise<void> {
     const lit = timed && els.length ? lightLines(document, els, place, starts, nowMs, LEAD_MS) : null;
     if (DEVKIT) litDebug = { nowMs: nowMs == null ? null : Math.round(nowMs), j: lit?.j ?? null, els: els.length, placed: place.filter((p) => p != null).length, first: place.find((p) => p != null) ?? null, at: Date.now(), looks: Object.keys(litLooks()).join(','), attrs: els.map((e, i) => e.getAttribute('data-sk-lit') ? `${i}${e.getAttribute('data-sk-lit')}` : '').filter(Boolean).join(' ') };
     if (!timed || !els.length) unlight(lastView.container ?? document);
-    clearTimeout(litTimer);
     nextChangeAt = null;
-    if (timed && els.length && !looksKnown()) {
-      // Spotify's classes not all learned yet: another pass soon.
-      litTimer = setTimeout(render, 250);
-    } else if (nowMs != null) {
+    learnSoon = timed && els.length > 0 && !looksKnown();
+    if (nowMs != null) {
       // The next line start after the clock's time (not after the line lit: a line not on screen
       // is lit as the one before it, whose next start has passed, and the timer would fire on
       // and on: seen 2026-11-29 as Firefox freezing for seconds).
       const next = starts.find((t) => t - LEAD_MS > nowMs);
       if (next != null) nextChangeAt = next - LEAD_MS;
-      aimLitTimer();
     }
+    aimLitTimer();
     // The word sweep on that line.
     // Only by the song's clock: without it (the song playing on another device, or not played
     // since the page loaded), no sweep.

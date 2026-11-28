@@ -5,6 +5,7 @@ import { LIT_ATTR } from '../../src/content/litLine';
 
 let mod: typeof import('../../src/content/litLine');
 beforeEach(async () => {
+  localStorage.clear();
   vi.resetModules();
   mod = await import('../../src/content/litLine');
 });
@@ -72,5 +73,18 @@ describe('an instrumental break', () => {
     const lit = light(els, 5_000, lines, st);
     expect(lit?.j).toBe(1);
     expect(states(els)).toEqual(['past', '-', 'next', 'next', 'next']);
+  });
+});
+
+describe("Spotify's classes, remembered", () => {
+  it('lights the first line of the first song after a reload, before Spotify has lit any', async () => {
+    let els = view(2);
+    light(els, 9_000);
+    // Reloaded: the module starts again; the page's storage remembers the classes.
+    vi.resetModules();
+    mod = await import('../../src/content/litLine');
+    els = view(-1); // nothing lit by Spotify yet: every line "next"
+    light(els, 1_000);
+    expect(states(els)).toEqual(['now', 'next', 'next', 'next', 'next', 'next']);
   });
 });

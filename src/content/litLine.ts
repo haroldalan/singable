@@ -19,8 +19,26 @@ type State = 'past' | 'now' | 'next';
 const STATES: State[] = ['past', 'now', 'next'];
 const HAS_WORDS = /[\p{L}\p{N}]/u;
 
-/** The class Spotify gives a line in each state, as learned from its lines. */
-const classOf: Partial<Record<State, string>> = {};
+/**
+ * The class Spotify gives a line in each state, as learned from its lines; kept on the page
+ * (Spotify's own storage) so a song played first after a reload is lit from its first line,
+ * before Spotify has lit two. Checked against the lines on every pass, learned again when
+ * Spotify's classes change.
+ */
+const CLASSES_KEY = 'sk-lit-classes';
+const classOf: Partial<Record<State, string>> = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CLASSES_KEY) ?? '{}');
+    return saved && typeof saved === 'object' ? Object.fromEntries(STATES.filter((st) => typeof saved[st] === 'string').map((st) => [st, saved[st]])) : {};
+  } catch {
+    return {};
+  }
+})();
+function learn(st: State, cls: string | undefined) {
+  if (!cls || classOf[st] === cls) return;
+  classOf[st] = cls;
+  try { localStorage.setItem(CLASSES_KEY, JSON.stringify(classOf)); } catch { /* storage off */ }
+}
 /** Spotify's look for each state (a line's colour and opacity), and when it was read. */
 const looks: Partial<Record<State, { color: string; opacity: string; cls: string; at: number }>> = {};
 /** Looks are read again this often: a song's colours change with the song. */
@@ -86,19 +104,25 @@ export function lightLines(
   const shown = els.filter((el) => (el.textContent ?? '').trim());
   // Spotify's classes for each state: the lines after the one it lights share one class, which
   // the last line has (learned once; the line it lights is then found by its class).
-  let spotifyAt: number;
-  if (classOf.now) spotifyAt = shown.map((el) => el.className).lastIndexOf(classOf.now);
-  else {
-    const coming = shown[shown.length - 1]?.className;
-    spotifyAt = shown.length - 1;
-    while (spotifyAt >= 0 && shown[spotifyAt].className === coming) spotifyAt--;
-    if (spotifyAt >= 0 && coming) classOf.next = coming;
+  const classes = shown.map((el) => el.className);
+  let spotifyAt = classOf.now ? classes.lastIndexOf(classOf.now) : -1;
+  if (spotifyAt < 0 && new Set(classes).size > 1) {
+    // Not known, or Spotify's classes changed: the lines after the one lit share the last's.
+    const coming = classes[classes.length - 1];
+    spotifyAt = classes.length - 1;
+    while (spotifyAt >= 0 && classes[spotifyAt] === coming) spotifyAt--;
+    if (spotifyAt >= 0 && classOf.now) {
+      // A class known for another state (an instrumental break's line, say): no line is lit.
+      if ([classOf.past, classOf.next].includes(classes[spotifyAt])) spotifyAt = -1;
+      // A class not known at all: Spotify restyled; learned anew.
+      else for (const st of STATES) delete classOf[st];
+    }
   }
   if (spotifyAt >= 0) {
-    classOf.now = shown[spotifyAt].className;
-    if (spotifyAt + 1 < shown.length) classOf.next = shown[spotifyAt + 1].className;
-    if (spotifyAt > 0) classOf.past = shown[spotifyAt - 1].className;
-  }
+    learn('now', classes[spotifyAt]);
+    if (spotifyAt + 1 < classes.length) learn('next', classes[spotifyAt + 1]);
+    if (spotifyAt > 0) learn('past', classes[spotifyAt - 1]);
+  } else if (new Set(classes).size === 1) learn('next', classes[0]);
 
   let lit: { el: HTMLElement; j: number } | null = null;
   if (nowMs != null) {
