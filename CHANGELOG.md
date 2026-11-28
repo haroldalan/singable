@@ -3,7 +3,7 @@
 All notable changes to Singable (formerly Spotify Karaoke) are documented here.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [4.1.0] — not yet released
+## [4.1.0] — 2026-11-28
 
 ### Added
 - **Word by word**: the line being sung fills in as it is sung, its sung part in Spotify's colour and the rest dimmed, with a soft edge, row by row when a line wraps, every part of the line shown (the original, the romanized line and the translation) at the same pace. It follows the words' own times, laid onto the lines shown letter by letter, on songs that have them. Lines without word times aren't swept: a pace guessed from a line's length was often visibly wrong. It is timed by the song's own audio, and the audio also decides which line is lit, from just before its first word, in Spotify's own colours (Spotify's highlight runs up to half a second off the audio either way, so the two stuttered at every line change); Spotify still scrolls. It holds while the song is paused, follows seeks, and isn't shown when the song plays on another device (no audio to time it by). A "Word by word" switch in the popup turns it off (it's on to begin with).
