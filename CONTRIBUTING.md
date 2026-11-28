@@ -5,7 +5,7 @@ fixes and support for more scripts.
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/haroldalan/spotify-karaoke/issues/new/choose) and pick the
+[Open an issue](https://github.com/haroldalan/singable/issues/new/choose) and pick the
 form that fits. The song (its title and artist, or its Spotify link), your browser and the
 extension's version (at the bottom of the popup) are what make a problem reproducible.
 

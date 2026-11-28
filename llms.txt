@@ -20,12 +20,12 @@ Key facts:
 
 ## Docs
 
-- [README](https://github.com/haroldalan/spotify-karaoke#readme): features, screenshots, languages and scripts, FAQ
-- [Privacy policy](https://haroldalan.github.io/spotify-karaoke/PRIVACY_POLICY.html): what is read, stored and sent where
-- [Changelog](https://github.com/haroldalan/spotify-karaoke/blob/main/CHANGELOG.md)
-- [Architecture](https://github.com/haroldalan/spotify-karaoke/blob/main/ARCHITECTURE.md): how it works
+- [README](https://github.com/haroldalan/singable#readme): features, screenshots, languages and scripts, FAQ
+- [Privacy policy](https://haroldalan.github.io/singable/PRIVACY_POLICY.html): what is read, stored and sent where
+- [Changelog](https://github.com/haroldalan/singable/blob/main/CHANGELOG.md)
+- [Architecture](https://github.com/haroldalan/singable/blob/main/ARCHITECTURE.md): how it works
 
 ## Optional
 
-- [Source code](https://github.com/haroldalan/spotify-karaoke)
-- [Issues](https://github.com/haroldalan/spotify-karaoke/issues): bug reports and requests
+- [Source code](https://github.com/haroldalan/singable)
+- [Issues](https://github.com/haroldalan/singable/issues): bug reports and requests

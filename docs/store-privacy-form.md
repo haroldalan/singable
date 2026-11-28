@@ -101,7 +101,7 @@ YouTube Music, Unison) are the item's purpose itself, which is the approved use 
 
 ## Privacy policy URL
 
-> https://haroldalan.github.io/spotify-karaoke/PRIVACY_POLICY.html
+> https://haroldalan.github.io/singable/PRIVACY_POLICY.html
 
 (The GitHub Pages address: the store's crawler times out on github.com's own file pages.)
 

@@ -169,7 +169,7 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (url.pathname === '/' && request.method === 'GET') {
-    return new Response('Singable translation server. https://github.com/haroldalan/spotify-karaoke\n', { headers: { 'content-type': 'text/plain', ...headers } });
+    return new Response('Singable translation server. https://github.com/haroldalan/singable\n', { headers: { 'content-type': 'text/plain', ...headers } });
   }
   // How long the backlog is (no lyrics): for `npm run stats` and anyone curious.
   if (url.pathname === '/v1/backlog' && request.method === 'GET') {

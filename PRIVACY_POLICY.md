@@ -74,6 +74,6 @@ Their own policies apply to what they receive:
 ## Source and contact
 
 The source is public under the MIT License at
-[github.com/haroldalan/spotify-karaoke](https://github.com/haroldalan/spotify-karaoke).
-Questions: open an [issue on GitHub](https://github.com/haroldalan/spotify-karaoke/issues).
+[github.com/haroldalan/singable](https://github.com/haroldalan/singable).
+Questions: open an [issue on GitHub](https://github.com/haroldalan/singable/issues).
 Changes to this policy are dated at the top of this page.

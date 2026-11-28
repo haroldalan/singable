@@ -9,7 +9,7 @@ import { ensureHeaderRules } from '../net';
 
 const BASE = 'https://lrclib.net/api';
 // LRCLIB asks clients to identify themselves; browsers can't set User-Agent, so it accepts this header.
-const HEADERS = { 'Lrclib-Client': 'Singable (https://github.com/haroldalan/spotify-karaoke)' };
+const HEADERS = { 'Lrclib-Client': 'Singable (https://github.com/haroldalan/singable)' };
 
 export interface LrclibRecord {
   id: number;

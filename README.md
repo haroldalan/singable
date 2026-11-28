@@ -14,7 +14,7 @@ Free and open source · Chrome · Edge · Firefox · No account, no tracking · 
 
 [![Chrome users](https://img.shields.io/chrome-web-store/users/bhhkohameknlmcgdfafkjplpjalfedie?style=flat-square&label=Chrome%20users&color=1DB954)](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie)
 [![Chrome rating](https://img.shields.io/chrome-web-store/rating/bhhkohameknlmcgdfafkjplpjalfedie?style=flat-square&color=1DB954)](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews)
-[![GitHub release](https://img.shields.io/github/v/release/haroldalan/spotify-karaoke?style=flat-square)](https://github.com/haroldalan/spotify-karaoke/releases)
+[![GitHub release](https://img.shields.io/github/v/release/haroldalan/singable?style=flat-square)](https://github.com/haroldalan/singable/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 </div>
@@ -111,7 +111,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 <details>
 <summary>Install from a release zip instead (developer mode)</summary>
 
-1. Download the zip for your browser from the [Releases page](https://github.com/haroldalan/spotify-karaoke/releases) and extract it.
+1. Download the zip for your browser from the [Releases page](https://github.com/haroldalan/singable/releases) and extract it.
 2. **Chrome / Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the extracted folder.
 3. **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json` in the extracted folder. Temporary add-ons are removed when Firefox restarts; use the store for a permanent install.
 
@@ -179,7 +179,7 @@ Free and open source, under the MIT licence. No account, no analytics, nothing a
 - *Lyrics were found but Spotify still says there are none:* Spotify keeps its answer until the page reloads; the extension offers to reload, now or after the song.
 - *The lyrics are for another song:* **Wrong lyrics?** in the popup.
 - *Just added lyrics to LRCLIB:* **Search again** looks right away (a song with no lyrics is otherwise checked again after 3 days).
-- *Anything else:* **Clear cache** in the popup, then reload the Spotify tab. Still stuck? [Open an issue](https://github.com/haroldalan/spotify-karaoke/issues/new/choose).
+- *Anything else:* **Clear cache** in the popup, then reload the Spotify tab. Still stuck? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose).
 
 ---
 
@@ -192,8 +192,8 @@ Singable is an independent open-source project, not affiliated with or endorsed 
 ## For developers
 
 ```bash
-git clone https://github.com/haroldalan/spotify-karaoke.git
-cd spotify-karaoke
+git clone https://github.com/haroldalan/singable.git
+cd singable
 npm install
 npm run build          # .output/chrome-mv3   (npm run build:firefox, npm run build:edge)
 npm test               # unit tests
@@ -203,6 +203,6 @@ How it works: [ARCHITECTURE.md](ARCHITECTURE.md) — the short version is that S
 
 ## Support
 
-Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/spotify-karaoke/issues/new/choose) or [ping me on Discord](https://discord.com/users/370486976643727360). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
+Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose) or [ping me on Discord](https://discord.com/users/370486976643727360). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
 
 <p align="center"><sub>Made by Harold Alan · MIT licence</sub></p>
