@@ -2,7 +2,7 @@ theme: jekyll-theme-cayman
 title: Singable
 description: "Sing along to K-pop and J-pop on Spotify: every line romanized, in its own script and in your language, inside Spotify's web player. Free extension for Chrome, Edge and Firefox (formerly Spotify Karaoke)."
 url: https://haroldalan.github.io
-baseurl: /spotify-karaoke
+baseurl: /singable
 lang: en
 author: Harold Alan
 logo: /assets/social-preview.png
