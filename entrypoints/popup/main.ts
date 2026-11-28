@@ -593,8 +593,25 @@ confirmOk.addEventListener('click', async () => {
 
 // Dev builds: the dev kit reads this popup's text and closes it (src/devkit/background.ts).
 if (DEVKIT) {
-  chrome.runtime.onMessage.addListener((msg: { skDevPopup?: string } | undefined, _sender, reply: (r: string) => void) => {
+  chrome.runtime.onMessage.addListener((msg: { skDevPopup?: string; texts?: string[] } | undefined, _sender, reply: (r: string) => void) => {
     if (msg?.skDevPopup === 'text') reply(document.body.innerText.replace(/\s*\n\s*/g, ' | '));
+    else if (msg?.skDevPopup === 'size') {
+      const d = document.documentElement;
+      // Anything wider than the popup, or cut off at its foot.
+      const over = [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > d.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'); }).map((el) => el.id || el.className || el.tagName).slice(0, 5);
+      // Descriptions that wrap onto a second line.
+      const wrapped = [...document.querySelectorAll('.sub')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight || '0') * 1.5).map((el) => (el.textContent ?? '').trim().slice(0, 30));
+      // Other texts tried in the Word by word description: how many lines each takes.
+      const desc = document.getElementById('sweep-description');
+      const was = desc?.textContent ?? '';
+      const tried = (msg.texts ?? []).map((t) => {
+        if (!desc) return null;
+        desc.textContent = t;
+        return Math.round(desc.getBoundingClientRect().height / parseFloat(getComputedStyle(desc).lineHeight || '1'));
+      });
+      if (desc) desc.textContent = was;
+      reply(JSON.stringify({ width: d.clientWidth, height: d.scrollHeight, viewport: innerHeight, over, wrapped, tried }));
+    }
     else if (msg?.skDevPopup === 'close') { reply('closing'); setTimeout(() => window.close(), 0); }
     return false;
   });

@@ -74,5 +74,6 @@ export const HELP: Record<string, string> = {
   'closePopup()': 'Closes the popup if it is open.',
   'rawTiming(on?)': "Unison's word times on Spotify's lines kept on Unison's own clock, not moved to fit Spotify's line starts (reloads the page), to hear which is right.",
   'unisonOnly(on?)': "Songs show Unison's own lines and word timing in place of Spotify's (no matching, no clock correction), to judge Unison's timing by itself. Spotify keeps lyrics it already has: fresh() after turning it on.",
+  'popupSize()': 'The open popup\'s width, height and anything overflowing it.',
   'reloadExtension()': 'Reloads the extension (picks up a new devkit build). Open Spotify tabs get the new scripts without a reload.',
 };

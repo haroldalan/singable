@@ -232,6 +232,7 @@ const OPS: Record<string, Op> = {
   },
   /** What the popup shows now (as opened from the toolbar), or null when it isn't open. */
   popupText: () => askPopup('text'),
+  popupSize: (args) => askPopup('size', Array.isArray(args?.texts) ? (args.texts as string[]) : undefined),
   closePopup: async () => (await askPopup('close')) !== null,
   reloadExtension() {
     devLog('dev reloadExtension');
@@ -242,8 +243,8 @@ const OPS: Record<string, Op> = {
 };
 
 /** Asks the open popup (entrypoints/popup, dev builds) for its text, or to close; null when none is open. */
-const askPopup = (what: 'text' | 'close'): Promise<string | null> =>
-  (chrome.runtime.sendMessage({ skDevPopup: what }) as Promise<string | undefined>).then((r) => r ?? null, () => null);
+const askPopup = (what: 'text' | 'close' | 'size', texts?: string[]): Promise<string | null> =>
+  (chrome.runtime.sendMessage({ skDevPopup: what, ...(texts ? { texts } : {}) }) as Promise<string | undefined>).then((r) => r ?? null, () => null);
 
 let lastPress: unknown = null;
 

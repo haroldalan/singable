@@ -65,6 +65,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     toolbarClick: (o: { tabId?: number; delay?: number } = {}) => request('toolbarClick', o),
     toolbarResult: () => request('toolbarResult'),
     popupText: () => request('popupText'),
+    popupSize: (texts?: string[]) => request('popupSize', { texts }),
     closePopup: () => request('closePopup'),
     reloadExtension: () => request('reloadExtension'),
     unisonOnly: (on = true) => request('unisonOnly', on),
