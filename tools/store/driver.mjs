@@ -20,6 +20,9 @@ const browser = await puppeteer.launch({
   headless: false,
   pipe: true,
   defaultViewport: null,
+  // Puppeteer's stand-in keychain can't read cookies a plain Chrome saved with the real one (and
+  // Chrome then drops them): use the real keychain, so the sign-in carries over.
+  ignoreDefaultArgs: ['--use-mock-keychain', '--password-store=basic'],
   args: ['--no-first-run', '--no-default-browser-check', '--window-size=1400,950'],
 });
 

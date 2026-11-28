@@ -131,7 +131,7 @@ const handlers = {
    * milliseconds, saved as JPEGs in `dir` (named by ms since the start). For pop-in and
    * animation checks that DOM reads can't see (e.g. during Spotify's view transitions).
    */
-  async frames({ js, click, clicks, url, ms = 800, dir }) {
+  async frames({ js, click, clicks, url, ms = 800, dir, maxWidth = 1400, quality = 70 }) {
     // url: a new tab, popup-sized, recorded while it loads ("popup": the extension's popup page).
     const page = url ? await browser.newPage() : await spotifyPage();
     if (url) await page.setViewport({ width: 360, height: 600 });
@@ -145,7 +145,7 @@ const handlers = {
       got.push({ at: f.metadata.timestamp * 1000, data: f.data });
       void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 1400, everyNthFrame: 1 });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth, maxHeight: 2000, everyNthFrame: 1 });
     await new Promise((r) => setTimeout(r, 300));
     t0 = Date.now();
     // A real mouse click ({x, y}), e.g. on our controls in their closed shadow root; or page js.

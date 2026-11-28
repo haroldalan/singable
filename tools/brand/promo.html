@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- A 1920 × 1080 card of Singable's promo video (tools/brand/promo.mjs), in a song's own colours.
+     #kind=scene: the headline and a line under it at the top, and a browser window below whose
+     page (1440 × 736 at 240, 276) the scene's recording is laid into.
+     #kind=popup: the headline on the left, the popup (#img) on the right.
+     #kind=title / #kind=end: Singable's name and promise.
+     &h=<headline, *words* lit> &s=<line under it> &base=<the song's colour> &glow=<its light colour> -->
+<meta charset="utf-8"><link rel="stylesheet" href="brand.css">
+<style>
+  :root { --base: #620d2e; --glow: #ffbbcd; }
+  body {
+    background:
+      radial-gradient(900px 600px at 50% 70%, color-mix(in srgb, var(--glow) 30%, transparent), transparent 70%),
+      radial-gradient(800px 500px at 0% 0%, color-mix(in srgb, var(--glow) 14%, transparent), transparent 70%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 70%, #000), color-mix(in srgb, var(--base) 25%, #000));
+  }
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .lit { background: linear-gradient(90deg, #fff 0%, #fff 50%, color-mix(in srgb, var(--glow) 75%, #fff) 100%); -webkit-background-clip: text; color: transparent; }
+  section { display: none; position: absolute; inset: 0; }
+  body[data-kind=scene] #scene, body[data-kind=popup] #popup, body[data-kind=title] #title, body[data-kind=end] #title { display: block; }
+
+  /* A scene: the words at the top, the window below. */
+  #scene .brand { position: absolute; top: 46px; left: 56px; font-size: 26px; gap: 12px; }
+  #scene h1 { position: absolute; top: 52px; left: 0; right: 0; text-align: center; color: #fff; font-size: 66px; font-weight: 850; letter-spacing: -0.035em; line-height: 1.05; }
+  #scene .sub { position: absolute; top: 140px; left: 0; right: 0; text-align: center; font-size: 28px; color: rgba(255,255,255,0.8); }
+  .window { position: absolute; left: 240px; top: 230px; width: 1440px; height: 782px; border-radius: 18px; overflow: hidden;
+    background: var(--base);
+    box-shadow: 0 50px 120px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16), 0 0 160px color-mix(in srgb, var(--glow) 38%, transparent); }
+  .bar { height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; background: #2b2d30; }
+  .dots { display: flex; gap: 7px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+  .url { flex: 1; height: 30px; border-radius: 15px; background: #1e1f22; display: flex; align-items: center; padding: 0 16px; font-size: 15px; color: rgba(255,255,255,0.8); }
+  .btn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 2px rgba(255,255,255,0.4); }
+
+  /* The popup, beside its words. */
+  #popup .brand { position: absolute; top: 46px; left: 56px; font-size: 26px; gap: 12px; }
+  #popup .copy { position: absolute; left: 160px; top: 0; bottom: 0; width: 760px; display: flex; flex-direction: column; justify-content: center; }
+  #popup h1 { color: #fff; font-size: 84px; font-weight: 850; letter-spacing: -0.035em; line-height: 1.02; }
+  #popup .sub { margin-top: 28px; font-size: 32px; line-height: 1.4; color: rgba(255,255,255,0.8); }
+  #popup img { position: absolute; right: 230px; top: 70px; height: 940px; border-radius: 22px;
+    box-shadow: 0 50px 120px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16), 0 0 160px color-mix(in srgb, var(--glow) 38%, transparent); }
+
+  /* The title and the end. */
+  #title { display: none; }
+  #title .inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #title .brand { font-size: 64px; gap: 26px; }
+  #title h1 { margin-top: 44px; color: #fff; font-size: 104px; font-weight: 850; letter-spacing: -0.04em; line-height: 1.02; }
+  #title .sub { margin-top: 34px; font-size: 34px; color: rgba(255,255,255,0.8); }
+  #title .small { margin-top: 18px; font-size: 26px; color: rgba(255,255,255,0.6); }
+</style>
+<section id="scene">
+  <div class="brand"><i class="mark" data-size="44"></i>Singable</div>
+  <h1 class="h"></h1>
+  <div class="sub s"></div>
+  <div class="window">
+    <div class="bar">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="url">open.spotify.com</div>
+      <div class="btn"><i class="mark" data-size="22"></i></div>
+    </div>
+  </div>
+</section>
+<section id="popup">
+  <div class="brand"><i class="mark" data-size="44"></i>Singable</div>
+  <div class="copy"><h1 class="h"></h1><div class="sub s"></div></div>
+  <img id="img" alt="">
+</section>
+<section id="title">
+  <div class="inner">
+    <div class="brand"><i class="mark" data-size="104"></i>Singable</div>
+    <h1 class="h"></h1>
+    <div class="sub s"></div>
+    <div class="small f"></div>
+  </div>
+</section>
+<script src="mark.js"></script>
+<script>
+  const q = new URLSearchParams(location.hash.slice(1));
+  document.body.dataset.kind = q.get('kind') || 'scene';
+  const lit = (t) => (t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*([^*]+)\*/g, '<span class="lit">$1</span>');
+  for (const el of document.querySelectorAll('.h')) el.innerHTML = lit(q.get('h'));
+  for (const el of document.querySelectorAll('.s')) el.innerHTML = lit(q.get('s'));
+  for (const el of document.querySelectorAll('.f')) el.innerHTML = lit(q.get('f'));
+  if (q.get('img')) document.getElementById('img').src = q.get('img');
+  if (q.get('base')) document.documentElement.style.setProperty('--base', q.get('base'));
+  if (q.get('glow')) document.documentElement.style.setProperty('--glow', q.get('glow'));
+</script>
