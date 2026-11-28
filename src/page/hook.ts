@@ -4,6 +4,7 @@
 //  - answer Spotify's 404 for a song without lyrics with lyrics we found elsewhere;
 //  - upgrade unsynced lyrics, and restore the original script of romanized lyrics.
 // It never touches the DOM.
+import { DEVKIT } from '../devkit/protocol';
 import { sungLanguage } from '../shared/sungLanguage';
 import { pairByTime } from '../shared/pairByTime';
 import { TAG, isDown, type Down, type PageConfig, type Up } from './channel';
@@ -299,7 +300,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
       await settled();
       note(`lyrics ${id} ${l.syncType} script=${songScript(l.lines, l.language)} meta=${meta ? 'yes' : 'no'}`);
       // Dev kit: Unison's own lines and timing in place of Spotify's, untouched.
-      if (config.unisonOnly && meta && l.syncType !== 'UNSYNCED') {
+      if (DEVKIT && config.unisonOnly && meta && l.syncType !== 'UNSYNCED') {
         const u = (await call('unisonLyrics', meta, timing.lookupMs)) as FoundLyrics | null;
         note(`unison-only ${id} ${u ? (u.words ? 'word-timed' : u.synced ? 'line-timed' : 'plain') : 'none'}`);
         if (u?.synced) {

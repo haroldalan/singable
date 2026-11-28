@@ -64,6 +64,7 @@ export function startBackground(): void {
     restoreNative: (req) => restoreNative(req),
     wordTiming: (req) => wordTiming(req),
     unisonLyrics: async (meta) => {
+      if (!DEVKIT) return null;
       const u = await unison(meta);
       return u ? { lines: u.lines, synced: u.synced, source: 'Unison', credit: u.credit, ...(u.words ? { words: u.words } : {}) } : null;
     },
