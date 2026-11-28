@@ -14,6 +14,7 @@ Free and open source · Chrome · Edge · Firefox · No account, no tracking · 
 
 [![Chrome users](https://img.shields.io/chrome-web-store/users/bhhkohameknlmcgdfafkjplpjalfedie?style=flat-square&label=Chrome%20users&color=1DB954)](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie)
 [![Chrome rating](https://img.shields.io/chrome-web-store/rating/bhhkohameknlmcgdfafkjplpjalfedie?style=flat-square&color=1DB954)](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews)
+[![Discord](https://img.shields.io/badge/Discord-THA%20Studio-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/58FpWrA7FK)
 [![GitHub release](https://img.shields.io/github/v/release/haroldalan/singable?style=flat-square)](https://github.com/haroldalan/singable/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
