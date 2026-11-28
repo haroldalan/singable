@@ -82,7 +82,7 @@ Romanization and translation then work from the real text, which makes both far 
 
 ### Lyrics for songs Spotify has none for
 
-When Spotify has no lyrics, the extension looks on YouTube Music, Unison and LRCLIB, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
+When Spotify has no lyrics, the extension looks for them elsewhere, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
 
 <p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics in Spotify's lyrics view for a song Spotify has none for, found by Singable" width="800"></p>
 

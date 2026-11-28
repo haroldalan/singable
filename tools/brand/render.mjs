@@ -85,8 +85,8 @@ const SHOTS = [
   // Firefox only (its add-ons site has one set, in English).
   { file: 'screenshot-6-original-script', capture: 'hindi-restored', icons: 'अ,✓,Aa', card: ['chain bhi mera dard bhi', 'चैन भी मेरा दर्द भी'], arrow: 'BACK IN DEVANAGARI',
     en: ['Your songs in|*their own script.*', 'When Spotify shows a Hindi song in English letters, Singable brings the Devanagari back.', 'Hindi, Tamil, Punjabi and more|Checked line by line|Romanized beneath, if you like'] },
-  { file: 'screenshot-7-found-lyrics', capture: 'found', icons: '♪,✦,↺', card: ['Lyrics aren’t available', 'Synced, and credited'], arrow: 'FOUND FOR YOU',
-    en: ['Lyrics Spotify|*doesn’t have.*', 'Found on YouTube Music, Unison and LRCLIB, synced and credited, in Spotify’s own lyrics view.', 'Synced to the song|Credited to whoever shared them|One click back to Spotify’s own'] },
+  { file: 'screenshot-7-found-lyrics', capture: 'found', icons: '♪,✦,↺', card: ['Lyrics aren’t available', 'Found, and synced'], arrow: 'FOUND FOR YOU',
+    en: ['Lyrics Spotify|*doesn’t have.*', 'When Spotify has none, Singable finds them and shows them right in Spotify’s lyrics.', 'Synced to the song|In Spotify’s own lyrics view|One click back to Spotify’s own'] },
 ];
 const ARROW = {
   meaning: { en: 'WHAT IT MEANS', id: 'ARTINYA', es: 'QUÉ SIGNIFICA', pt_BR: 'O QUE SIGNIFICA' },
@@ -126,18 +126,21 @@ const README_SHOTS = [
   ['romanized-korean', 'kpop-hero'], ['all-three-lines', 'kpop-three-en'], ['translated', 'kpop-translated-id'],
   ['other-scripts', 'tamil-en'], ['original-script', 'hindi-restored'], ['found-lyrics', 'found'], ['no-lyrics', 'no-lyrics'],
 ];
-for (const [file, name] of README_SHOTS) {
+// ONLY=<screenshot file name>: that store screenshot alone, in every language and folder it goes to.
+const ONLY = process.env.ONLY;
+for (const [file, name] of ONLY ? [] : README_SHOTS) {
   const info = capture(name);
   const q = new URLSearchParams({ img: `../../.live/brand/${name}.png`, base: info.base, glow: info.glow }).toString().replace(/\+/g, '%20');
   render(`showcase.html#${q}`, 1600, 960, join(ROOT, 'assets', `${file}.jpg`));
 }
 if (process.argv[2] === 'readme') { rmSync(TMP, { recursive: true, force: true }); process.exit(0); }
 for (const [i, shot] of SHOTS.entries()) {
+  if (ONLY && shot.file !== ONLY) continue;
   render(shotPage(shot, 'en'), 1280, 800, join(STORE, 'firefox', `${shot.file}.png`));
   if (i < 5) render(shotPage(shot, 'en'), 1280, 800, join(STORE, 'chrome-and-edge', `${shot.file}.png`));
 }
 for (const locale of ['id', 'es', 'pt_BR']) {
-  for (const shot of SHOTS.slice(0, 5)) render(shotPage(shot, locale), 1280, 800, join(STORE, 'chrome-and-edge', locale, `${shot.file}.png`));
+  for (const shot of SHOTS.slice(0, 5)) if (!ONLY || shot.file === ONLY) render(shotPage(shot, locale), 1280, 800, join(STORE, 'chrome-and-edge', locale, `${shot.file}.png`));
 }
-wide();
+if (!ONLY) wide();
 rmSync(TMP, { recursive: true, force: true });
