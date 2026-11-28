@@ -212,7 +212,7 @@ footer .made { flex-basis: 100%; }
 
 /* The popup is at most 600 px tall: tighter spacing keeps it whole. */
 .hint-line { margin: 3px 0 0; }
-footer { padding-top: 4px; }
+footer { padding-top: 2px; }
 
 /* A keyboard user sees where they are: these are plain text buttons and links. */
 button.link:focus-visible, .links button:focus-visible, .song button:focus-visible, .confirm button:focus-visible,
