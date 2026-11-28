@@ -15,7 +15,7 @@ Key facts:
 ## Install
 
 - [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie): Chrome, Brave, Opera, Vivaldi and other Chromium browsers
-- [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/): Firefox 142 or later
+- [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/singable/): Firefox 142 or later
 - [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom)
 
 ## Docs

@@ -9,7 +9,7 @@
 Free and open source · Chrome · Edge · Firefox · No account, no tracking · Formerly Spotify Karaoke
 
 <a href="https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie"><img src="https://developer.chrome.com/static/docs/webstore/branding/image/iNEddTyWiMfLSwFD6qGq.png" alt="Get Singable on the Chrome Web Store" height="52"/></a>
-<a href="https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/"><img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="Get Singable on Firefox Add-ons" height="52"/></a>
+<a href="https://addons.mozilla.org/en-US/firefox/addon/singable/"><img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="Get Singable on Firefox Add-ons" height="52"/></a>
 <a href="https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom"><img src="https://github.com/user-attachments/assets/9fcd04a5-3d1c-43d2-9253-d3e2b9510030" alt="Get Singable on Microsoft Edge Add-ons" height="52"/></a>
 
 [![Chrome users](https://img.shields.io/chrome-web-store/users/bhhkohameknlmcgdfafkjplpjalfedie?style=flat-square&label=Chrome%20users&color=1DB954)](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie)
@@ -105,7 +105,7 @@ If no lyrics exist anywhere, the lyrics view says so, with **Search again** and 
 | Browser | Get it |
 | :--- | :--- |
 | **Chrome**, Brave, Opera, Vivaldi | [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie) |
-| **Firefox** 142+ | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/) |
+| **Firefox** 142+ | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/singable/) |
 | **Microsoft Edge** | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom) |
 
 Then open [open.spotify.com](https://open.spotify.com), play a song and click Spotify's **Lyrics** button (the microphone in the player bar). Spotify tabs that are already open pick the extension up on their own.
@@ -205,6 +205,6 @@ How it works: [ARCHITECTURE.md](ARCHITECTURE.md) — the short version is that S
 
 ## Support
 
-Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose) or [ping me on Discord](https://discord.com/users/370486976643727360). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/spotify-karaoke/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
+Found a bug or have an idea? [Open an issue](https://github.com/haroldalan/singable/issues/new/choose) or [ping me on Discord](https://discord.com/users/370486976643727360). If Singable helps you sing along, a ⭐ on GitHub or a review on the [Chrome Web Store](https://chromewebstore.google.com/detail/spotify-karaoke/bhhkohameknlmcgdfafkjplpjalfedie/reviews), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/singable/reviews) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/spotify-karaoke-romaniz/gpaojfekocbgcofcbbcinfpnbagjakom/reviews) goes a long way — or [buy me a coffee](https://ko-fi.com/haroldalan).
 
 <p align="center"><sub>Made by Harold Alan · MIT licence</sub></p>
