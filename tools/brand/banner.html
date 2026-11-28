@@ -1,34 +1,53 @@
 <!doctype html>
 <!-- The wide image: README banner (1400 × 560 at 2x), store marquee (1400 × 560),
-     GitHub social preview (1280 × 640). The card on the right is a mock of Spotify's lyrics with
-     Singable: made-up lines, never a song's. -->
+     GitHub social preview (1280 × 640). In the colours Spotify gives a K-pop song's lyrics (a deep
+     magenta, the coming lines pink), like the store screenshots. The card on the right is a mock
+     of Spotify's lyrics with Singable, the first line half sung: made-up lines, never a song's. -->
 <meta charset="utf-8"><link rel="stylesheet" href="brand.css">
 <style>
-  body { display: flex; align-items: center; justify-content: space-between; padding: 0 72px; gap: 56px; }
-  .left { flex: 1 1 560px; max-width: 600px; }
+  :root { --base: #620d2e; --glow: #ffbbcd; }
+  body { display: flex; align-items: center; justify-content: space-between; padding: 0 72px; gap: 56px;
+    background:
+      radial-gradient(520px 420px at 78% 50%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%),
+      radial-gradient(520px 380px at 0% 100%, color-mix(in srgb, var(--glow) 16%, transparent), transparent 70%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 70%, #000), color-mix(in srgb, var(--base) 25%, #000)); }
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .left { flex: 1 1 560px; max-width: 610px; position: relative; z-index: 1; }
   .brand { font-size: 40px; }
-  h1 { margin-top: 26px; font-size: 64px; font-weight: 800; line-height: 1.04; letter-spacing: -0.025em; }
-  p { margin-top: 20px; font-size: 22px; line-height: 1.45; color: var(--soft); }
+  h1 { margin-top: 26px; font-size: 66px; font-weight: 850; line-height: 1.02; letter-spacing: -0.035em; color: #fff; }
+  h1 .lit { white-space: nowrap; background: linear-gradient(90deg, #fff 0 55%, color-mix(in srgb, var(--glow) 70%, #fff) 100%); -webkit-background-clip: text; color: transparent; }
+  p { margin-top: 20px; font-size: 22px; line-height: 1.45; color: rgba(255,255,255,0.78); }
   .chips { margin-top: 26px; font-size: 18px; }
-  .card { flex: 0 1 600px; min-width: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 28px; padding: 34px 40px 40px; box-shadow: 0 30px 90px rgba(0,0,0,0.5); }
-  .pill { display: inline-flex; background: var(--field); border-radius: 999px; padding: 6px; gap: 4px; font-weight: 700; font-size: 17px; color: var(--soft); }
+  .chips span { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); color: #fff; }
+  .card { position: relative; z-index: 1; flex: 0 1 600px; min-width: 0; border-radius: 28px; padding: 34px 40px 40px;
+    background: color-mix(in srgb, var(--base) 92%, #fff 0%); transform: perspective(1600px) rotateY(-10deg) rotateX(3deg);
+    box-shadow: 0 40px 100px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16), 0 0 140px color-mix(in srgb, var(--glow) 40%, transparent); }
+  .pill { display: inline-flex; background: rgba(0,0,0,0.25); border-radius: 999px; padding: 6px; gap: 4px; font-weight: 700; font-size: 17px; color: rgba(255,255,255,0.7); }
   .pill span { padding: 9px 20px; border-radius: 999px; }
-  .pill .on { background: var(--white); color: var(--ground); }
-  .main { margin-top: 30px; font-size: 38px; white-space: nowrap; font-weight: 800; letter-spacing: -0.02em; }
-  .orig { margin-top: 8px; font-size: 28px; font-weight: 600; color: var(--soft); }
-    .next { margin-top: 34px; opacity: 0.5; }
-  .next .main { margin-top: 0; font-size: 36px; }
+  .pill .on { background: #fff; color: var(--base); }
+  .main { margin-top: 30px; font-size: 40px; white-space: nowrap; font-weight: 800; letter-spacing: -0.02em; color: var(--glow); }
+  /* The line being sung, half filled in: white up to here, the rest the coming lines' pink, dimmed. */
+  .sung { display: inline-block; background: linear-gradient(90deg, #fff 0 52%, color-mix(in srgb, var(--glow) 60%, transparent) 60% 100%); -webkit-background-clip: text; color: transparent; }
+  .orig { margin-top: 8px; font-size: 28px; font-weight: 600; color: color-mix(in srgb, var(--glow) 85%, #fff); }
+  .orig .sung, .orig.sung { margin-top: 0; background: linear-gradient(90deg, #fff 0 46%, color-mix(in srgb, var(--glow) 55%, transparent) 54% 100%); -webkit-background-clip: text; color: transparent; }
+  .next { margin-top: 34px; }
+  .next .main { margin-top: 0; font-size: 38px; }
+  .spark { position: absolute; width: 18px; height: 18px; background: #fff; filter: drop-shadow(0 0 8px var(--glow));
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
 </style>
 <div class="left">
   <div class="brand"><i class="mark" data-size="64"></i>Singable</div>
-  <h1>Sing along to <span class="accent">K-pop</span> on Spotify.</h1>
-  <p>Every line romanized, in its own script and in your language, inside Spotify’s own lyrics.</p>
+  <h1>Sing along to <span class="lit">K-pop</span> on Spotify.</h1>
+  <p>Every line romanized, in its own script and in your language, word by word, inside Spotify’s own lyrics.</p>
   <div class="chips"><span>한국어</span><span>日本語</span><span>中文</span><span>ไทย</span><span>हिन्दी</span><span>தமிழ்</span></div>
 </div>
 <div class="card">
   <div class="pill"><span>Original</span><span class="on">Romanized</span><span>Translated</span></div>
-  <div class="main">neoreul saranghae</div>
-  <div class="orig">너를 사랑해</div>
+  <div class="main"><span class="sung">neoreul saranghae</span></div>
+  <div class="orig"><span class="orig sung">너를 사랑해</span></div>
   <div class="next"><div class="main">gachi noraehaja</div><div class="orig">같이 노래하자</div></div>
+  <i class="spark" style="right: 40px; top: -10px"></i>
+  <i class="spark" style="right: 70px; top: 22px; transform: scale(0.5)"></i>
 </div>
 <script src="mark.js"></script>

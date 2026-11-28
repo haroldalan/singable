@@ -20,7 +20,7 @@ Free and open source · Chrome · Edge · Firefox · No account, no tracking · 
 </div>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Switching a K-pop song's lyrics between Romanized, Translated and Original in Spotify's lyrics view" width="900">
+  <img src="assets/demo.gif" alt="BLACKPINK's How You Like That in Spotify's lyrics view: each line fills in word by word as it's sung, romanized with the Hangul beneath, then in English, then in Hangul, switched from the bar at the top" width="900">
 </p>
 
 You know the chorus by sound, not by letter. Singable shows every line of a K-pop or J-pop song in letters you can sing, with the Hangul or Japanese beneath it, inside Spotify's own lyrics view and in time with the song. One switch adds the meaning in your own language: Han/Rom/Eng, like a lyric video, without one open in another tab. It does the same for Chinese, Thai, Hindi, Tamil and every other script it knows.
@@ -42,9 +42,9 @@ You know the chorus by sound, not by letter. Singable shows every line of a K-po
 
 ### Romanized the way it's sung
 
-Pick **Romanized** and every line turns into Latin letters you can sing, with the original right below it. Spotify keeps highlighting and scrolling the lyrics as usual — the extension only changes the text.
+Pick **Romanized** and every line turns into Latin letters you can sing, with the original right below it, in Spotify's own lyrics view, scrolling with the song as it always does.
 
-<p align="center"><img src="assets/romanized-korean.jpg" alt="Spotify lyrics of a Korean song romanized, with the Hangul beneath each line" width="800"></p>
+<p align="center"><img src="assets/romanized-korean.jpg" alt="How You Like That in Spotify's lyrics view, romanized with the Hangul beneath each line, the line being sung half filled in" width="800"></p>
 
 Korean is spelled as it's pronounced, the way fans write it: *gachi*, not *gati*; *joahae*, not *johahae*. Japanese is read word by word (は "wa", を "o"). English lines stay as they are.
 
@@ -52,29 +52,31 @@ Korean is spelled as it's pronounced, the way fans write it: *gachi*, not *gati*
 
 Turn on **All three lines** in the popup and every line shows its romanization, the original and the translation together, the way lyric videos lay them out.
 
-<p align="center"><img src="assets/all-three-lines.jpg" alt="Spotify lyrics of a Korean song showing each line romanized, in Hangul, and translated" width="800"></p>
+<p align="center"><img src="assets/all-three-lines.jpg" alt="EXO's Tempo with all three lines: each line romanized, in Hangul and in English" width="800"></p>
 
 ### Never lose your place in a fast verse
 
 On songs fans have timed word by word, the line fills in as it's sung: the romanization, the Hangul and the translation together, right on the beat. The timing comes from [Unison](https://unison.betterlyrics.org/), where fans time songs word by word, and whoever timed the song is credited under the lyrics. Songs nobody has timed yet keep Spotify's line-by-line highlight. **Word by word** in the popup turns it off.
 
+<p align="center"><img src="assets/word-by-word.gif" alt="EXO's Tempo with all three lines: the romanized line, the Hangul and the English translation fill in together as each line is sung" width="800"></p>
+
 ### In your language, not only English
 
 Pick **Translated** and each line is translated into your language — Indonesian, Spanish, Portuguese, Filipino or any of over 130 — with the original below it. One request per song, so it's quick and stays quick. In 20 languages, among them English, Spanish, Portuguese, Indonesian, Japanese and Hindi, an AI translation then takes over: more natural, and shared, so a song someone has already played is instant.
 
-<p align="center"><img src="assets/translated.jpg" alt="Spotify lyrics of a Korean song translated into Indonesian, with the Hangul beneath each line" width="800"></p>
+<p align="center"><img src="assets/translated.jpg" alt="TWICE's SIGNAL translated into Indonesian, with the Hangul beneath each line" width="800"></p>
 
 ### Every other script too
 
 Chinese pinyin, Thai, Hindi, Tamil, Telugu, Malayalam, Kannada, Punjabi and the other Indian scripts, Cyrillic, Arabic, Hebrew and more. Indian languages are spelled the way listeners write lyrics: *mera dil tera hai*, *kuchh to hai*, *sajjna*.
 
-<p align="center"><img src="assets/other-scripts.jpg" alt="Spotify lyrics of a Tamil song showing each line romanized, in Tamil script, and translated into English" width="800"></p>
+<p align="center"><img src="assets/other-scripts.jpg" alt="A Tamil song, Senjudare, with each line romanized, in Tamil script and translated into English" width="800"></p>
 
 ### The original script, restored
 
 Spotify often shows songs in Hindi, Tamil, Punjabi and other languages in Latin letters, even though they're written in their own script. Singable finds the lyrics in the song's own script on YouTube Music or LRCLIB and Spotify shows those instead — checked line by line to be the same song.
 
-<p align="center"><img src="assets/original-script.jpg" alt="A Hindi song's lyrics in Spotify restored to Devanagari" width="800"></p>
+<p align="center"><img src="assets/original-script.jpg" alt="Arijit Singh's Tum Hi Ho in Spotify's lyrics view, restored to Devanagari" width="800"></p>
 
 Romanization and translation then work from the real text, which makes both far better.
 
@@ -82,11 +84,11 @@ Romanization and translation then work from the real text, which makes both far 
 
 When Spotify has no lyrics, the extension looks on YouTube Music, [Unison](https://unison.betterlyrics.org/) (Better Lyrics' community-synced lyrics, credited under the lyrics with the person who submitted them) and LRCLIB, and Spotify shows what it finds in its own lyrics view, synced and credited. When Spotify only has unsynced lyrics, a synced copy takes their place.
 
-<p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics from LRCLIB in Spotify's lyrics view for a song Spotify has no lyrics for, credited Lyrics provided by LRCLIB · Singable" width="800"></p>
+<p align="center"><img src="assets/found-lyrics.jpg" alt="Synced lyrics in Spotify's lyrics view for a song Spotify has none for, found by Singable" width="800"></p>
 
 If no lyrics exist anywhere, the lyrics view says so, with **Search again** and **Add lyrics to LRCLIB** — share them once and everyone gets them.
 
-<p align="center"><img src="assets/no-lyrics.jpg" alt="Spotify's lyrics view for a song with no lyrics anywhere, offering Search again and Add lyrics to LRCLIB" width="800"></p>
+<p align="center"><img src="assets/no-lyrics.jpg" alt="Spotify's lyrics view for a song with no lyrics anywhere: Hmm. We don't know the lyrics for this one, with Search again and Add the lyrics to LRCLIB" width="800"></p>
 
 ### And more
 
@@ -119,7 +121,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 
 ## How to use it
 
-<img src="assets/popup.png" alt="The Singable popup in a song's colours: main line, translation language, AI translations, Two lines, All three lines, Show the switcher, the song playing, and storage" width="300" align="right">
+<img src="assets/popup.png" alt="The Singable popup in a song's colours: main line, translation language, AI translations, Two lines, All three lines, Show the switcher, Word by word, the song playing, storage, and Star on GitHub" width="300" align="right">
 
 - **The switcher** at the top of Spotify's lyrics: `Original` · `Romanized` · `Translated`. For a Latin-script song it offers Original and Translated; for a song already in your language it stays out of the way.
 - **Keys** with the lyrics open: `O`, `R`, `T`. From anywhere in the browser: `Alt+Shift+O`, `Alt+Shift+R`, `Alt+Shift+T` (change them on your browser's shortcuts page).

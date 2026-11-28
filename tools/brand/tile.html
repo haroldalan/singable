@@ -1,13 +1,20 @@
 <!doctype html>
-<!-- The Chrome Web Store's small tile, 440 × 280. -->
+<!-- The Chrome Web Store's small tile, 440 × 280 (what search results show): the banner's colours,
+     the promise, and one made-up line half sung, as Singable shows it. -->
 <meta charset="utf-8"><link rel="stylesheet" href="brand.css">
 <style>
-  body { display: flex; flex-direction: column; justify-content: center; padding: 0 40px; }
-  .brand { font-size: 34px; }
-  p { margin-top: 18px; font-size: 26px; font-weight: 800; color: var(--quiet); letter-spacing: -0.02em; line-height: 1.15; }
-  small { display: block; margin-top: 10px; font-size: 15px; color: var(--soft); }
+  :root { --base: #620d2e; --glow: #ffbbcd; }
+  body { display: flex; flex-direction: column; justify-content: center; padding: 0 34px;
+    background:
+      radial-gradient(260px 200px at 85% 85%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 75%, #000), color-mix(in srgb, var(--base) 30%, #000)); }
+  .brand { font-size: 28px; gap: 12px; }
+  p { margin-top: 16px; font-size: 27px; font-weight: 850; color: #fff; letter-spacing: -0.03em; line-height: 1.1; }
+  .line { margin-top: 16px; display: inline-block; font-size: 21px; font-weight: 800; letter-spacing: -0.01em;
+    background: linear-gradient(90deg, #fff 0 50%, color-mix(in srgb, var(--glow) 65%, transparent) 58% 100%); -webkit-background-clip: text; color: transparent; }
+  small { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--glow) 80%, #fff); }
 </style>
-<div class="brand"><i class="mark" data-size="56"></i>Singable</div>
-<p>Sing along to <span class="accent">K-pop</span></p>
-<small>Romanized lyrics, inside Spotify</small>
+<div class="brand"><i class="mark" data-size="46"></i>Singable</div>
+<p>Sing along to K-pop<br>on Spotify</p>
+<div><span class="line">neoreul saranghae</span><small>너를 사랑해</small></div>
 <script src="mark.js"></script>

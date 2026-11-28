@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- A 1280 × 800 store screenshot in the song's own colours: the headline and what a fan gets on
+     the left; on the right a real capture of Singable on Spotify, in a browser window turned
+     towards the reader, and a card turning the line's original script into the words sung.
+     #img=<capture> &h=<headline, | breaks a line, *words* lit> &s=<subline> &chips=<a|b|c>
+     &from=<original> &to=<as sung> &arrow=<what the card's arrow says> &foot=<a line at the foot, *bold*>
+     &base=<the song's colour> &glow=<its light colour> &icons=<the chips' icons> -->
+<meta charset="utf-8"><link rel="stylesheet" href="brand.css">
+<style>
+  :root { --base: #640f2f; --glow: #ff8fb8; }
+  body {
+    background:
+      radial-gradient(700px 520px at 78% 38%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%),
+      radial-gradient(620px 460px at 8% 100%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%),
+      radial-gradient(900px 700px at 25% 15%, color-mix(in srgb, var(--base) 75%, #000), transparent 75%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 60%, #000), color-mix(in srgb, var(--base) 22%, #000));
+  }
+  /* A soft grain, so the gradients don't band. */
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .brand { position: absolute; top: 40px; left: 64px; font-size: 24px; gap: 12px; z-index: 3; }
+  .copy { position: absolute; left: 64px; top: 150px; width: 470px; z-index: 3; }
+  h1 { color: #fff; font-size: 66px; font-weight: 850; letter-spacing: -0.035em; line-height: 1.02; }
+  h1 .lit { background: linear-gradient(90deg, #fff 0%, #fff 55%, color-mix(in srgb, var(--glow) 70%, #fff) 100%); -webkit-background-clip: text; color: transparent; }
+  .sub { margin-top: 22px; font-size: 22px; line-height: 1.42; color: rgba(255,255,255,0.78); }
+  .chips { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+  .chips span { display: inline-flex; align-items: center; gap: 12px; width: fit-content; padding: 10px 18px 10px 12px;
+    border-radius: 999px; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14);
+    backdrop-filter: blur(6px); font-size: 19px; font-weight: 600; color: #fff; }
+  .chips i { min-width: 26px; padding: 0 4px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px;
+    background: color-mix(in srgb, var(--glow) 85%, #fff); color: color-mix(in srgb, var(--base) 80%, #000); font-weight: 800; }
+
+  /* The window, turned towards the reader, bleeding off the right edge. */
+  .stage { position: absolute; left: 585px; top: 104px; width: 840px; perspective: 1800px; z-index: 1; }
+  .window { width: 840px; border-radius: 18px; overflow: hidden; background: #1c1c1e;
+    transform: rotateY(-13deg) rotateX(4deg) rotateZ(0.5deg); transform-origin: 0% 50%;
+    box-shadow: 0 50px 120px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.18), 0 0 160px color-mix(in srgb, var(--glow) 45%, transparent); }
+  .bar { height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; background: #2b2d30; }
+  .dots { display: flex; gap: 7px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+  .url { flex: 1; height: 30px; border-radius: 15px; background: #1e1f22; display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 14px; color: rgba(255,255,255,0.8); }
+  .btn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 2px rgba(255,255,255,0.4), 0 0 18px color-mix(in srgb, var(--glow) 60%, transparent); }
+  .window img { display: block; width: 100%; }
+
+  /* The magic, in one card: the line as Spotify has it, and as it's sung. */
+  .turn { position: absolute; left: 500px; top: 628px; z-index: 4; padding: 18px 22px 18px 20px; border-radius: 20px;
+    background: rgba(20, 8, 14, 0.55); backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.16); transform: rotate(-2deg); }
+  .turn .from { font-size: 24px; color: rgba(255,255,255,0.62); font-weight: 600; }
+  .turn .arrow { margin: 6px 0 4px 4px; color: color-mix(in srgb, var(--glow) 80%, #fff); font-size: 18px; font-weight: 800; letter-spacing: 0.06em; }
+  .turn { max-width: 470px; }
+  .turn .to { font-size: 34px; line-height: 1.12; font-weight: 850; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #fff 0 58%, color-mix(in srgb, var(--glow) 55%, #fff) 58% 100%); -webkit-background-clip: text; color: transparent; }
+  .foot { position: absolute; left: 64px; bottom: 44px; z-index: 3; font-size: 17px; color: rgba(255,255,255,0.6); letter-spacing: 0.01em; }
+  .foot b { color: rgba(255,255,255,0.9); font-weight: 700; }
+  .spark { position: absolute; z-index: 5; width: 18px; height: 18px; background: #fff; filter: drop-shadow(0 0 8px var(--glow));
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+</style>
+<div class="brand"><i class="mark" data-size="38"></i>Singable</div>
+<div class="copy">
+  <h1 id="h"></h1>
+  <p class="sub" id="s"></p>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="stage">
+  <div class="window">
+    <div class="bar">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="url"><svg width="11" height="13" viewBox="0 0 12 14"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="#fff" opacity=".7"/><path d="M3.5 6V4.2a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></svg>open.spotify.com</div>
+      <div class="btn" title="Singable"><i class="mark" data-size="22"></i></div>
+    </div>
+    <img id="img" alt="">
+  </div>
+</div>
+<div class="turn" id="turn"><div class="from" id="from"></div><div class="arrow" id="arrow"></div><div class="to" id="to"></div></div>
+<i class="spark" style="left: 796px; top: 616px; transform: scale(0.8)"></i>
+<i class="spark" style="left: 822px; top: 648px; transform: scale(0.45)"></i>
+<i class="spark" style="left: 1226px; top: 76px; transform: scale(0.6)"></i>
+<div class="foot" id="foot"></div>
+<script src="mark.js"></script>
+<script>
+  const q = new URLSearchParams(location.hash.slice(1));
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  document.getElementById('h').innerHTML = esc(q.get('h') ?? '').split('|').join('<br>').replace(/\*(.+?)\*/g, '<span class="lit">$1</span>');
+  document.getElementById('s').textContent = q.get('s') ?? '';
+  document.getElementById('img').src = q.get('img') ?? '';
+  for (const [i, c] of (q.get('chips') ?? '').split('|').filter(Boolean).entries()) {
+    const span = document.createElement('span');
+    span.innerHTML = `<i>${(q.get('icons') ?? 'Aa,가,♪').split(',')[i] ?? '✦'}</i>${esc(c)}`;
+    document.getElementById('chips').append(span);
+  }
+  if (q.get('from')) {
+    document.getElementById('from').textContent = q.get('from');
+    document.getElementById('to').textContent = q.get('to');
+    document.getElementById('arrow').textContent = '↓ ' + (q.get('arrow') ?? 'AS IT’S SUNG');
+    // A card that wraps rises, so it never touches the foot of the image.
+    const card = document.getElementById('turn');
+    card.style.top = Math.min(628, 770 - card.offsetHeight) + 'px';
+  }
+  else document.getElementById('turn').remove();
+  document.getElementById('foot').innerHTML = esc(q.get('foot') ?? '').replace(/\*(.+?)\*/g, '<b>$1</b>');
+  // A long headline (another language) shrinks to at most three lines.
+  const h1 = document.getElementById('h');
+  for (let size = 66; h1.getBoundingClientRect().height > 3 * size * 1.05 && size > 40; size -= 2) h1.style.fontSize = size - 2 + 'px';
+  if (q.get('base')) document.documentElement.style.setProperty('--base', q.get('base'));
+  if (q.get('glow')) document.documentElement.style.setProperty('--glow', q.get('glow'));
+</script>

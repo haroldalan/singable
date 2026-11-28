@@ -330,9 +330,10 @@ const handlers = {
    * layouts the laptop screen is too small for (Spotify shows its mini player button only in
    * a wide window). No size: the real window again.
    */
-  async viewport({ width, height = 1100 } = {}) {
+  /** {width, height, scale}: the page's size (scale: device pixels per px, 2 for sharp captures); no width: back to the window's. */
+  async viewport({ width, height = 1100, scale = 1 } = {}) {
     const page = await spotifyPage();
-    await page.setViewport(width ? { width, height } : null);
+    await page.setViewport(width ? { width, height, deviceScaleFactor: scale } : null);
     return page.evaluate('[innerWidth, innerHeight]');
   },
   /** The tabs open, in order, and which is in front (as the page itself sees it). */

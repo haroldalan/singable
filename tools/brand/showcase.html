@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- A README picture: one real capture of Singable on Spotify in a browser window, turned a
+     little towards the reader, on its song's colours, with no words (the README says them).
+     #img=<capture> &base=<the song's colour> &glow=<its light colour> -->
+<meta charset="utf-8"><link rel="stylesheet" href="brand.css">
+<style>
+  :root { --base: #640f2f; --glow: #ff8fb8; }
+  body {
+    display: grid; place-items: center;
+    background:
+      radial-gradient(60% 70% at 50% 45%, color-mix(in srgb, var(--glow) 30%, transparent), transparent 70%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 70%, #000), color-mix(in srgb, var(--base) 25%, #000));
+  }
+  .stage { perspective: 2200px; }
+  .window { width: 1380px; border-radius: 18px; overflow: hidden; background: #1c1c1e;
+    transform: rotateX(6deg) rotateY(-4deg); transform-origin: 50% 60%;
+    box-shadow: 0 50px 120px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16), 0 0 140px color-mix(in srgb, var(--glow) 40%, transparent); }
+  .bar { height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; background: #2b2d30; }
+  .dots { display: flex; gap: 7px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+  .url { flex: 1; height: 30px; border-radius: 15px; background: #1e1f22; display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 14px; color: rgba(255,255,255,0.8); }
+  .btn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 2px rgba(255,255,255,0.4); }
+  .window img { display: block; width: 100%; }
+</style>
+<div class="stage">
+  <div class="window">
+    <div class="bar">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="url">open.spotify.com</div>
+      <div class="btn" title="Singable"><i class="mark" data-size="22"></i></div>
+    </div>
+    <img id="img" alt="">
+  </div>
+</div>
+<script src="mark.js"></script>
+<script>
+  const q = new URLSearchParams(location.hash.slice(1));
+  document.getElementById('img').src = q.get('img') ?? '';
+  if (q.get('base')) document.documentElement.style.setProperty('--base', q.get('base'));
+  if (q.get('glow')) document.documentElement.style.setProperty('--glow', q.get('glow'));
+</script>

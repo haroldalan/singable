@@ -268,45 +268,47 @@ In `../store-assets-singable/` (beside this repository): `chrome-and-edge/` (128
 screenshots, of which the Chrome Web Store takes five; `marquee-1400x560.png`,
 `small-tile-440x280.png`), `chrome-and-edge/id/`, `es/` and `pt_BR/` (the localized sets, below),
 `firefox/` (seven screenshots) and `github-social-preview.png`. Earlier images are in each folder's
-`previous/` (the set before the user test of 2026-11-27 in `previous/2026-11-23/`). Upload the
-screenshots in this order, replacing the old ones:
+`previous/` (the grey set of 2026-11-27 in `previous/2026-11-29/`). Upload the screenshots in this
+order, replacing the old ones:
 
-1. **"Sing K-pop the way it sounds."** A Korean song romanized, Hangul beneath, in a browser window
-   at open.spotify.com with Singable's button in the toolbar (a tester couldn't picture where the
-   extension lives). What a new install shows; the one most people see.
-   (`screenshot-1-korean-romanized.png`)
-2. **"Han/Rom/Eng, one switch away."** The same song with all three lines.
+1. **"Sing every word."** How You Like That (BLACKPINK), romanized with the Hangul beneath, the
+   line being sung half filled in; a card turns 바닥을 뚫고 into "badageul ttulko". What a new
+   install shows. (`screenshot-1-korean-romanized.png`)
+2. **"Han/Rom/Eng, one switch away."** Tempo (EXO) with all three lines.
    (`screenshot-2-kpop-three-lines.png`)
-3. **"In your language, not only English."** The same song translated into Indonesian.
+3. **"In your language."** SIGNAL (TWICE) translated into Indonesian, the Hangul beneath.
    (`screenshot-3-your-language.png`)
-4. **"J-pop and anime, as they're sung."** A Japanese song romanized; "は as "wa", not "ha"".
+4. **"J-pop and anime, as they're sung."** アイドル (YOASOBI) romanized.
    (`screenshot-4-jpop.png`)
-5. **"Tamil, Hindi and every other script."** A Tamil song with all three lines.
+5. **"Tamil, Hindi and every script."** Senjudare (Sai Abhyankkar) with all three lines.
    (`screenshot-5-every-script.png`)
-6. **"Your songs in their own script."** A Hindi song restored to Devanagari (Firefox only;
-   `screenshot-6-original-script.png`).
-7. **"Lyrics Spotify doesn't have."** Lyrics found on LRCLIB (Firefox only;
+6. **"Your songs in their own script."** Tum Hi Ho (Arijit Singh) restored to Devanagari
+   (Firefox only; `screenshot-6-original-script.png`).
+7. **"Lyrics Spotify doesn't have."** New Kids (Bear Ghost), found and synced (Firefox only;
    `screenshot-7-found-lyrics.png`).
+
+Each is a real capture of Singable on Spotify, staged in that song's own colours (the ones
+Spotify gives its lyrics view): the capture in a browser window turned towards the reader, the
+promise and three things a fan gets on the left, and a card turning the lit line's original into
+what Singable shows. The songs are chosen for colours that differ from one image to the next
+(magenta, red, navy, purple, amber, teal, orange).
 
 **Localized screenshots** (Chrome Web Store only; Firefox's add-ons site has one set). In the
 dashboard's Store listing, pick the language at the top (Indonesian, Spanish, Portuguese
 (Brazil)), then drop that folder's five files, in the same order, into **Localized screenshots**.
-Visitors in that language see them before the global ones (the store's documented order:
-localized video, localized screenshots, global video, global screenshots), so each set is a full
-five with the hook first, not only the two that differ. Each has the captions in its language,
-and its translation lines in that language: screenshots 2, 3 and 5 (Indonesian keeps the global
-3, which is already in Indonesian). Indonesian says "Han/Rom/Indo" (the phrase that told the
-Indonesian tester it was for her); Spanish and Portuguese say "the three lines", as their
-descriptions do, since "Han/Rom/PT" read as jargon. Captions written by Claude, not checked by
-native speakers.
+Visitors in that language see them before the global ones, so each set is a full five with the
+hook first. Each has the words in its language, and its translation lines in that language
+(screenshots 2, 3 and 5). Words written by Claude, not checked by native speakers.
 
-They are captures of the real extension on Spotify (tools/live), cropped to the lyrics (kept in
-`.live/brand/`) and placed on the templates in `tools/brand/`. The templates are plain pages:
-headless Chrome renders them (`--headless=new --screenshot=… --window-size=1280,800` on
-`tools/brand/screenshot.html#h=…&s=…&img=…`), as does the harness's `ctl shotTab`. The banner, marquee and social preview are `tools/brand/banner.html`
-(made-up lines, never a song's), the tile `tools/brand/tile.html`, the icon `tools/brand/icon.mjs`.
-`node tools/brand/render.mjs` renders all of them (captions included) with the mark from
-`src/shared/mark.ts`.
+How they're made: `node tools/brand/capture.mjs` takes each capture in the live harness (a song
+in a given view, paused partway through a line, the lyrics view only: never the player bar or the
+page's top bar, which show the account's picture and the cover) into `.live/brand/`, with the
+song's colours and the lit line's texts beside it. `node tools/brand/render.mjs` places them on
+`tools/brand/hero.html` with headless Chrome, in four languages, and renders the banner, the
+marquee and social preview (`banner.html`, made-up lines, never a song's), the tile
+(`tile.html`) and the README's pictures (`showcase.html`; `render.mjs readme` for those alone).
+The README's GIFs come from `tools/brand/gif.mjs` (a recording of the harness, cropped to the
+lyrics view, made with ffmpeg).
 
 ## Claims to keep out
 
