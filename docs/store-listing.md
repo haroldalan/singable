@@ -48,8 +48,8 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Chinese pinyin, Thai, Russian, Arabic and more as well.
 >
 > AND MORE
-> • Word by word: on songs with word timing (from Unison), the line being sung fills in as it's
->   sung, in time with the music.
+> • Word by word: on songs fans have timed (on Unison), each line fills in as it's sung, so you
+>   never lose your place in a fast verse.
 > • Lyrics for songs that have none (from YouTube Music, Unison and LRCLIB), synced and credited.
 > • Not this song's lyrics? One click sends a song back to the player's own, with Undo.
 > • The player stays as it is: its scrolling, click-to-seek and colours.
@@ -126,7 +126,8 @@ not checked by native speakers.
 > Klik ikon Singable di pojok kanan atas browser, lalu nyalakan "Tiga baris sekaligus":
 > romanisasi, lirik asli, dan terjemahan di setiap baris. Atau satu per satu, lewat tombol mode
 > (Asli/Romanisasi/Terjemahan) di atas lirik, atau tekan O (Asli), R, atau T di keyboard. Di lagu
-> yang punya sinkronisasi per kata, baris yang sedang dinyanyikan terisi kata demi kata.
+> yang sudah disinkronkan per kata oleh penggemar, baris terisi kata demi kata saat dinyanyikan,
+> jadi kamu nggak ketinggalan di bagian rap yang cepat.
 >
 > DALAM BAHASAMU, BUKAN HANYA INGGRIS
 > Tiap baris diterjemahkan Google Terjemahan ke bahasa Indonesia atau lebih dari 130 bahasa lain.
@@ -175,8 +176,8 @@ not checked by native speakers.
 > LAS TRES LÍNEAS, CON UN CLIC
 > Haz clic en el icono de Singable en la barra del navegador y activa "Las tres líneas":
 > romanizada, original y traducida en cada línea. O una por una, con el selector sobre la letra o
-> las teclas O, R y T. En las canciones con sincronización por palabras, la línea que se canta se
-> va llenando palabra por palabra.
+> las teclas O, R y T. En las canciones que los fans han sincronizado palabra por palabra, la
+> línea se va llenando mientras se canta, para que no te pierdas ni en el rap más rápido.
 >
 > EN TU IDIOMA, NO SOLO EN INGLÉS
 > Cada línea traducida por Google Traductor al español o a cualquiera de más de 130
@@ -225,8 +226,8 @@ not checked by native speakers.
 > AS TRÊS LINHAS, COM UM CLIQUE
 > Clique no ícone do Singable na barra do navegador e ative "As três linhas": romanizada, original
 > e traduzida em cada linha. Ou uma de cada vez, com o seletor sobre a letra ou as teclas O, R e T.
-> Nas músicas com sincronização por palavra, a linha cantada vai se preenchendo palavra por
-> palavra.
+> Nas músicas que os fãs sincronizaram palavra por palavra, a linha vai se preenchendo enquanto é
+> cantada, para você não se perder nem no rap mais rápido.
 >
 > NO SEU IDIOMA, NÃO SÓ EM INGLÊS
 > Cada linha traduzida pelo Google Tradutor para o português ou para qualquer um de mais de 130
