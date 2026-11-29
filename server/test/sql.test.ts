@@ -207,18 +207,9 @@ describe('the database (D1, schema.sql)', () => {
     expect(rowsOf(raw, 'SELECT * FROM translations')).toEqual([{ key: 'one', target: 'en', body: '["second"]', model: 'model-b', created: NOW + 5 }]);
   });
 
-  it('counts each day\'s events and usage', async () => {
+  it('adds up each day\'s AI usage', async () => {
     const { raw, db } = database();
     const sink = d1Sink(db);
-    await sink.event(DAY, 'queued');
-    await sink.event(DAY, 'queued');
-    await sink.event(DAY, 'translated');
-    await sink.event('2026-11-12', 'queued');
-    expect(rowsOf(raw, 'SELECT day, event, count FROM events ORDER BY day, event')).toEqual([
-      { day: DAY, event: 'queued', count: 2 },
-      { day: DAY, event: 'translated', count: 1 },
-      { day: '2026-11-12', event: 'queued', count: 1 },
-    ]);
     await sink.usage(DAY, 100, 30, 1);
     await sink.usage(DAY, 50, 20, 0);
     expect(rowsOf(raw, 'SELECT * FROM usage')).toEqual([{ day: DAY, songs: 1, input: 150, output: 50 }]);
@@ -229,7 +220,7 @@ describe('the database (D1, schema.sql)', () => {
     const sink = d1Sink(db);
     await sink.done(one, ['kept'], 'm', 1);
     for (const day of ['2026-08-12', '2026-08-13', DAY]) {
-      await sink.event(day, 'queued');
+      raw.prepare('INSERT INTO events (day, event, count) VALUES (?, ?, 1)').run(day, 'queued');
       await sink.usage(day, 1, 1, 1);
     }
     await cleanUp(db, '2026-08-13');

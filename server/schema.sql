@@ -18,10 +18,11 @@ CREATE TABLE IF NOT EXISTS usage (
   output INTEGER NOT NULL DEFAULT 0
 );
 
--- What the backlog did each UTC day, for `npm run stats`: queued, song-<language>-<target> (new
--- songs per pair of languages), translated, ai-busy,
--- ai-failed, ai-bad-answer, dropped. (Songs served from the cache aren't counted: nothing is
--- written for them. Cloudflare's dashboard shows request totals.)
+-- What the backlog did each UTC day, until 2026-11-30: queued, song-<language>-<target> (new
+-- songs per pair of languages), translated, ai-busy, ai-failed, ai-bad-answer, dropped,
+-- gave-up, requests-1-in-50. No longer written: the server's counts go to Analytics Engine
+-- (src/stats.ts), every request and backlog event. Kept for `npm run stats` until the daily
+-- clean-up drops it after 90 days.
 CREATE TABLE IF NOT EXISTS events (
   day TEXT NOT NULL,
   event TEXT NOT NULL,

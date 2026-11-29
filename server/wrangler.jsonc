@@ -21,6 +21,9 @@
   // exact ones. namespace_id is any whole number, as a string, not used by another limiter in
   // the account. Optional: without this block nothing is rate-limited (src/http.ts withinRate).
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  // The server's counts (src/stats.ts): one data point per request and per backlog event, how
+  // it went and in which languages, nothing about who asked. Read by `npm run stats`.
+  "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "singable_stats" }],
   // Daily clean-up (src/index.ts scheduled).
   "triggers": { "crons": ["15 0 * * *"] },
   "vars": {

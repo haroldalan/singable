@@ -6,7 +6,8 @@ import { LIMITS, askOrder, askedChars, cacheKey, fingerprint, keyOf, parseReques
 import { deepseek, readTranslations, systemPrompt } from '../src/deepseek';
 import { configFrom, type Env } from '../src/env';
 import { inTargetLanguage } from '../src/languages';
-import { REQUESTS_EVENT, REQUEST_SAMPLE, handle, originAllowed, type Edge } from '../src/http';
+import { handle, originAllowed, type Edge } from '../src/http';
+import { analytics, languageOf, type Point } from '../src/stats';
 
 const targets = { targets: ['en'] };
 const fakeAi = () => vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
@@ -467,22 +468,35 @@ describe('HTTP', () => {
     expect(configFrom({ ...env, DAILY_CHARS_PER_VISITOR: 'lots' } as Env).dailyCharsPerVisitor).toBe(0);
   });
 
-  it('counts one request in fifty for the day\'s tally, whatever it is, and keeps nothing about it', async () => {
-    const days: string[] = [];
-    const count = async (day: string) => { days.push(day); };
-    const now = Date.UTC(2026, 10, 23, 12);
+  it('adds one data point per request: how it was answered and in which languages, nothing about who asked', async () => {
+    const points: Point[] = [];
+    const record = (p: Point) => { points.push(p); };
     const fp = 'a'.repeat(64);
-    const lookup = () => new Request(`https://server.example/v1/translation/en/${fp}`, { headers: { origin: ORIGIN } });
-    // The dice below the threshold: counted, even a request that is refused.
-    await handle(lookup(), env, { edge: null, read: async () => null, count, random: () => 0, now });
-    await handle(new Request('https://server.example/v1/translate', { method: 'POST', body: '{}', headers: { origin: 'https://example.com' } }), env, { count, random: () => 1 / REQUEST_SAMPLE - 0.001, now });
-    expect(days).toEqual(['2026-11-23', '2026-11-23']);
-    // Above it: not counted.
-    await handle(lookup(), env, { edge: null, read: async () => null, count, random: () => 1 / REQUEST_SAMPLE, now });
-    expect(days).toHaveLength(2);
-    expect(REQUESTS_EVENT).toBe('requests-1-in-50');
-    // A tally that can't be written never fails a request.
-    const res = await handle(lookup(), env, { edge: null, read: async () => null, count: async () => { throw new Error('database down'); }, random: () => 0, now });
+    const lookup = (target = 'en') => new Request(`https://server.example/v1/translation/${target}/${fp}`, { headers: { origin: ORIGIN } });
+    const queued = async (): Promise<Submitted> => ({ status: 202, position: 1 });
+    await handle(lookup(), env, { edge: null, read: async () => null, record });
+    await handle(lookup(), env, { edge: null, read: async () => ['I am a song'], record });
+    await handle(lookup('ta'), env, { edge: null, read: async () => null, record });
+    await handle(post(song), env, { edge: null, read: async () => null, submit: queued, record });
+    await handle(post(song), env, { edge: null, read: async () => ['I am a song'], record });
+    await handle(post(song, 'https://example.com'), env, { record });
+    await handle(post({ v: 1, target: 'fr', lines: ['x'] }), env, { edge: null, record });
+    expect(points.map(({ kind, what, route, language, target, lines }) => ({ kind, what, route, language, target, lines }))).toEqual([
+      { kind: 'request', what: 'none', route: 'lookup', language: undefined, target: 'en', lines: undefined },
+      { kind: 'request', what: 'db', route: 'lookup', language: undefined, target: 'en', lines: undefined },
+      { kind: 'request', what: 'not-served', route: 'lookup', language: undefined, target: 'ta', lines: undefined },
+      { kind: 'request', what: 'queued', route: 'translate', language: 'ta', target: 'en', lines: 1 },
+      { kind: 'request', what: 'db', route: 'translate', language: 'ta', target: 'en', lines: 1 },
+      { kind: 'request', what: 'forbidden', route: 'other', language: undefined, target: undefined, lines: undefined },
+      { kind: 'request', what: 'not-served', route: 'translate', language: undefined, target: undefined, lines: undefined },
+    ]);
+    for (const p of points) {
+      expect(p.ms).toBeGreaterThanOrEqual(0);
+      expect(Object.keys(p).sort()).toEqual(expect.arrayContaining(['kind', 'what', 'route', 'ms']));
+      expect(JSON.stringify(p)).not.toMatch(/naan|paadal|who|visitor/);
+    }
+    // A count that can't be made never fails a request.
+    const res = await handle(lookup(), env, { edge: null, read: async () => null, record: () => { throw new Error('down'); } });
     expect(res.status).toBe(200);
   });
 

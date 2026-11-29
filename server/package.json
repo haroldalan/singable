@@ -11,7 +11,7 @@
     "db:remote": "wrangler d1 execute spotify-karaoke-translate --remote --file schema.sql",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "stats": "wrangler d1 execute spotify-karaoke-translate --remote --command \"SELECT day, event, count FROM events WHERE day >= date('now', '-6 days') AND event NOT LIKE 'song-%' ORDER BY day DESC, count DESC; SELECT event AS pair, sum(count) AS new_songs FROM events WHERE event LIKE 'song-%' AND day >= date('now', '-29 days') GROUP BY event ORDER BY new_songs DESC LIMIT 30; SELECT day, songs, input, output FROM usage ORDER BY day DESC LIMIT 7; SELECT count(*) AS songs_cached FROM translations\"",
+    "stats": "node scripts/stats.mjs",
     "tail": "wrangler tail --format pretty"
   },
   "devDependencies": {

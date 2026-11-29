@@ -19,6 +19,8 @@ export interface Env {
   DAILY_CHARS_PER_VISITOR?: string;
   /** Songs translated at the same time: what the AI key allows. */
   CONCURRENCY: string;
+  /** The server's counts (wrangler.jsonc `analytics_engine_datasets`, stats.ts); without it nothing is counted. */
+  STATS?: AnalyticsEngineDataset;
   /** Requests per minute per listener (wrangler.jsonc `ratelimits`); without it nothing is limited. */
   RATE_LIMITER?: RateLimit;
 }

@@ -117,18 +117,27 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
 
 ## Look after it
 
-- **What happened:** `npm run stats` (the last week's backlog events: queued, translated,
-  busy, failed, dropped, gave-up; usage; songs translated). `GET /v1/backlog` shows how many songs are
-  waiting and being translated now. `npm run tail` streams the live log, where failures are
-  explained. Songs served from the cache aren't counted (nothing is written for them).
-  **Requests** are: one in fifty adds to the day's `requests-1-in-50`, so that count times
-  50 is about the day's requests, of every kind (lookups, refused ones). Cloudflare's
-  dashboard has the exact totals.
+- **What happened:** `npm run stats`. Every request adds one data point to Workers Analytics
+  Engine (`src/stats.ts`, the `singable_stats` dataset): how it was answered (from the data
+  centre's cache, the database, the AI, queued, refused, and why), the song's language and
+  the one it is read in, its lines and how long it took. Never who asked. So do the backlog's
+  events (queued, translated, busy, failed, dropped, gave-up), per pair of languages, with the
+  AI's tokens. The script shows the cache's hit rate per language, new songs per pair, and
+  every outcome by day. It reads Analytics Engine with a read-only API token you make once
+  (Account Analytics: Read) and keep out of the repo: `export CLOUDFLARE_STATS_TOKEN=...`, or
+  a line in `server/.dev.vars.stats` (ignored by git). Without one it shows only D1: the AI's
+  tokens per day, the songs cached, and the events D1 held before 2026-11-30.
+  `GET /v1/backlog` shows how many songs are waiting and being translated now. `npm run tail`
+  streams the live log, where failures are explained.
+  Analytics Engine takes 100,000 data points a day on the free plan, as many as Workers takes
+  requests; the backlog adds about four per new song. D1 isn't used for counts: a write per
+  request would reach its 100,000 rows a day, after which every query fails until midnight
+  UTC, translations included.
 - **The free plan's limits** (Workers & Pages > spotify-karaoke-translate > Metrics in
   Cloudflare's dashboard; the account's plan page lists the limits). The one to watch is
   **requests: 100,000 a day**, which lookups count against: every listener whose language is
-  in `TARGETS` makes one per song (`requests-1-in-50` in `npm run stats`, times 50; worth a
-  look when it passes 1,000, half the limit). Nothing is billed at the limit:
+  in `TARGETS` makes one per song (in `npm run stats`; worth a look when a day passes
+  50,000, half the limit). Nothing is billed at the limit:
   Cloudflare stops answering until midnight UTC, and the extension falls back to Google's
   translations (it pauses asking, 1 to 30 minutes at a time). When the daily total nears the
   limit, the levers that cost nothing are the two memories that keep lookups down: how long

@@ -3,16 +3,18 @@
 // GET /v1/translation/<target>/<fingerprint>: is this song translated? Asked when a song's
 // lyrics load, by a one-way hash of its lines. Read only: it never sees the lines, never
 // starts a translation, never counts against a listener, and writes nothing about the song
-// or the listener (one request in fifty, of any kind, adds one to the day's tally).
+// or the listener. (Every request, of any kind, adds one data point to the server's counts:
+// how it was answered and in which languages, nothing about who asked. stats.ts)
 //
 // POST /v1/translate: the song's lines, asked when its lyrics are on screen. A song already
 // translated is answered from the data centre's cache or the database, with nothing written;
 // only a song without a translation goes on to the backlog's Durable Object (translator.ts).
 import type { Submitted } from './backlog';
 import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorId, type Request as Song } from './core';
-import { d1Sink, readTranslation } from './d1';
+import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 import { serves } from './languages';
+import { analytics, type Outcome, type Point, type Recorder } from './stats';
 
 /**
  * No website may use the server: a request from a web page's origin is refused before any
@@ -100,21 +102,9 @@ const utf8Bytes = (text: string) => new TextEncoder().encode(text).byteLength;
 /** The backlog's single Durable Object. */
 const backlogOf = (env: Env) => env.TRANSLATOR.get(env.TRANSLATOR.idFromName('backlog'), { locationHint: 'apac' });
 
-/**
- * One request in this many is counted: a tally for the day and nothing about the request, so
- * that `npm run stats` shows how near a day comes to Cloudflare's free 100,000 requests (its
- * dashboard is the only other place that says). Every request counts against that limit,
- * lookups and refused ones included, so every request is sampled. At the limit this writes
- * 2,000 rows a day, of the 100,000 the database allows.
- */
-export const REQUEST_SAMPLE = 50;
-/** The tally's name among the day's events: multiply its count by REQUEST_SAMPLE. */
-export const REQUESTS_EVENT = `requests-1-in-${REQUEST_SAMPLE}`;
-
 export interface Overrides {
-  /** Counts a sampled request (the day's tally); and the dice, for tests. */
-  count?: (day: string) => Promise<void>;
-  random?: () => number;
+  /** Where each request's data point goes (stats.ts); tests pass their own. */
+  record?: Recorder;
   edge?: Edge | null;
   read?: (key: string) => Promise<(string | null)[] | null>;
   submit?: (req: Song & { key: string; who: string }) => Promise<Submitted>;
@@ -124,6 +114,9 @@ export interface Overrides {
 
 /** Runs work after the answer is sent, when the platform allows it. */
 type Later = (p: Promise<unknown>) => void;
+
+/** What a request turned out to be, filled in as it is answered, for its data point. */
+type Note = Omit<Point, 'kind' | 'ms' | 'what'> & { what?: Outcome };
 
 /** GET /v1/translation/<target>/<fingerprint>: the fingerprint is a SHA-256, in hex. */
 const LOOKUP = /^\/v1\/translation\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*)\/([0-9a-f]{64})$/;
@@ -141,11 +134,19 @@ async function lookup(
   read: (key: string) => Promise<(string | null)[] | null>,
   headers: Record<string, string>,
   later: Later,
+  note: Note,
 ): Promise<Response> {
-  if (!serves(targets, target)) return json(422, { error: 'target language not served' }, headers);
+  note.route = 'lookup';
+  note.target = target;
+  if (!serves(targets, target)) {
+    note.what = 'not-served';
+    return json(422, { error: 'target language not served' }, headers);
+  }
   const key = await keyOf(target, fp);
-  const answer = (translations: (string | null)[] | null, source: 'edge' | 'db') =>
-    json(200, { translations }, { ...headers, 'x-source': source, 'cache-control': `public, max-age=${translations ? EDGE_TTL_S : MISSING_TTL_S}` });
+  const answer = (translations: (string | null)[] | null, source: 'edge' | 'db') => {
+    note.what = translations ? source : source === 'edge' ? 'edge-none' : 'none';
+    return json(200, { translations }, { ...headers, 'x-source': source, 'cache-control': `public, max-age=${translations ? EDGE_TTL_S : MISSING_TTL_S}` });
+  };
   const near = await edge?.get(key).catch(() => null);
   if (near) return answer(near, 'edge');
   if (await edge?.missing(key).catch(() => false)) return answer(null, 'edge');
@@ -158,37 +159,65 @@ async function lookup(
   return answer(null, 'db');
 }
 
+/** Answers a request, then adds its data point: how it was answered, in which languages, how fast. */
 export async function handle(request: Request, env: Env, o: Overrides = {}, later: Later = (p) => void p.catch(() => {})): Promise<Response> {
+  const started = Date.now();
+  const note: Note = { route: 'other' };
+  const res = await respond(request, env, o, later, note);
+  try {
+    (o.record ?? analytics(env.STATS))({ kind: 'request', ...note, what: note.what ?? 'not-found', ms: Date.now() - started });
+  } catch {
+    // A count that can't be made never fails a request.
+  }
+  return res;
+}
+
+async function respond(request: Request, env: Env, o: Overrides, later: Later, note: Note): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get('origin');
-  if ((o.random ?? Math.random)() < 1 / REQUEST_SAMPLE) {
-    later((o.count ?? ((day: string) => d1Sink(env.DB).event(day, REQUESTS_EVENT)))(utcDay(o.now ?? Date.now())));
+  if (!originAllowed(origin)) {
+    note.what = 'forbidden';
+    return json(403, { error: 'only the Singable extension may use this server' });
   }
-  if (!originAllowed(origin)) return json(403, { error: 'only the Singable extension may use this server' });
   const headers = cors(origin);
 
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method === 'OPTIONS') {
+    note.what = 'preflight';
+    return new Response(null, { status: 204, headers });
+  }
   if (url.pathname === '/' && request.method === 'GET') {
+    note.what = 'status';
     return new Response('Singable translation server. https://github.com/haroldalan/singable\n', { headers: { 'content-type': 'text/plain', ...headers } });
   }
   // How long the backlog is (no lyrics): for `npm run stats` and anyone curious.
   if (url.pathname === '/v1/backlog' && request.method === 'GET') {
+    note.what = 'status';
     return json(200, await (o.status ?? (() => backlogOf(env).status()))(), headers);
   }
   const edge = o.edge === null ? undefined : o.edge ?? cloudflareEdge();
   const read = o.read ?? ((k: string) => readTranslation(env.DB, k));
   const asked = LOOKUP.exec(url.pathname);
-  if (asked && request.method === 'GET') return lookup(asked[1]!, asked[2]!, configFrom(env).targets, edge, read, headers, later);
+  if (asked && request.method === 'GET') return lookup(asked[1]!, asked[2]!, configFrom(env).targets, edge, read, headers, later, note);
   if (url.pathname !== '/v1/translate') return json(404, { error: 'not found' }, headers);
-  if (request.method !== 'POST') return json(405, { error: 'POST only' }, headers);
+  note.route = 'translate';
+  if (request.method !== 'POST') {
+    note.what = 'bad-method';
+    return json(405, { error: 'POST only' }, headers);
+  }
 
   // The listener, for the limits: a salted daily hash of the address, never the address itself.
   const now = o.now ?? Date.now();
   const who = await visitorId(env.IP_SALT, utcDay(now), visitorAddress(request.headers.get('cf-connecting-ip') ?? 'unknown'));
-  if (!(await withinRate(env, who))) return json(429, { error: 'too many requests' }, { ...headers, 'retry-after': String(RATE_RETRY_S) });
+  if (!(await withinRate(env, who))) {
+    note.what = 'rate-limited';
+    return json(429, { error: 'too many requests' }, { ...headers, 'retry-after': String(RATE_RETRY_S) });
+  }
 
   // Too large by its own account: refused unread. Then by what was actually sent, in bytes.
-  const tooLarge = () => json(413, { error: 'request too large' }, headers);
+  const tooLarge = () => {
+    note.what = 'too-large';
+    return json(413, { error: 'request too large' }, headers);
+  };
   if (Number(request.headers.get('content-length')) > LIMITS.maxBodyBytes) return tooLarge();
   const text = await request.text();
   if (utf8Bytes(text) > LIMITS.maxBodyBytes) return tooLarge();
@@ -196,14 +225,23 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
   try {
     body = JSON.parse(text);
   } catch {
+    note.what = 'refused';
     return json(400, { error: 'not JSON' }, headers);
   }
   const req = parseRequest(body, configFrom(env));
-  if ('error' in req) return json(req.status, { error: req.error }, headers);
+  if ('error' in req) {
+    note.what = req.status === 422 ? 'not-served' : req.status === 413 ? 'too-large' : 'refused';
+    return json(req.status, { error: req.error }, headers);
+  }
+  note.language = req.language;
+  note.target = req.target;
+  note.lines = req.lines.length;
 
   const key = await cacheKey(req.target, req.lines);
-  const answer = (translations: (string | null)[], source: 'edge' | 'db' | 'ai') =>
-    json(200, { translations, cached: source !== 'ai' }, { ...headers, 'x-source': source });
+  const answer = (translations: (string | null)[], source: 'edge' | 'db' | 'ai') => {
+    note.what = source;
+    return json(200, { translations, cached: source !== 'ai' }, { ...headers, 'x-source': source });
+  };
   const usable = (t: (string | null)[] | null): t is (string | null)[] => !!t && t.length === req.lines.length;
 
   // Translated already: from this data centre's cache, else the database. Nothing is written.
@@ -222,8 +260,15 @@ export async function handle(request: Request, env: Env, o: Overrides = {}, late
     if (edge) later(Promise.all([edge.put(key, out.translations), edge.forgetMissing(key)]));
     return answer(out.translations, 'ai');
   }
-  if (out.status === 202) return json(202, { queued: true, position: out.position }, headers);
+  if (out.status === 202) {
+    note.what = 'queued';
+    return json(202, { queued: true, position: out.position }, headers);
+  }
   // The AI couldn't translate this song: the extension keeps Google's and doesn't ask again for a day.
-  if (out.status === 409) return json(409, { error: out.error }, headers);
+  if (out.status === 409) {
+    note.what = 'gave-up';
+    return json(409, { error: out.error }, headers);
+  }
+  note.what = 'daily-limit';
   return json(429, { error: out.error }, { ...headers, 'retry-after': String(out.retryAfter) });
 }

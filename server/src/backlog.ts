@@ -65,10 +65,22 @@ export interface JobStore {
   forget(day: string, before: number): number;
 }
 
-/** Where finished translations and stats go: the D1 database the cache reads. */
+/** What an event was about: the song's languages and size, and what the AI spent on it. */
+export interface EventSong {
+  language: string | null;
+  target: string;
+  lines: number;
+  input?: number;
+  output?: number;
+}
+
+/**
+ * Where finished translations go (the D1 database the cache reads), and the stats: events to
+ * Analytics Engine (stats.ts), the day's AI usage to D1.
+ */
 export interface Sink {
   done(job: Job, translations: (string | null)[], model: string, now: number): Promise<void>;
-  event(day: string, name: string): Promise<void>;
+  event(day: string, name: string, song: EventSong): Promise<void>;
   usage(day: string, input: number, output: number, songs: number): Promise<void>;
 }
 
@@ -167,9 +179,8 @@ export class Backlog {
         return { status: 429, error: 'daily limit for this address', retryAfter: Math.ceil((tomorrow(now) - now) / 1000) };
       }
       job = { key: req.key, target: req.target, language: req.language, lines: req.lines, listeners: 0, firstSeen: now, lastSeen: now, tries: 0 };
-      void this.sink.event(day, 'queued').catch(() => {});
-      // Which pairs of languages new songs come in: a count per pair, nothing about who asked.
-      void this.sink.event(day, pairEvent(req.language, req.target)).catch(() => {});
+      // In which pair of languages: counted with the song's languages, nothing about who asked.
+      void this.sink.event(day, 'queued', about(job)).catch(() => {});
     }
     if (this.store.markSeen(day, req.who, req.key, chars)) job.listeners++;
     job.lastSeen = now;
@@ -215,11 +226,11 @@ export class Backlog {
       if (r.ok) {
         await this.sink.done(job, r.translations, this.config.model, now);
         this.store.remove(job.key); // its lyrics go with it
-        void this.sink.event(day, 'translated').catch(() => {});
+        void this.sink.event(day, 'translated', about(job, r)).catch(() => {});
         return r.translations;
       }
       if (r.why === 'busy') {
-        void this.sink.event(day, 'ai-busy').catch(() => {});
+        void this.sink.event(day, 'ai-busy', about(job, r)).catch(() => {});
         return null;
       }
       const current = this.store.get(job.key) ?? job;
@@ -229,10 +240,10 @@ export class Backlog {
         // The AI answered, unusably, to the last: the song itself is what it can't do. (An AI
         // that failed outright, say a key that stopped working, says nothing about the song.)
         if (r.why === 'bad') this.store.giveUp(job.key, now);
-        void this.sink.event(day, r.why === 'bad' ? 'gave-up' : 'dropped').catch(() => {});
+        void this.sink.event(day, r.why === 'bad' ? 'gave-up' : 'dropped', about(job, r)).catch(() => {});
       } else {
         this.store.put({ ...current, tries });
-        void this.sink.event(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed').catch(() => {});
+        void this.sink.event(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed', about(job, r)).catch(() => {});
       }
       return null;
     })().finally(() => {
@@ -280,12 +291,7 @@ export class Backlog {
   }
 }
 
-/**
- * The day's count of new songs for a pair of languages, e.g. "song-ta-en": which listeners use
- * the extension (Tamil songs read in English, Korean songs in Spanish...), for `npm run stats`.
- * Only the song's primary language subtag, so a client can't invent names.
- */
-export function pairEvent(language: string | null, target: string): string {
-  const from = language?.toLowerCase().match(/^[a-z]{2,3}/)?.[0] ?? 'unknown';
-  return `song-${from}-${target}`;
+/** An event's song: its languages and number of lines, and the AI's tokens for this attempt. */
+function about(job: Job, spent?: { input: number; output: number }): EventSong {
+  return { language: job.language, target: job.target, lines: job.lines.length, ...(spent ? { input: spent.input, output: spent.output } : {}) };
 }

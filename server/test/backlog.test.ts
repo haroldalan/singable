@@ -1,6 +1,6 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
-import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, pairEvent, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
+import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, type EventSong, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
 import { UpstreamError, type Config, type Translate } from '../src/core';
 
 export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
@@ -48,12 +48,13 @@ export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
 function memorySink() {
   const done = new Map<string, (string | null)[]>();
   const events: string[] = [];
+  const songs: EventSong[] = [];
   const sink: Sink = {
     done: async (job, tr) => { done.set(job.key, tr); },
-    event: async (_d, e) => { events.push(e); },
+    event: async (_d, e, s) => { events.push(e); songs.push(s); },
     usage: async () => {},
   };
-  return { sink, done, events };
+  return { sink, done, events, songs };
 }
 
 const config: Config = { targets: ['en'], dailyOutputTokens: 1000, dailySongsPerVisitor: 5, dailyCharsPerVisitor: 0, concurrency: 2, model: 'm' };
@@ -79,11 +80,11 @@ const song = (name: string, who = 'a') => ({ key: name, target: 'en', language: 
 
 function setup(translate: Translate, c: Config = config, answerWithinMs?: number) {
   const store = memoryJobs();
-  const { sink, done, events } = memorySink();
+  const { sink, done, events, songs } = memorySink();
   const wakes: number[] = [];
   const clock = { now: NOW };
   const backlog = new Backlog(store, sink, translate, c, (at) => wakes.push(at), () => clock.now, [1, 1], answerWithinMs);
-  return { store, backlog, done, events, wakes, clock };
+  return { store, backlog, done, events, songs, wakes, clock };
 }
 
 describe('the backlog', () => {
@@ -93,7 +94,7 @@ describe('the backlog', () => {
     expect(await backlog.submit(song('one'))).toEqual({ status: 200, translations: ['EN(one vari onru)', 'EN(one vari irandu)'] });
     expect(done.get('one')).toEqual(['EN(one vari onru)', 'EN(one vari irandu)']);
     expect(store.jobs.size).toBe(0);
-    expect(events).toEqual(['queued', 'song-ta-en', 'translated']);
+    expect(events).toEqual(['queued', 'translated']);
   });
 
   it('queues songs once two are being translated, and never asks the AI for more at a time', async () => {
@@ -261,7 +262,7 @@ describe('the backlog', () => {
     await tick();
     expect(done.get('one')).toEqual(['EN(one vari onru)', 'EN(one vari irandu)']);
     expect(store.jobs.size).toBe(0);
-    expect(events).toEqual(['queued', 'song-ta-en', 'translated']);
+    expect(events).toEqual(['queued', 'translated']);
     expect(backlog.status()).toMatchObject({ waiting: 0, translatingNow: 0, today: { songs: 1, input: 10, output: 20 } });
   });
 
@@ -325,10 +326,15 @@ describe('the backlog', () => {
   });
 });
 
-describe('pairEvent', () => {
-  it('names the pair of languages by their primary subtags, unknown when the song has none', () => {
-    expect(pairEvent('ta', 'en')).toBe('song-ta-en');
-    expect(pairEvent('zh-Hant', 'ko')).toBe('song-zh-ko');
-    expect(pairEvent(null, 'hi')).toBe('song-unknown-hi');
+describe('the backlog\'s events', () => {
+  it('say which languages and how many lines, and what the AI spent, never who asked or the lyrics', async () => {
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
+    const { backlog, events, songs } = setup(ai);
+    await backlog.submit(song('one'));
+    expect(events).toEqual(['queued', 'translated']);
+    expect(songs).toEqual([
+      { language: 'ta', target: 'en', lines: 2 },
+      { language: 'ta', target: 'en', lines: 2, input: 10, output: 20 },
+    ]);
   });
 });
