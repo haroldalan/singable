@@ -23,10 +23,8 @@ export interface Config {
   dailySongsPerVisitor: number;
   /** Characters of new songs (askedChars) one listener may add per UTC day; 0: no limit. */
   dailyCharsPerVisitor: number;
-  /** Songs translated at the same time (what the AI key allows). */
+  /** Songs translated at the same time. */
   concurrency: number;
-  /** Recorded with each translation. */
-  model: string;
 }
 
 export interface AiAnswer {
@@ -34,16 +32,31 @@ export interface AiAnswer {
   translations: string[];
   input: number;
   output: number;
+  /** Which model answered ('@cf/google/gemma-4-26b-a4b-it', 'gemini-3.1-flash-lite'), recorded with the translation. */
+  model: string;
 }
 
-/** Thrown by the AI client: `busy` means try again soon (rate-limited or overloaded). */
+/**
+ * Why an AI is left alone for a while (providers.ts): its free daily allowance is spent, its
+ * per-minute limit was reached, or its key was refused (revoked, say).
+ */
+export type RestWhy = 'quota' | 'minute' | 'key-refused';
+
+/**
+ * Thrown by an AI client: `busy` means try again soon (rate-limited or overloaded); `rest`, that
+ * this AI shouldn't be asked again before `until` (ms).
+ */
 export class UpstreamError extends Error {
-  constructor(message: string, readonly busy = false) {
+  constructor(message: string, readonly busy = false, readonly rest?: { why: RestWhy; until: number }) {
     super(message);
   }
 }
 
-export type Translate = (req: { language: string | null; target: string; lines: string[] }) => Promise<AiAnswer>;
+/**
+ * One request to the AI. `attempt` counts the tries for this song (0 first): providers.ts asks
+ * a different AI first on a second try, after an unusable answer.
+ */
+export type Translate = (req: { language: string | null; target: string; lines: string[]; attempt?: number }) => Promise<AiAnswer>;
 
 export interface Request {
   target: string;
@@ -198,7 +211,7 @@ export const BUSY_WAITS_MS = [1500, 4000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type Translated =
-  | { ok: true; translations: (string | null)[]; input: number; output: number }
+  | { ok: true; translations: (string | null)[]; input: number; output: number; model: string }
   | { ok: false; why: 'busy' | 'failed' | 'bad'; input: number; output: number };
 
 /**
@@ -214,16 +227,16 @@ export async function translateLines(req: Request, translate: Translate, busyWai
   let waits = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const a = await translate({ language: req.language, target: req.target, lines: unique });
+      const a = await translate({ language: req.language, target: req.target, lines: unique, attempt });
       input += a.input;
       output += a.output;
       const usableAnswer = usable(a.translations, unique);
       if (usableAnswer && inTargetLanguage(a.translations, unique, req.target)) {
         const byLine = new Map(unique.map((l, i) => [l, lineOk(a.translations[i], l) ? a.translations[i]!.trim() : null]));
-        return { ok: true, translations: req.lines.map((l) => byLine.get(l) || null), input, output };
+        return { ok: true, translations: req.lines.map((l) => byLine.get(l) || null), input, output, model: a.model };
       }
       const why = usableAnswer ? 'not a translation into the target language (unchanged, or another script)' : whyUnusable(a.translations, unique);
-      console.error(`translate: unusable answer, attempt ${attempt + 1}: ${why} (${req.language ?? '?'} -> ${req.target})`);
+      console.error(`translate: unusable answer from ${a.model}, attempt ${attempt + 1}: ${why} (${req.language ?? '?'} -> ${req.target})`);
     } catch (e) {
       if (e instanceof UpstreamError && e.busy && waits < busyWaitsMs.length) {
         await sleep(busyWaitsMs[waits++]!);

@@ -1,6 +1,7 @@
 // The server's counts, in Cloudflare's Workers Analytics Engine (wrangler.jsonc
 // `analytics_engine_datasets`, read by `npm run stats`): one data point per request, saying how
-// it was answered, and one per backlog event (a song queued, translated, given up on...).
+// it was answered, one per backlog event (a song queued, translated, given up on...), and one
+// each time an AI starts a rest (providers.ts: its day spent, its key refused...).
 // Nothing about who asked: no address, no fingerprint of one, no song, no lyrics; only the
 // languages, the number of lines and how long it took.
 //
@@ -11,11 +12,14 @@
 //
 // The columns, for SQL (scripts/stats.mjs):
 //   index1  kind (also blob1)
-//   blob1   kind: 'request' or 'backlog'
-//   blob2   what happened: for a request, how it was answered (OUTCOMES); for the backlog, the event
+//   blob1   kind: 'request', 'backlog' or 'provider'
+//   blob2   what happened: for a request, how it was answered (OUTCOMES); for the backlog, the
+//           event; for a provider, why it rests ('quota', 'minute', 'key-refused')
 //   blob3   route: 'lookup', 'translate' or 'other' (requests only)
 //   blob4   the song's language, its primary subtag ('ko', 'ja'), or 'unknown'
 //   blob5   the language translated into ('en', 'zh-CN'), or '' when the request didn't say
+//   blob6   the model that translated (backlog 'translated'), or the AI resting (provider:
+//           'workers-ai', 'gemini-3'); '' otherwise
 //   double1 lines in the song (translate requests and backlog events)
 //   double2 milliseconds the request took (requests only)
 //   double3 AI input tokens, double4 AI output tokens (backlog 'translated' and failures)
@@ -33,7 +37,7 @@ export type Outcome =
   | 'forbidden' | 'preflight' | 'status' | 'not-found' | 'bad-method';
 
 export interface Point {
-  kind: 'request' | 'backlog';
+  kind: 'request' | 'backlog' | 'provider';
   what: string;
   route?: 'lookup' | 'translate' | 'other';
   language?: string | null;
@@ -42,6 +46,7 @@ export interface Point {
   ms?: number;
   input?: number;
   output?: number;
+  model?: string;
 }
 
 export type Recorder = (p: Point) => void;
@@ -62,7 +67,7 @@ export function analytics(dataset: AnalyticsEngineDataset | undefined): Recorder
     try {
       dataset.writeDataPoint({
         indexes: [p.kind],
-        blobs: [p.kind, p.what, p.route ?? '', languageOf(p.language), targetOf(p.target)],
+        blobs: [p.kind, p.what, p.route ?? '', languageOf(p.language), targetOf(p.target), p.model ?? ''],
         doubles: [p.lines ?? 0, p.ms ?? 0, p.input ?? 0, p.output ?? 0],
       });
     } catch (e) {

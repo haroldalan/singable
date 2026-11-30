@@ -1,7 +1,8 @@
 // `npm run stats`: how the translation server is doing.
 //
-// From Analytics Engine (src/stats.ts), since 2026-11-30: how every request was answered (the
-// cache's hit rate, per language), what the backlog did per pair of languages, and how fast.
+// From Analytics Engine (src/stats.ts), since 2026-11-30: any AI resting (its day spent, its key
+// refused), how every request was answered (the cache's hit rate, per language), the songs each
+// model translated, what the backlog did per pair of languages, and how fast.
 // It needs a read-only API token, made once in the Cloudflare dashboard (My Profile > API
 // Tokens > Create Token > Custom: Account > Account Analytics > Read), kept out of the repo:
 //   export CLOUDFLARE_STATS_TOKEN=...      (in your shell, or a line in server/.dev.vars.stats)
@@ -55,6 +56,17 @@ async function analyticsEngine() {
   const acct = account();
   const since = (days) => `timestamp > NOW() - INTERVAL '${days}' DAY`;
 
+  // First, so a key refused or a day spent is seen at once (src/providers.ts). 'minute' rests
+  // are a key's per-minute limit: normal under load.
+  const rests = await sql(acct, tok, `SELECT blob6 AS ai, blob2 AS why, SUM(_sample_interval) AS n, MAX(timestamp) AS last FROM ${DATASET} WHERE blob1 = 'provider' AND ${since(2)} GROUP BY ai, why ORDER BY last DESC`);
+  const serious = rests.filter((r) => r.why !== 'minute');
+  if (serious.length) {
+    console.log('\n!! AIs resting, last 2 days (key-refused: a key revoked or wrong, needs a new one; quota: its free day was spent):');
+    console.table(serious.map((r) => ({ ai: r.ai, why: r.why, times: n(r.n), last: String(r.last).slice(0, 16) })));
+  } else {
+    console.log('\nNo AI resting for a spent day or a refused key in the last 2 days.');
+  }
+
   const byDay = await sql(acct, tok, `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS kind, blob2 AS what, SUM(_sample_interval) AS n FROM ${DATASET} WHERE ${since(7)} GROUP BY day, kind, what ORDER BY day DESC, kind, n DESC`);
   console.log('\nEvery request and backlog event, by UTC day (7 days):');
   console.table(byDay.map((r) => ({ day: String(r.day).slice(0, 10), kind: r.kind, what: r.what, n: n(r.n) })));
@@ -72,6 +84,15 @@ async function analyticsEngine() {
   }
   console.log('\nThe cache, last 24 hours (lookup: is it translated? translate: the song\'s lines):');
   console.table(Object.values(rows).sort((a, b) => b.asked - a.asked).map((t) => ({ ...t, 'from cache': pct(t.cached, t.cached + t.new) })));
+
+  // Gemma's neurons from its tokens (Workers AI pricing, 2026-11-18: 9,091 per 1M in, 27,273 per
+  // 1M out); 10,000 a day are free.
+  const models = await sql(acct, tok, `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob6 AS model, SUM(_sample_interval) AS songs, SUM(_sample_interval * double3) AS input, SUM(_sample_interval * double4) AS output FROM ${DATASET} WHERE blob1 = 'backlog' AND blob2 = 'translated' AND ${since(7)} GROUP BY day, model ORDER BY day DESC, songs DESC`);
+  console.log('\nSongs translated per model, by UTC day (7 days):');
+  console.table(models.map((r) => ({
+    day: String(r.day).slice(0, 10), model: r.model || '(before 2026-11-30)', songs: n(r.songs), 'input tokens': n(r.input), 'output tokens': n(r.output),
+    'neurons (of 10,000)': String(r.model).startsWith('@cf/') ? n((r.input * 9091 + r.output * 27273) / 1e6) : '',
+  })));
 
   const pairs = await sql(acct, tok, `SELECT blob4 AS language, blob5 AS target, blob2 AS what, SUM(_sample_interval) AS n, SUM(_sample_interval * double4) AS output FROM ${DATASET} WHERE blob1 = 'backlog' AND ${since(7)} GROUP BY language, target, what`);
   const p = {};

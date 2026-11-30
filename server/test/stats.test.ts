@@ -6,10 +6,12 @@ describe('the data points', () => {
   it('put the kind, the outcome, the route and the languages in fixed columns, and the numbers after', () => {
     const writeDataPoint = vi.fn();
     analytics({ writeDataPoint })({ kind: 'request', what: 'db', route: 'translate', language: 'ko-KR', target: 'zh-CN', lines: 40, ms: 12 });
-    analytics({ writeDataPoint })({ kind: 'backlog', what: 'translated', language: null, target: 'en', lines: 30, input: 900, output: 450 });
+    analytics({ writeDataPoint })({ kind: 'backlog', what: 'translated', language: null, target: 'en', lines: 30, input: 900, output: 450, model: 'gemini-3.1-flash-lite' });
+    analytics({ writeDataPoint })({ kind: 'provider', what: 'key-refused', model: 'gemini-3' });
     expect(writeDataPoint.mock.calls).toEqual([
-      [{ indexes: ['request'], blobs: ['request', 'db', 'translate', 'ko', 'zh-CN'], doubles: [40, 12, 0, 0] }],
-      [{ indexes: ['backlog'], blobs: ['backlog', 'translated', '', 'unknown', 'en'], doubles: [30, 0, 900, 450] }],
+      [{ indexes: ['request'], blobs: ['request', 'db', 'translate', 'ko', 'zh-CN', ''], doubles: [40, 12, 0, 0] }],
+      [{ indexes: ['backlog'], blobs: ['backlog', 'translated', '', 'unknown', 'en', 'gemini-3.1-flash-lite'], doubles: [30, 0, 900, 450] }],
+      [{ indexes: ['provider'], blobs: ['provider', 'key-refused', '', 'unknown', '', 'gemini-3'], doubles: [0, 0, 0, 0] }],
     ]);
   });
 

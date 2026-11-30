@@ -1,4 +1,5 @@
 # Copy to .dev.vars for `npm run dev` (never commit .dev.vars). In production these are
-# secrets: `npx wrangler secret put API_KEY` and `npx wrangler secret put IP_SALT`.
-API_KEY=sk-gm-...
+# secrets: `npx wrangler secret put GEMINI_KEYS` and `npx wrangler secret put IP_SALT`.
+# Gemini API keys from Google AI Studio, comma-separated; leave it out to use Workers AI only.
+GEMINI_KEYS=key-one,key-two
 IP_SALT=any-long-random-string

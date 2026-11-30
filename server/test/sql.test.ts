@@ -157,12 +157,12 @@ describe('the backlog\'s storage (Durable Object SQLite)', () => {
     const order: string[] = [];
     const ai: Translate = async ({ lines }) => {
       order.push(lines[0]!.split(' ')[0]!);
-      return { translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 };
+      return { translations: lines.map((l) => `EN(${l})`), input: 10, output: 20, model: 'm' };
     };
     const done = new Map<string, (string | null)[]>();
     const sink: Sink = { done: async (j, tr) => { done.set(j.key, tr); }, event: async () => {}, usage: async () => {} };
     const { jobs } = store();
-    const config: Config = { targets: ['en'], dailyOutputTokens: 1000, dailySongsPerVisitor: 5, dailyCharsPerVisitor: 70, concurrency: 0, model: 'm' };
+    const config: Config = { targets: ['en'], dailyOutputTokens: 1000, dailySongsPerVisitor: 5, dailyCharsPerVisitor: 70, concurrency: 0 };
     const song = (name: string, who: string) => ({ key: name, target: 'en', language: 'ta', lines: [`${name} vari onru`, `${name} vari irandu`], who });
     const queue = new Backlog(jobs, sink, ai, config, () => {}, () => NOW); // concurrency 0: nothing is translated on request
     expect(await queue.submit(song('quiet', 'a'))).toEqual({ status: 202, position: 1 }); // 32 characters

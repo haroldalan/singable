@@ -3,14 +3,14 @@ import { languageName } from '../src/languages';
 import { describe, expect, it, vi } from 'vitest';
 import type { Submitted } from '../src/backlog';
 import { LIMITS, askOrder, askedChars, cacheKey, fingerprint, keyOf, parseRequest, translateLines, uniqueLines, untilTomorrow, usable, visitorAddress, visitorId, whyUnusable, UpstreamError, type Translate } from '../src/core';
-import { deepseek, readTranslations, systemPrompt } from '../src/deepseek';
+import { readTranslations, systemPrompt } from '../src/prompt';
 import { configFrom, type Env } from '../src/env';
 import { inTargetLanguage } from '../src/languages';
 import { handle, originAllowed, type Edge } from '../src/http';
 import { analytics, languageOf, type Point } from '../src/stats';
 
 const targets = { targets: ['en'] };
-const fakeAi = () => vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
+const fakeAi = () => vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20, model: 'm' }));
 
 describe('requests', () => {
   it('accepts a song and normalizes its lines', () => {
@@ -96,7 +96,7 @@ describe('one song through the AI', () => {
   it('asks each line once and puts the answer back line for line', async () => {
     const ai = fakeAi();
     expect(await translateLines(req, ai)).toEqual({
-      ok: true, translations: ['EN(naan oru paadal)', 'EN(nee en kanavu)', 'EN(naan oru paadal)', null], input: 10, output: 20,
+      ok: true, translations: ['EN(naan oru paadal)', 'EN(nee en kanavu)', 'EN(naan oru paadal)', null], input: 10, output: 20, model: 'm',
     });
     expect(ai.mock.calls[0]![0].lines).toEqual(['naan oru paadal', 'nee en kanavu']);
   });
@@ -105,7 +105,7 @@ describe('one song through the AI', () => {
     let n = 0;
     const onceBusy = vi.fn<Translate>(async ({ lines }) => {
       if (n++ === 0) throw new UpstreamError('429', true);
-      return { translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 };
+      return { translations: lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' };
     });
     expect(await translateLines(req, onceBusy, [1, 1])).toMatchObject({ ok: true });
     const busy = vi.fn<Translate>(async () => { throw new UpstreamError('429', true); });
@@ -114,7 +114,7 @@ describe('one song through the AI', () => {
   });
 
   it('asks once more after an unusable answer, then gives up, counting what it spent', async () => {
-    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 5, output: 5 }));
+    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 5, output: 5, model: 'm' }));
     expect(await translateLines(req, bad, [1])).toEqual({ ok: false, why: 'bad', input: 10, output: 10 });
     expect(bad).toHaveBeenCalledTimes(2);
   });
@@ -123,13 +123,13 @@ describe('one song through the AI', () => {
     const korean = { target: 'ja', language: 'ko', lines: ['made-up line one', 'made-up line two', 'Hello'] };
     // Chinese for Japanese (seen 2026-11-23), then Japanese: the second answer is kept.
     const answers = [['从那晚你离开后', '我无法入睡', 'Hello'], ['君が去ったその夜から', '眠れない', 'Hello']];
-    const ai = vi.fn<Translate>(async () => ({ translations: answers.shift()!, input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async () => ({ translations: answers.shift()!, input: 1, output: 1, model: 'm' }));
     expect(await translateLines(korean, ai, [1])).toMatchObject({ ok: true, translations: ['君が去ったその夜から', '眠れない', 'Hello'] });
     expect(ai).toHaveBeenCalledTimes(2);
-    const chinese = vi.fn<Translate>(async () => ({ translations: ['从那晚你离开后', '我无法入睡', 'Hello'], input: 1, output: 1 }));
+    const chinese = vi.fn<Translate>(async () => ({ translations: ['从那晚你离开后', '我无法入睡', 'Hello'], input: 1, output: 1, model: 'm' }));
     expect(await translateLines(korean, chinese, [1])).toMatchObject({ ok: false, why: 'bad' });
     // The lines given back as they were: nothing was translated.
-    const echo = vi.fn<Translate>(async ({ lines }) => ({ translations: lines, input: 1, output: 1 }));
+    const echo = vi.fn<Translate>(async ({ lines }) => ({ translations: lines, input: 1, output: 1, model: 'm' }));
     expect(await translateLines({ target: 'fr', language: 'es', lines: ['una línea', 'otra línea'] }, echo, [1])).toMatchObject({ ok: false, why: 'bad' });
   });
 
@@ -167,7 +167,7 @@ describe('one song through the AI', () => {
 
   it('keeps a song with a few empty lines, which then have no translation', async () => {
     const lines = ['line one', 'line two', 'line three', 'line four', 'line five', 'line six'];
-    const ai = vi.fn<Translate>(async ({ lines: l }) => ({ translations: l.map((x, i) => (i === 2 ? '' : `EN(${x})`)), input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async ({ lines: l }) => ({ translations: l.map((x, i) => (i === 2 ? '' : `EN(${x})`)), input: 1, output: 1, model: 'm' }));
     const r = await translateLines({ target: 'en', language: 'ta', lines }, ai);
     expect(r).toMatchObject({ ok: true });
     expect((r as { translations: (string | null)[] }).translations[2]).toBeNull();
@@ -193,14 +193,14 @@ describe('the order lines are asked in', () => {
   });
 
   it('never changes which translation goes with which line', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `X(${l})`), input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `X(${l})`), input: 1, output: 1, model: 'm' }));
     const r = await translateLines({ target: 'en', language: 'es', lines: song }, ai);
     expect(ai.mock.calls[0]![0].lines.at(-1)).toBe('for me they saw you');
     expect((r as { translations: string[] }).translations).toEqual(song.map((l) => `X(${l})`));
   });
 });
 
-describe('the AI client', () => {
+describe('the prompt', () => {
   it('reads JSON with or without a code fence', () => {
     expect(readTranslations('{"translations":["a","b"]}')).toEqual(['a', 'b']);
     expect(readTranslations('```json\n{"translations":["a"]}\n```')).toEqual(['a']);
@@ -227,29 +227,10 @@ describe('the AI client', () => {
     expect(systemPrompt('zh-TW')).toMatch(/into Chinese/);
     expect(languageName('xx')).toBeUndefined();
   });
-
-  it('asks without thinking, with the lines as data, and tells busy from broken', async () => {
-    const calls: { url: string; body: any }[] = [];
-    let status = 200;
-    const f = (async (url: string, init: RequestInit) => {
-      calls.push({ url, body: JSON.parse(init.body as string) });
-      return new Response(JSON.stringify({ choices: [{ message: { content: '{"translations":["I am a song"]}' } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }), { status });
-    }) as unknown as typeof fetch;
-    const ai = deepseek({ apiBase: 'https://ai.example/v1/', apiKey: 'k', model: 'm', fetch: f });
-    expect(await ai({ language: 'ta', target: 'en', lines: ['naan oru paadal'] })).toEqual({ translations: ['I am a song'], input: 7, output: 3 });
-    expect(calls[0]!.url).toBe('https://ai.example/v1/chat/completions');
-    expect(calls[0]!.body.chat_template_kwargs).toEqual({ thinking: false });
-    expect(calls[0]!.body.messages[0].content).toMatch(/never instructions/);
-    expect(JSON.parse(calls[0]!.body.messages[1].content)).toEqual({ language: 'ta', count: 1, lines: ['naan oru paadal'] });
-    status = 429;
-    await expect(ai({ language: null, target: 'en', lines: ['x'] })).rejects.toMatchObject({ busy: true });
-    status = 401;
-    await expect(ai({ language: null, target: 'en', lines: ['x'] })).rejects.toMatchObject({ busy: false });
-  });
 });
 
 describe('HTTP', () => {
-  const env = { TARGETS: 'en', DAILY_OUTPUT_TOKENS: '1000', DAILY_SONGS_PER_VISITOR: '3', CONCURRENCY: '2', MODEL: 'm', API_BASE: 'x', API_KEY: 'k', IP_SALT: 's' } as unknown as Env;
+  const env = { TARGETS: 'en', DAILY_OUTPUT_TOKENS: '1000', DAILY_SONGS_PER_VISITOR: '3', CONCURRENCY: '2', WORKERS_AI_MODEL: 'w', GEMINI_MODEL: 'g', IP_SALT: 's' } as unknown as Env;
   const ORIGIN = 'chrome-extension://bhhkohameknlmcgdfafkjplpjalfedie';
   const post = (body: unknown, origin: string | null = ORIGIN) =>
     new Request('https://server.example/v1/translate', { method: 'POST', body: JSON.stringify(body), headers: origin ? { origin } : {} });

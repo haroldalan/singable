@@ -96,7 +96,7 @@ Tick all three:
   purpose.
 - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
-The transfers above (Google Translate, the translation server and its AI provider, LRCLIB,
+The transfers above (Google Translate, the translation server and its AI providers, LRCLIB,
 YouTube Music, Unison) are the item's purpose itself, which is the approved use case.
 
 ## Privacy policy URL

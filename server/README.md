@@ -1,7 +1,8 @@
 # Translation server
 
 AI translations for Singable: a Cloudflare Worker and one Durable Object. Each song is
-translated once with DeepSeek V4.1 Flash and kept for everyone. A song the server already has
+translated once, by Gemma 4 on Cloudflare Workers AI or, when its free day is spent, Gemini 3.1
+Flash-Lite (`src/providers.ts`), and kept for everyone. A song the server already has
 is shown straight from it, and Google isn't asked; a new song shows Google's translation first
 and this one when it's ready.
 
@@ -32,7 +33,7 @@ Durable Object (src/translator.ts, src/backlog.ts)
   see "Look after it" for what happens at the limit.
 - **The backlog** keeps every song asked for that has no translation yet, with its lyrics,
   ordered by listeners (each counted once a day) then age. One Durable Object owns it, so
-  it never asks the AI for more than `CONCURRENCY` songs at a time. A song's lyrics are deleted
+  it never asks the AIs for more than `CONCURRENCY` songs at a time. A song's lyrics are deleted
   as soon as it's translated; a song nobody asked for in 30 days leaves with its lyrics; a song
   the AI fails three times is dropped.
 - **Translated songs cost nothing to serve.** They're answered from Cloudflare's cache in the
@@ -81,14 +82,15 @@ npx wrangler login                                   # opens Cloudflare in your 
 npx wrangler d1 create spotify-karaoke-translate     # put the database_id it prints in wrangler.jsonc
                                                      # (the Durable Object needs no setup: deploying creates it)
 npm run db:remote                                    # creates the tables
-npx wrangler secret put API_KEY                      # the AI service's key
+npx wrangler secret put GEMINI_KEYS                  # Gemini API keys, comma-separated (optional)
 npx wrangler secret put IP_SALT                      # any long random string
 npm run deploy                                       # prints the server's address
 ```
 
 Then put that address in `src/shared/ai.ts` (`DEPLOYED`) and release the extension. It is
-deployed at `https://spotify-karaoke-translate.uno-worker.workers.dev` (2026-11-11). To swap the
-AI key later, run `npx wrangler secret put API_KEY` again: no redeploy or extension release needed.
+deployed at `https://spotify-karaoke-translate.uno-worker.workers.dev` (2026-11-11). Workers AI
+needs no key. To change the Gemini keys later, run `npx wrangler secret put GEMINI_KEYS` again: no
+redeploy or extension release needed. A refused key shows at the top of `npm run stats`.
 
 ## Develop
 
@@ -157,13 +159,14 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
 - **The order lines are asked in** is the song's, except that a line which only repeats part
   of its neighbour goes last (`askOrder` in `src/core.ts`): asked right after that
   neighbour, it was translated with the neighbour's words in it.
-- **Change the prompt** in `src/deepseek.ts`, and bump `PROMPT_VERSION` in `src/core.ts` when
+- **Change the prompt** in `src/prompt.ts` (both AIs get the same one), and bump `PROMPT_VERSION` in `src/core.ts` when
   the change should retranslate songs already cached. The prompt names the script to write
   in: without that sentence the AI often answered in another language or script (measured
   2026-11-23, `../docs/ai-translations-check.md`); `inTargetLanguage` in `src/languages.ts`
   rejects what still slips through.
-- **Change the model or the AI service:** `MODEL` and `API_BASE` in `wrangler.jsonc` (any
-  OpenAI-compatible API). Cached translations are kept.
+- **Change the models:** `WORKERS_AI_MODEL` and `GEMINI_MODEL` in `wrangler.jsonc`; the order
+  and the rests are in `src/providers.ts`. Cached translations are kept, each with the model
+  that made it. How the two were chosen: `../docs/ai-provider-plan.md`.
 - **More target languages:** `TARGETS` in `wrangler.jsonc`, then deploy: a comma-separated
   list of the extension's language codes (`../src/shared/languages.ts`, where their names
   come from too), or `*` for all of them. The extension keeps no list: it asks for the

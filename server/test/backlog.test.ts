@@ -47,17 +47,18 @@ export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
 
 function memorySink() {
   const done = new Map<string, (string | null)[]>();
+  const models = new Map<string, string>();
   const events: string[] = [];
   const songs: EventSong[] = [];
   const sink: Sink = {
-    done: async (job, tr) => { done.set(job.key, tr); },
+    done: async (job, tr, model) => { done.set(job.key, tr); models.set(job.key, model); },
     event: async (_d, e, s) => { events.push(e); songs.push(s); },
     usage: async () => {},
   };
-  return { sink, done, events, songs };
+  return { sink, done, models, events, songs };
 }
 
-const config: Config = { targets: ['en'], dailyOutputTokens: 1000, dailySongsPerVisitor: 5, dailyCharsPerVisitor: 0, concurrency: 2, model: 'm' };
+const config: Config = { targets: ['en'], dailyOutputTokens: 1000, dailySongsPerVisitor: 5, dailyCharsPerVisitor: 0, concurrency: 2 };
 const NOW = Date.UTC(2026, 10, 11, 12);
 
 /** An AI that answers when told to: release(n) lets n waiting calls finish. */
@@ -70,7 +71,7 @@ function heldAi() {
     peak = Math.max(peak, now);
     await new Promise<void>((r) => waiting.push(r));
     now--;
-    return { translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 };
+    return { translations: lines.map((l) => `EN(${l})`), input: 10, output: 20, model: 'm' };
   });
   return { translate, release: (n = 1) => { for (const r of waiting.splice(0, n)) r(); }, waiting: () => waiting.length, peak: () => peak };
 }
@@ -80,21 +81,24 @@ const song = (name: string, who = 'a') => ({ key: name, target: 'en', language: 
 
 function setup(translate: Translate, c: Config = config, answerWithinMs?: number) {
   const store = memoryJobs();
-  const { sink, done, events, songs } = memorySink();
+  const { sink, done, models, events, songs } = memorySink();
   const wakes: number[] = [];
   const clock = { now: NOW };
   const backlog = new Backlog(store, sink, translate, c, (at) => wakes.push(at), () => clock.now, [1, 1], answerWithinMs);
-  return { store, backlog, done, events, songs, wakes, clock };
+  return { store, backlog, done, models, events, songs, wakes, clock };
 }
 
 describe('the backlog', () => {
   it('translates at once when the worker is free, keeps the translation, and drops the lyrics', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
-    const { store, backlog, done, events } = setup(ai);
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20, model: 'gemma' }));
+    const { store, backlog, done, models, events, songs } = setup(ai);
     expect(await backlog.submit(song('one'))).toEqual({ status: 200, translations: ['EN(one vari onru)', 'EN(one vari irandu)'] });
     expect(done.get('one')).toEqual(['EN(one vari onru)', 'EN(one vari irandu)']);
     expect(store.jobs.size).toBe(0);
     expect(events).toEqual(['queued', 'translated']);
+    // Kept, and counted, with the model that made it.
+    expect(models.get('one')).toBe('gemma');
+    expect(songs[1]).toMatchObject({ model: 'gemma', input: 10, output: 20 });
   });
 
   it('queues songs once two are being translated, and never asks the AI for more at a time', async () => {
@@ -123,7 +127,7 @@ describe('the backlog', () => {
     const order: string[] = [];
     const ai = vi.fn<Translate>(async ({ lines }) => {
       order.push(lines[0]!.split(' ')[0]!);
-      return { translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 };
+      return { translations: lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' };
     });
     const { store, backlog } = setup(ai, { ...config, concurrency: 0 }); // nothing is translated on request
     await backlog.submit(song('quiet', 'a'));
@@ -137,7 +141,7 @@ describe('the backlog', () => {
   });
 
   it('limits how many songs one listener adds in a day', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' }));
     const { backlog } = setup(ai, { ...config, dailySongsPerVisitor: 2 });
     expect((await backlog.submit(song('one'))).status).toBe(200);
     expect((await backlog.submit(song('two'))).status).toBe(200);
@@ -146,7 +150,7 @@ describe('the backlog', () => {
   });
 
   it('limits the size of the new songs one listener adds in a day', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' }));
     const big = (name: string, who = 'a') => ({ ...song(name, who), lines: [`${name} ${'la'.repeat(20)}`, '♪', `${name} ${'la'.repeat(20)}`] }); // 44 characters, asked once
     const { store, backlog } = setup(ai, { ...config, dailyCharsPerVisitor: 100 });
     expect((await backlog.submit(big('one'))).status).toBe(200);
@@ -164,7 +168,7 @@ describe('the backlog', () => {
   });
 
   it('charges only the listener who adds a song, not those who join it while it waits', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1 }));
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' }));
     const { store, backlog } = setup(ai, { ...config, concurrency: 0, dailyCharsPerVisitor: 40 }); // nothing is translated on request
     expect((await backlog.submit(song('one', 'a'))).status).toBe(202); // 28 characters
     expect((await backlog.submit(song('one', 'b'))).status).toBe(202);
@@ -180,7 +184,7 @@ describe('the backlog', () => {
   });
 
   it('stops for the day when the allowance is used, and wakes at midnight UTC', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1000 }));
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 1, output: 1000, model: 'm' }));
     const { backlog, wakes } = setup(ai);
     expect((await backlog.submit(song('one'))).status).toBe(200);
     expect(await backlog.submit(song('two'))).toEqual({ status: 202, position: 1 });
@@ -194,7 +198,7 @@ describe('the backlog', () => {
     expect(await one.backlog.submit(song('one'))).toEqual({ status: 202, position: 1 });
     expect(one.store.get('one')!.tries).toBe(0);
 
-    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1 }));
+    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
     const two = setup(bad);
     for (let i = 0; i < MAX_TRIES; i++) await two.backlog.submit(song('two', `w${i}`));
     expect(two.store.get('two')).toBeNull();
@@ -202,7 +206,7 @@ describe('the backlog', () => {
   });
 
   it('remembers a song the AI couldn\'t translate: refused for a week without asking the AI, then tried anew', async () => {
-    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1 }));
+    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
     const { backlog, store, clock } = setup(bad);
     for (let i = 0; i < MAX_TRIES; i++) await backlog.submit(song('two', `w${i}`));
     const asked = bad.mock.calls.length;
@@ -285,7 +289,7 @@ describe('the backlog', () => {
     const ai = vi.fn<Translate>(async () => {
       if (++calls <= 2) await new Promise((r) => setTimeout(r, 75));
       else await new Promise<void>((r) => held.push(r));
-      return { translations: ['only one'], input: 1, output: 1 };
+      return { translations: ['only one'], input: 1, output: 1, model: 'm' };
     });
     const { backlog } = setup(ai, config, 200);
     const a = backlog.submit(song('one', 'a'));
@@ -327,14 +331,14 @@ describe('the backlog', () => {
 });
 
 describe('the backlog\'s events', () => {
-  it('say which languages and how many lines, and what the AI spent, never who asked or the lyrics', async () => {
-    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20 }));
+  it('say which languages and how many lines, what the AI spent and which model, never who asked or the lyrics', async () => {
+    const ai = vi.fn<Translate>(async ({ lines }) => ({ translations: lines.map((l) => `EN(${l})`), input: 10, output: 20, model: 'm' }));
     const { backlog, events, songs } = setup(ai);
     await backlog.submit(song('one'));
     expect(events).toEqual(['queued', 'translated']);
     expect(songs).toEqual([
       { language: 'ta', target: 'en', lines: 2 },
-      { language: 'ta', target: 'en', lines: 2, input: 10, output: 20 },
+      { language: 'ta', target: 'en', lines: 2, input: 10, output: 20, model: 'm' },
     ]);
   });
 });

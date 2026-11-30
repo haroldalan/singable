@@ -1,7 +1,7 @@
 // AI translations, from Singable's translation server (server/ in this repository):
-// DeepSeek, which in a blind test (2026-11-11) read far better than Google on Tamil and Hindi
-// and better on Korean, Japanese and Spanish. Each song is translated once for everyone and
-// cached there.
+// an AI model (server/src/providers.ts). AI read far better than Google in blind tests from
+// 2026-11-11 (DeepSeek); the models now used were chosen in another on 2026-11-30 (Gemma 4,
+// then Gemini). Each song is translated once for everyone and cached there.
 //
 // Two questions are put to the server:
 // - when a song's lyrics load, "is this song translated?" (aiLookup): by a fingerprint of its

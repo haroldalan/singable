@@ -1,5 +1,7 @@
 // The backlog's storage in the Durable Object's own SQLite (synchronous, as Durable Objects are).
 import type { Job, JobStore, Usage } from './backlog';
+import type { RestWhy } from './core';
+import type { RestStore } from './providers';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -19,6 +21,9 @@ CREATE TABLE IF NOT EXISTS seen (day TEXT NOT NULL, who TEXT NOT NULL, key TEXT 
 -- Songs the AI couldn't translate, by key alone (no lyrics): refused for a week (backlog.ts).
 CREATE TABLE IF NOT EXISTS given_up (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, songs INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL);
+-- AIs left alone until a time (providers.ts): a day's allowance spent, a key refused. By name
+-- ('workers-ai', 'gemini-3'), never a key.
+CREATE TABLE IF NOT EXISTS rests (name TEXT PRIMARY KEY, until INTEGER NOT NULL, why TEXT NOT NULL);
 `;
 
 type Row = { key: string; target: string; language: string | null; lines: string; listeners: number; first_seen: number; last_seen: number; tries: number };
@@ -103,8 +108,21 @@ export function sqlStore(sql: SqlStorage): JobStore {
     forget(day, before) {
       sql.exec('DELETE FROM seen WHERE day < ?', day);
       sql.exec('DELETE FROM given_up WHERE at < ?', before);
+      sql.exec('DELETE FROM rests WHERE until < ?', Date.parse(day));
       sql.exec('DELETE FROM usage WHERE day < ?', new Date(Date.parse(day) - 90 * 86_400_000).toISOString().slice(0, 10));
       return sql.exec('DELETE FROM jobs WHERE last_seen < ?', before).rowsWritten;
+    },
+  };
+}
+
+/** The AIs' rests (providers.ts), in the same database as the backlog (sqlStore makes the table). */
+export function restStore(sql: SqlStorage): RestStore {
+  return {
+    restingUntil(name) {
+      return sql.exec<{ until: number }>('SELECT until FROM rests WHERE name = ?', name).toArray()[0]?.until ?? null;
+    },
+    rest(name, until, why: RestWhy) {
+      sql.exec('INSERT OR REPLACE INTO rests (name, until, why) VALUES (?, ?, ?)', name, until, why);
     },
   };
 }

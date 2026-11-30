@@ -1,5 +1,5 @@
 // The backlog: every song listeners have asked about that has no translation yet, translated in
-// turn by one worker that never asks the AI for more than its key allows. Runs inside a single
+// turn by one worker, a few songs at a time (CONCURRENCY), by the AIs in providers.ts. Runs inside a single
 // Durable Object (translator.ts), so it sees every new song and knows exactly what is being
 // translated. Translations already made never come here: index.ts serves them from the cache.
 //
@@ -72,6 +72,8 @@ export interface EventSong {
   lines: number;
   input?: number;
   output?: number;
+  /** The model that translated it ('translated' only). */
+  model?: string;
 }
 
 /**
@@ -224,7 +226,7 @@ export class Backlog {
         void this.sink.usage(day, r.input, r.output, r.ok ? 1 : 0).catch(() => {});
       }
       if (r.ok) {
-        await this.sink.done(job, r.translations, this.config.model, now);
+        await this.sink.done(job, r.translations, r.model, now);
         this.store.remove(job.key); // its lyrics go with it
         void this.sink.event(day, 'translated', about(job, r)).catch(() => {});
         return r.translations;
@@ -254,7 +256,7 @@ export class Backlog {
     return p;
   }
 
-  /** The worker: translates waiting songs in turn, as many at a time as the key allows. */
+  /** The worker: translates waiting songs in turn, `concurrency` at a time. */
   async drain(): Promise<void> {
     const until = this.clock() + ROUND_MS;
     let stalled = false;
@@ -291,7 +293,11 @@ export class Backlog {
   }
 }
 
-/** An event's song: its languages and number of lines, and the AI's tokens for this attempt. */
-function about(job: Job, spent?: { input: number; output: number }): EventSong {
-  return { language: job.language, target: job.target, lines: job.lines.length, ...(spent ? { input: spent.input, output: spent.output } : {}) };
+/** An event's song: its languages and number of lines, and the AI's tokens (and model) for this attempt. */
+function about(job: Job, spent?: { input: number; output: number; model?: string }): EventSong {
+  return {
+    language: job.language, target: job.target, lines: job.lines.length,
+    ...(spent ? { input: spent.input, output: spent.output } : {}),
+    ...(spent?.model ? { model: spent.model } : {}),
+  };
 }

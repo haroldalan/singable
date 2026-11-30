@@ -24,11 +24,15 @@
   // The server's counts (src/stats.ts): one data point per request and per backlog event, how
   // it went and in which languages, nothing about who asked. Read by `npm run stats`.
   "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "singable_stats" }],
+  // The first AI: Workers AI (src/workersai.ts), free up to 10,000 neurons a day. The second,
+  // Gemini, needs the GEMINI_KEYS secret (src/gemini.ts, src/providers.ts).
+  "ai": { "binding": "AI" },
   // Daily clean-up (src/index.ts scheduled).
   "triggers": { "crons": ["15 0 * * *"] },
   "vars": {
-    "API_BASE": "https://api.goedelmachines.com/v1",
-    "MODEL": "deepseek/deepseek-v4.1-flash",
+    // The two AIs' models, chosen in a blind test of 15 real songs (docs/ai-provider-plan.md).
+    "WORKERS_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "GEMINI_MODEL": "gemini-3.1-flash-lite",
     // The languages translated into: the extension's codes (../src/shared/languages.ts), or
     // "*" for all of them. The extension keeps no list, so a change here needs no update of
     // it. These are the ones checked blind against Google's translations (English 2026-11-11,
@@ -43,7 +47,8 @@
     // day: a usual song has one or two thousand, the largest allowed 15,000. Without it, 100 of
     // the largest could take most of the day's tokens. "0" or absent: no limit.
     "DAILY_CHARS_PER_VISITOR": "150000",
-    // Songs translated at the same time: what the AI key allows.
-    "CONCURRENCY": "2"
+    // Songs translated at the same time. It was 2 for the AI key used before 2026-11-30;
+    // Workers AI and Gemini take more.
+    "CONCURRENCY": "4"
   }
 }

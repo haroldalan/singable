@@ -1,5 +1,5 @@
-// The AI: DeepSeek V4.1 Flash through an OpenAI-compatible API (Gödel Machines by default).
-import { UpstreamError, type AiAnswer, type Translate } from './core';
+// What the AI is asked, the same for every model (workersai.ts, gemini.ts): a song's lines and
+// the language to write in, as data, and what comes back read as one translation per line.
 import { languageName } from './languages';
 
 export function systemPrompt(target: string): string {
@@ -26,49 +26,6 @@ export function systemPrompt(target: string): string {
   ].join(' ');
 }
 
-export interface DeepSeekOptions {
-  apiBase: string;
-  apiKey: string;
-  model: string;
-  fetch?: typeof fetch;
-  timeoutMs?: number;
-}
-
-export function deepseek(o: DeepSeekOptions): Translate {
-  const doFetch = o.fetch ?? fetch;
-  return async ({ language, target, lines }): Promise<AiAnswer> => {
-    let res: Response;
-    try {
-      res = await doFetch(`${o.apiBase.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${o.apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: o.model,
-          temperature: 0.3,
-          max_tokens: 8000,
-          // Thinking off: as good for this, and far faster and cheaper.
-          chat_template_kwargs: { thinking: false },
-          messages: [
-            { role: 'system', content: systemPrompt(target) },
-            { role: 'user', content: JSON.stringify({ language, count: lines.length, lines }) },
-          ],
-        }),
-        signal: AbortSignal.timeout(o.timeoutMs ?? 45_000),
-      });
-    } catch (e) {
-      throw new UpstreamError(`translator unreachable: ${String((e as Error)?.message || e)}`, true);
-    }
-    if (res.status === 429 || res.status >= 500) throw new UpstreamError(`translator HTTP ${res.status}`, true);
-    if (!res.ok) throw new UpstreamError(`translator HTTP ${res.status}`);
-    const j = (await res.json().catch(() => null)) as {
-      choices?: { message?: { content?: string } }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    } | null;
-    const usage = { input: j?.usage?.prompt_tokens ?? 0, output: j?.usage?.completion_tokens ?? 0 };
-    return { translations: readTranslations(j?.choices?.[0]?.message?.content ?? ''), ...usage };
-  };
-}
-
 /** The translations out of the model's reply, with or without a code fence around the JSON. [] if unreadable. */
 export function readTranslations(content: string): string[] {
   const text = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -79,3 +36,6 @@ export function readTranslations(content: string): string[] {
     return [];
   }
 }
+
+/** The request's lines as the model gets them: data in JSON, with their count to keep. */
+export const userMessage = (language: string | null, lines: string[]) => JSON.stringify({ language, count: lines.length, lines });
