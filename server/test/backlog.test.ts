@@ -1,49 +1,9 @@
 // Lines here are made up, never a song's lyrics.
 import { describe, expect, it, vi } from 'vitest';
-import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, type EventSong, type Job, type JobStore, type Sink, type Usage } from '../src/backlog';
+import { Backlog, GIVE_UP_MS, KEEP_MS, MAX_TRIES, STALL_MS, type EventSong, type Sink } from '../src/backlog';
+import { memoryJobs } from './memory';
 import { UpstreamError, type Config, type Translate } from '../src/core';
 
-export function memoryJobs(): JobStore & { jobs: Map<string, Job> } {
-  const jobs = new Map<string, Job>();
-  /** `day|who|key` -> the characters it charged. */
-  const seen = new Map<string, number>();
-  const usage = new Map<string, Usage>();
-  const givenUp = new Map<string, number>();
-  const waiting = (except: Set<string>) =>
-    [...jobs.values()].filter((j) => !except.has(j.key)).sort((a, b) => b.listeners - a.listeners || a.firstSeen - b.firstSeen);
-  return {
-    jobs,
-    get: (k) => (jobs.has(k) ? structuredClone(jobs.get(k)!) : null),
-    put: (j) => { jobs.set(j.key, structuredClone(j)); },
-    remove: (k) => { jobs.delete(k); },
-    next: (n, except) => waiting(except).slice(0, n),
-    size: (except = new Set()) => waiting(except).length,
-    // As sqlstore.ts counts them (test/sql.test.ts), also for a song that is itself in `except`.
-    ahead: (job, except) => waiting(except).filter((j) => j.listeners > job.listeners || (j.listeners === job.listeners && j.firstSeen < job.firstSeen)).length,
-    markSeen: (d, w, k, chars = 0) => {
-      const id = `${d}|${w}|${k}`;
-      const first = !seen.has(id);
-      seen.set(id, (seen.get(id) ?? 0) + chars);
-      return first;
-    },
-    seenToday: (d, w) => [...seen.keys()].filter((s) => s.startsWith(`${d}|${w}|`)).length,
-    charsToday: (d, w) => [...seen].filter(([s]) => s.startsWith(`${d}|${w}|`)).reduce((n, [, chars]) => n + chars, 0),
-    usage: (d) => usage.get(d) ?? { songs: 0, input: 0, output: 0 },
-    addUsage: (d, i, o, s) => {
-      const u = usage.get(d) ?? { songs: 0, input: 0, output: 0 };
-      usage.set(d, { songs: u.songs + s, input: u.input + i, output: u.output + o });
-    },
-    giveUp: (k, now) => { givenUp.set(k, now); },
-    gaveUpAt: (k) => givenUp.get(k) ?? null,
-    forget: (day, before) => {
-      for (const s of [...seen.keys()]) if (s.slice(0, 10) < day) seen.delete(s);
-      for (const [k, at] of [...givenUp]) if (at < before) givenUp.delete(k);
-      let n = 0;
-      for (const j of [...jobs.values()]) if (j.lastSeen < before) { jobs.delete(j.key); n++; }
-      return n;
-    },
-  };
-}
 
 function memorySink() {
   const done = new Map<string, (string | null)[]>();
@@ -77,6 +37,13 @@ function heldAi() {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * An AI that translates songs named 'ok...' and treats every other song as `other` says: how
+ * the backlog learns the AI works, so a failure is the song's.
+ */
+const worksBut = (other: Translate) => vi.fn<Translate>(async (req) =>
+  req.lines[0]!.startsWith('ok') ? { translations: req.lines.map((l) => `EN(${l})`), input: 1, output: 1, model: 'm' } : other(req));
 const song = (name: string, who = 'a') => ({ key: name, target: 'en', language: 'ta', lines: [`${name} vari onru`, `${name} vari irandu`], who });
 
 function setup(translate: Translate, c: Config = config, answerWithinMs?: number) {
@@ -198,16 +165,18 @@ describe('the backlog', () => {
     expect(await one.backlog.submit(song('one'))).toEqual({ status: 202, position: 1 });
     expect(one.store.get('one')!.tries).toBe(0);
 
-    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
+    const bad = worksBut(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
     const two = setup(bad);
+    await two.backlog.submit(song('ok'));
     for (let i = 0; i < MAX_TRIES; i++) await two.backlog.submit(song('two', `w${i}`));
     expect(two.store.get('two')).toBeNull();
     expect(two.events).toContain('gave-up');
   });
 
   it('remembers a song the AI couldn\'t translate: refused for a week without asking the AI, then tried anew', async () => {
-    const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
+    const bad = worksBut(async () => ({ translations: ['only one'], input: 1, output: 1, model: 'm' }));
     const { backlog, store, clock } = setup(bad);
+    await backlog.submit(song('ok'));
     for (let i = 0; i < MAX_TRIES; i++) await backlog.submit(song('two', `w${i}`));
     const asked = bad.mock.calls.length;
     // Anyone asking now is told so at once: the AI isn't asked, nothing is kept or counted.
@@ -216,16 +185,18 @@ describe('the backlog', () => {
     expect(store.get('two')).toBeNull();
     expect(store.seenToday('2026-11-11', 'x')).toBe(0);
     // Other songs are translated as usual.
-    expect((await backlog.submit(song('three', 'x'))).status).toBe(202);
+    expect((await backlog.submit(song('ok-three', 'x'))).status).toBe(200);
     // A week on it gets its tries again (the model may have changed).
     clock.now = NOW + GIVE_UP_MS + 1;
+    await backlog.submit(song('ok-again', 'y'));
     expect((await backlog.submit(song('two', 'y'))).status).toBe(202);
     expect(bad.mock.calls.length).toBeGreaterThan(asked + 1);
   });
 
   it('doesn\'t hold an AI that failed outright against the song', async () => {
-    const down = vi.fn<Translate>(async () => { throw new UpstreamError('401'); });
+    const down = worksBut(async () => { throw new UpstreamError('401'); });
     const { backlog, store, events } = setup(down);
+    await backlog.submit(song('ok'));
     for (let i = 0; i < MAX_TRIES; i++) await backlog.submit(song('two', `w${i}`));
     expect(events).toContain('dropped');
     expect(store.gaveUpAt('two')).toBeNull();

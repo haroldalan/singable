@@ -11,6 +11,19 @@
 // lines back unchanged, or writes another language) is dropped and remembered for a week, by
 // its key alone: asked for again meanwhile, it is refused at once, and the AI isn't asked.
 // Without that memory every request for such a song would start its tries over.
+//
+// But a failure counts against a song only while the AI is known to work: some song was
+// translated within the last hour (HEALTHY_MS). Otherwise nobody can tell whether the song or
+// the AI is at fault, so the song keeps its place and the worker waits, longer each time
+// (BACKOFF_MS). When DOWN_AFTER different songs in a row have failed that way, the AI is taken
+// to be down: the owner is told (alerts.ts), and songs wait, however long that lasts (up to
+// KEEP_MS), instead of being dropped as on 2026-11-29, when a revoked key had every song
+// dropped within a second of arriving. A listener's song is still tried at once (one at a
+// time), so recovery is seen within minutes; the first song translated ends it, the owner is
+// told, and the queue is worked through.
+//
+// When every AI is resting until a known time (a day's allowance spent), the worker sleeps
+// until then instead of waking every STALL_MS to find nothing it can do.
 import { askedChars, tomorrow, translateLines, utcDay, type Config, type Request, type Translate } from './core';
 
 export interface Job {
@@ -54,6 +67,13 @@ export interface JobStore {
   charsToday(day: string, who: string): number;
   usage(day: string): Usage;
   addUsage(day: string, input: number, output: number, songs: number): void;
+  /** Small named state that survives a restart (the AI's health, alert times), as text. */
+  meta(name: string): string | null;
+  setMeta(name: string, value: string): void;
+  /** Adds to one of the day's counts (for the daily summary). */
+  bump(day: string, name: string, by?: number): void;
+  /** The day's counts by name. */
+  counts(day: string): Record<string, number>;
   /** Remembers, by its key alone, that the AI couldn't translate this song (at `now`). */
   giveUp(key: string, now: number): void;
   /** When the AI last couldn't translate this song; null if that never happened (or was forgotten). */
@@ -113,6 +133,45 @@ export const STALL_MS = 30_000;
  */
 export const ANSWER_WITHIN_MS = 25_000;
 
+/** How long after the last song translated the AI still counts as working (see the top). */
+export const HEALTHY_MS = 60 * 60_000;
+/** Different songs failing in a row, none translated, before the AI is taken to be down. */
+export const DOWN_AFTER = 5;
+/** How long the worker waits after each failure while the AI isn't known to work. */
+export const BACKOFF_MS = [30_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 6 * 3_600_000];
+
+/** The AI's health as the backlog sees it, kept in the store's meta (survives a restart). */
+export interface Health {
+  /** When a song was last translated; null before the first. */
+  lastOk: number | null;
+  /** Songs (keys) that failed since then, while the AI wasn't known to work; at most DOWN_AFTER. */
+  failing: string[];
+  /** When the AI was taken to be down; null while it isn't. */
+  down: number | null;
+  /** How many failures in a row: picks the wait in BACKOFF_MS. */
+  step: number;
+  /** The worker starts nothing before this (ms). */
+  pauseUntil: number;
+  /** The last failure, for the alert. */
+  lastError: string;
+}
+
+const NEW_HEALTH: Health = { lastOk: null, failing: [], down: null, step: 0, pauseUntil: 0, lastError: '' };
+
+/** Tells the owner something (alerts.ts): `kind` names it, so repeats can be held back. */
+export type Notify = (kind: string, text: string) => void;
+
+/** A time for a message: "2026-11-30 09:18 UTC". */
+export const utcTime = (ms: number) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+/** A length of time for a message: "45 min", "3 h 20 min", "2 days". */
+export function duration(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+  return `${Math.round(min / 1440)} days`;
+}
+
 /** A translation that wasn't ready in time to answer with (it carries on). */
 const LATE = Symbol('late');
 
@@ -137,7 +196,81 @@ export class Backlog {
     private clock: () => number = Date.now,
     private busyWaitsMs?: number[],
     private answerWithinMs = ANSWER_WITHIN_MS,
+    private notify: Notify = () => {},
   ) {}
+
+  /** The AI's health (see the top of this file). */
+  health(): Health {
+    try {
+      const saved = this.store.meta('health');
+      return saved ? { ...NEW_HEALTH, ...(JSON.parse(saved) as Partial<Health>) } : { ...NEW_HEALTH };
+    } catch {
+      return { ...NEW_HEALTH };
+    }
+  }
+
+  private saveHealth(h: Health): void {
+    this.store.setMeta('health', JSON.stringify(h));
+  }
+
+  /** When the worker may start songs again: now, or later after failures (see the top). */
+  private resumeAt(now: number): number {
+    return Math.max(now, this.health().pauseUntil);
+  }
+
+  /** An event to the stats (Analytics Engine) and the day's counts (the daily summary). */
+  private emit(day: string, what: string, song: EventSong): void {
+    void this.sink.event(day, what, song).catch(() => {});
+    try {
+      this.store.bump(day, what);
+      if (what === 'translated' && song.model) {
+        this.store.bump(day, `translated:${song.model}`);
+        this.store.bump(day, `input:${song.model}`, song.input ?? 0);
+        this.store.bump(day, `output:${song.model}`, song.output ?? 0);
+      }
+    } catch (e) {
+      console.error(`counts: ${String((e as Error)?.message || e)}`);
+    }
+  }
+
+  /** A song was translated: the AI works. If it was down, the owner is told it is back. */
+  private translated(now: number, day: string, job: Job, model: string): void {
+    const h = this.health();
+    if (h.down !== null) {
+      const waiting = this.store.size(); // the song in hand too
+      this.emit(day, 'ai-back', about(job));
+      this.notify('back', `AI translations are back (${model}), after ${duration(now - h.down)} down. ${waiting ? `${waiting} queued song${waiting === 1 ? '' : 's'} are being translated now.` : 'No songs were waiting.'}`);
+    }
+    this.saveHealth({ ...NEW_HEALTH, lastOk: now });
+  }
+
+  /**
+   * A song failed while the AI isn't known to work: the song keeps its place and its tries,
+   * and the worker waits, longer each time. DOWN_AFTER different songs in a row: the AI is down.
+   */
+  private unsure(now: number, day: string, job: Job, r: { why: string; detail?: string; input: number; output: number }): void {
+    const h = this.health();
+    if (!h.failing.includes(job.key)) h.failing = [...h.failing, job.key].slice(-DOWN_AFTER);
+    h.lastError = r.detail || r.why;
+    // The wait grows only when a try after the last wait fails: a listener's song failing during
+    // the wait leaves it as it is (otherwise a few listeners would make it 6 hours in seconds).
+    if (now >= h.pauseUntil) {
+      h.pauseUntil = now + BACKOFF_MS[Math.min(h.step, BACKOFF_MS.length - 1)]!;
+      h.step++;
+    }
+    this.emit(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed', about(job, r));
+    if (h.down === null && h.failing.length >= DOWN_AFTER) {
+      h.down = now;
+      const waiting = this.store.size(); // the song in hand too
+      this.emit(day, 'ai-down', about(job));
+      this.notify('down', [
+        `AI translations have stopped: the last ${DOWN_AFTER} different songs all failed, and none has been translated since ${h.lastOk === null ? 'the server started' : utcTime(h.lastOk)}.`,
+        `Last error: ${h.lastError.slice(0, 400)}`,
+        `Listeners see Google's translations meanwhile. Songs stay in the queue (${waiting} waiting) and the server tries again with longer waits; a listener's new song is still tried at once. You'll get a message when it's back.`,
+      ].join('\n'));
+    }
+    this.saveHealth(h);
+  }
 
   private busyKeys = () => new Set(this.active.keys());
   private budgetLeft = (day: string) => this.store.usage(day).output < this.config.dailyOutputTokens;
@@ -182,7 +315,7 @@ export class Backlog {
       }
       job = { key: req.key, target: req.target, language: req.language, lines: req.lines, listeners: 0, firstSeen: now, lastSeen: now, tries: 0 };
       // In which pair of languages: counted with the song's languages, nothing about who asked.
-      void this.sink.event(day, 'queued', about(job)).catch(() => {});
+      this.emit(day, 'queued', about(job));
     }
     if (this.store.markSeen(day, req.who, req.key, chars)) job.listeners++;
     job.lastSeen = now;
@@ -196,14 +329,19 @@ export class Backlog {
       this.wake(this.clock() + STALL_MS);
       return this.queued(job);
     }
-    // The worker is free and nothing waits ahead: translated now, for this listener.
+    // The worker is free and nothing waits ahead: translated now, for this listener. While the AI
+    // is down, or the worker paused after failures, a listener's song is still tried, one at a
+    // time, songs waiting ahead or not: how a recovery is noticed.
     const busy = this.busyKeys();
-    if (busy.size < this.config.concurrency && this.store.ahead(job, busy) === 0 && this.budgetLeft(day)) {
+    const h = this.health();
+    const probing = h.down !== null || h.pauseUntil > now;
+    const free = probing ? busy.size === 0 : busy.size < this.config.concurrency && this.store.ahead(job, busy) === 0;
+    if (free && this.budgetLeft(day)) {
       t = await inTime(this.run(job));
       if (t === LATE) this.wake(this.clock() + STALL_MS);
       else if (t) return { status: 200, translations: t };
     } else {
-      this.wake(this.budgetLeft(day) ? now : tomorrow(now));
+      this.wake(this.budgetLeft(day) ? this.resumeAt(now) : tomorrow(now));
     }
     return this.queued(job);
   }
@@ -228,11 +366,19 @@ export class Backlog {
       if (r.ok) {
         await this.sink.done(job, r.translations, r.model, now);
         this.store.remove(job.key); // its lyrics go with it
-        void this.sink.event(day, 'translated', about(job, r)).catch(() => {});
+        this.emit(day, 'translated', about(job, r));
+        this.translated(now, day, job, r.model);
         return r.translations;
       }
       if (r.why === 'busy') {
-        void this.sink.event(day, 'ai-busy', about(job, r)).catch(() => {});
+        this.emit(day, 'ai-busy', about(job, r));
+        // Every AI resting until a known time: the worker sleeps until then.
+        if (r.retryAt !== undefined) this.saveHealth({ ...this.health(), pauseUntil: r.retryAt });
+        return null;
+      }
+      const h = this.health();
+      if (h.down !== null || h.lastOk === null || now - h.lastOk >= HEALTHY_MS) {
+        this.unsure(now, day, job, r);
         return null;
       }
       const current = this.store.get(job.key) ?? job;
@@ -242,15 +388,15 @@ export class Backlog {
         // The AI answered, unusably, to the last: the song itself is what it can't do. (An AI
         // that failed outright, say a key that stopped working, says nothing about the song.)
         if (r.why === 'bad') this.store.giveUp(job.key, now);
-        void this.sink.event(day, r.why === 'bad' ? 'gave-up' : 'dropped', about(job, r)).catch(() => {});
+        this.emit(day, r.why === 'bad' ? 'gave-up' : 'dropped', about(job, r));
       } else {
         this.store.put({ ...current, tries });
-        void this.sink.event(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed', about(job, r)).catch(() => {});
+        this.emit(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed', about(job, r));
       }
       return null;
     })().finally(() => {
       this.active.delete(job.key);
-      if (this.store.size(this.busyKeys()) > 0) this.wake(this.clock());
+      if (this.store.size(this.busyKeys()) > 0) this.wake(this.resumeAt(this.clock()));
     });
     this.active.set(job.key, p);
     return p;
@@ -258,7 +404,13 @@ export class Backlog {
 
   /** The worker: translates waiting songs in turn, `concurrency` at a time. */
   async drain(): Promise<void> {
-    const until = this.clock() + ROUND_MS;
+    const start = this.clock();
+    // Paused after failures, or until an AI's rest ends: back then, not before.
+    if (this.health().pauseUntil > start) {
+      if (this.store.size(this.busyKeys()) > 0) this.wake(this.resumeAt(start));
+      return;
+    }
+    const until = start + ROUND_MS;
     let stalled = false;
     const worker = async () => {
       while (!stalled && this.clock() < until && this.budgetLeft(utcDay(this.clock()))) {
@@ -271,7 +423,7 @@ export class Backlog {
     await Promise.all(Array.from({ length: free }, worker));
     const now = this.clock();
     if (free > 0 && this.store.size(this.busyKeys()) > 0) {
-      this.wake(!this.budgetLeft(utcDay(now)) ? tomorrow(now) : stalled ? now + STALL_MS : now);
+      this.wake(!this.budgetLeft(utcDay(now)) ? tomorrow(now) : stalled ? Math.max(now + STALL_MS, this.resumeAt(now)) : now);
     } else if (this.active.size > 0) {
       // Songs are still being translated for listeners (submit), with no worker free or nothing
       // else waiting. Each wakes the worker itself when it finishes (run); this later look is
@@ -289,7 +441,11 @@ export class Backlog {
   /** What the backlog holds now (no lyrics). */
   status() {
     const day = utcDay(this.clock());
-    return { waiting: this.store.size(this.busyKeys()), translatingNow: this.active.size, today: this.store.usage(day), budget: this.config.dailyOutputTokens };
+    const h = this.health();
+    return {
+      waiting: this.store.size(this.busyKeys()), translatingNow: this.active.size, today: this.store.usage(day), budget: this.config.dailyOutputTokens,
+      ai: { down: h.down !== null, downSince: h.down, lastTranslated: h.lastOk, failingSongs: h.failing.length, pausedUntil: h.pauseUntil > this.clock() ? h.pauseUntil : null },
+    };
   }
 }
 

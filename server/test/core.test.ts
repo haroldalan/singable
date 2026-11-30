@@ -115,7 +115,7 @@ describe('one song through the AI', () => {
 
   it('asks once more after an unusable answer, then gives up, counting what it spent', async () => {
     const bad = vi.fn<Translate>(async () => ({ translations: ['only one'], input: 5, output: 5, model: 'm' }));
-    expect(await translateLines(req, bad, [1])).toEqual({ ok: false, why: 'bad', input: 10, output: 10 });
+    expect(await translateLines(req, bad, [1])).toEqual({ ok: false, why: 'bad', input: 10, output: 10, detail: expect.stringMatching(/^unusable answer from m: /) });
     expect(bad).toHaveBeenCalledTimes(2);
   });
 

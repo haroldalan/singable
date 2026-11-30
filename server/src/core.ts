@@ -44,10 +44,11 @@ export type RestWhy = 'quota' | 'minute' | 'key-refused';
 
 /**
  * Thrown by an AI client: `busy` means try again soon (rate-limited or overloaded); `rest`, that
- * this AI shouldn't be asked again before `until` (ms).
+ * this AI shouldn't be asked again before `until` (ms). `retryAt` (providers.ts, when every AI
+ * is resting): nothing can be translated before then, so there is no point trying sooner.
  */
 export class UpstreamError extends Error {
-  constructor(message: string, readonly busy = false, readonly rest?: { why: RestWhy; until: number }) {
+  constructor(message: string, readonly busy = false, readonly rest?: { why: RestWhy; until: number }, readonly retryAt?: number) {
     super(message);
   }
 }
@@ -212,7 +213,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type Translated =
   | { ok: true; translations: (string | null)[]; input: number; output: number; model: string }
-  | { ok: false; why: 'busy' | 'failed' | 'bad'; input: number; output: number };
+  /** `detail`: what went wrong, for the log and the alerts; `retryAt`: see UpstreamError. */
+  | { ok: false; why: 'busy' | 'failed' | 'bad'; input: number; output: number; detail?: string; retryAt?: number };
 
 /**
  * One song through the AI: its distinct lines asked once (in askOrder), the answer put back
@@ -225,6 +227,7 @@ export async function translateLines(req: Request, translate: Translate, busyWai
   let input = 0;
   let output = 0;
   let waits = 0;
+  let detail = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const a = await translate({ language: req.language, target: req.target, lines: unique, attempt });
@@ -236,18 +239,24 @@ export async function translateLines(req: Request, translate: Translate, busyWai
         return { ok: true, translations: req.lines.map((l) => byLine.get(l) || null), input, output, model: a.model };
       }
       const why = usableAnswer ? 'not a translation into the target language (unchanged, or another script)' : whyUnusable(a.translations, unique);
-      console.error(`translate: unusable answer from ${a.model}, attempt ${attempt + 1}: ${why} (${req.language ?? '?'} -> ${req.target})`);
+      detail = `unusable answer from ${a.model}: ${why}`;
+      console.error(`translate: ${detail}, attempt ${attempt + 1} (${req.language ?? '?'} -> ${req.target})`);
     } catch (e) {
+      const message = String((e as Error)?.message || e);
+      // Every AI resting until a known time (a day spent, keys refused): no waiting here.
+      if (e instanceof UpstreamError && e.busy && e.retryAt !== undefined) {
+        return { ok: false, why: 'busy', input, output, detail: message, retryAt: e.retryAt };
+      }
       if (e instanceof UpstreamError && e.busy && waits < busyWaitsMs.length) {
         await sleep(busyWaitsMs[waits++]!);
         attempt--; // waiting isn't a try
         continue;
       }
-      console.error(`translate: ${String((e as Error)?.message || e)}`);
-      return { ok: false, why: e instanceof UpstreamError && e.busy ? 'busy' : 'failed', input, output };
+      console.error(`translate: ${message}`);
+      return { ok: false, why: e instanceof UpstreamError && e.busy ? 'busy' : 'failed', input, output, detail: message };
     }
   }
-  return { ok: false, why: 'bad', input, output };
+  return { ok: false, why: 'bad', input, output, detail };
 }
 
 /** A translation for this line: a non-empty string, not far longer than its line could need. */

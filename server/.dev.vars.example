@@ -3,3 +3,5 @@
 # Gemini API keys from Google AI Studio, comma-separated; leave it out to use Workers AI only.
 GEMINI_KEYS=key-one,key-two
 IP_SALT=any-long-random-string
+# A Discord webhook for alerts and the daily summary (src/alerts.ts); leave it out to only log them.
+# ALERT_WEBHOOK=https://discord.com/api/webhooks/...

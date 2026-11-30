@@ -17,6 +17,11 @@ export interface Env {
   GEMINI_KEYS?: string;
   /** Its model, e.g. "gemini-3.1-flash-lite". */
   GEMINI_MODEL: string;
+  /**
+   * A Discord webhook for alerts and the daily summary (alerts.ts; a secret: `wrangler secret
+   * put ALERT_WEBHOOK`). Without it, they only go to the log.
+   */
+  ALERT_WEBHOOK?: string;
   /** Salt for the daily listener fingerprint (a secret: `wrangler secret put IP_SALT`). */
   IP_SALT: string;
   /** Comma-separated language codes, e.g. "en,es", or "*" for every language the extension offers. */

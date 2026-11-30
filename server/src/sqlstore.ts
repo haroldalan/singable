@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, songs INTEGER NOT NULL, 
 -- AIs left alone until a time (providers.ts): a day's allowance spent, a key refused. By name
 -- ('workers-ai', 'gemini-3'), never a key.
 CREATE TABLE IF NOT EXISTS rests (name TEXT PRIMARY KEY, until INTEGER NOT NULL, why TEXT NOT NULL);
+-- Small state that must survive a restart: the AI's health (backlog.ts), when each alert was
+-- last sent (alerts.ts).
+CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- The day's counts for the daily summary (alerts.ts): songs queued, translated per model, given
+-- up... No song, no listener. Kept 30 days.
+CREATE TABLE IF NOT EXISTS counts (day TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, name));
 `;
 
 type Row = { key: string; target: string; language: string | null; lines: string; listeners: number; first_seen: number; last_seen: number; tries: number };
@@ -99,6 +105,18 @@ export function sqlStore(sql: SqlStorage): JobStore {
         day, songs, input, output,
       );
     },
+    meta(name) {
+      return sql.exec<{ value: string }>('SELECT value FROM meta WHERE name = ?', name).toArray()[0]?.value ?? null;
+    },
+    setMeta(name, value) {
+      sql.exec('INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)', name, value);
+    },
+    bump(day, name, by = 1) {
+      sql.exec('INSERT INTO counts (day, name, n) VALUES (?, ?, ?) ON CONFLICT(day, name) DO UPDATE SET n = n + excluded.n', day, name, by);
+    },
+    counts(day) {
+      return Object.fromEntries(sql.exec<{ name: string; n: number }>('SELECT name, n FROM counts WHERE day = ?', day).toArray().map((r) => [r.name, r.n]));
+    },
     giveUp(key, now) {
       sql.exec('INSERT OR REPLACE INTO given_up (key, at) VALUES (?, ?)', key, now);
     },
@@ -109,6 +127,7 @@ export function sqlStore(sql: SqlStorage): JobStore {
       sql.exec('DELETE FROM seen WHERE day < ?', day);
       sql.exec('DELETE FROM given_up WHERE at < ?', before);
       sql.exec('DELETE FROM rests WHERE until < ?', Date.parse(day));
+      sql.exec('DELETE FROM counts WHERE day < ?', new Date(Date.parse(day) - 30 * 86_400_000).toISOString().slice(0, 10));
       sql.exec('DELETE FROM usage WHERE day < ?', new Date(Date.parse(day) - 90 * 86_400_000).toISOString().slice(0, 10));
       return sql.exec('DELETE FROM jobs WHERE last_seen < ?', before).rowsWritten;
     },
@@ -123,6 +142,9 @@ export function restStore(sql: SqlStorage): RestStore {
     },
     rest(name, until, why: RestWhy) {
       sql.exec('INSERT OR REPLACE INTO rests (name, until, why) VALUES (?, ?, ?)', name, until, why);
+    },
+    resting(now) {
+      return sql.exec<{ name: string; until: number; why: RestWhy }>('SELECT name, until, why FROM rests WHERE until > ? ORDER BY name', now).toArray();
     },
   };
 }

@@ -35,7 +35,9 @@ Durable Object (src/translator.ts, src/backlog.ts)
   ordered by listeners (each counted once a day) then age. One Durable Object owns it, so
   it never asks the AIs for more than `CONCURRENCY` songs at a time. A song's lyrics are deleted
   as soon as it's translated; a song nobody asked for in 30 days leaves with its lyrics; a song
-  the AI fails three times is dropped.
+  the AI fails three times is dropped, but only while the AI is known to work (a song
+  translated within the hour). Otherwise the song keeps its place: five different songs
+  failing in a row means the AI is down, and songs wait for it (`src/backlog.ts`, top).
 - **Translated songs cost nothing to serve.** They're answered from Cloudflare's cache in the
   data centre (about 90 ms), else the database, with no writes. Only new songs reach the
   Durable Object and write anything, so the free plan's limits are spent on new songs.
@@ -118,6 +120,15 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
 (`WXT_AI_SERVER=off` builds without AI translations).
 
 ## Look after it
+
+- **Told on Discord** (`src/alerts.ts`): set a webhook once, in THA Studio's #moderator-only
+  (channel settings > Integrations > Webhooks > New Webhook > Copy Webhook URL), then
+  `npx wrangler secret put ALERT_WEBHOOK` and paste it. It posts when AI translations stop
+  (five different songs failed in a row), when they're back, and when a Gemini key is refused
+  (each at most once every 6 hours), and every day at 00:15 UTC a summary of the day before:
+  songs per model, given up, Gemma's share of its free neurons, what waits, what rests. No
+  summary in the morning means the Worker itself is broken. Without the secret, messages
+  only go to the log. `GET /v1/backlog` shows the same health (`ai`) at any time.
 
 - **What happened:** `npm run stats`. Every request adds one data point to Workers Analytics
   Engine (`src/stats.ts`, the `singable_stats` dataset): how it was answered (from the data
