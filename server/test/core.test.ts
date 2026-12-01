@@ -155,6 +155,12 @@ describe('one song through the AI', () => {
     // Kanji-only lines in a Japanese answer are fine once there is kana somewhere.
     expect(inTargetLanguage(['一期一会', '君が好き', 'line three'], lines, 'ja')).toBe(true);
     expect(inTargetLanguage(['一期一会', '我喜欢你', 'line three'], lines, 'ja')).toBe(false);
+    // K-pop into Chinese keeps English words inside lines: counted by words, not letters, against
+    // characters (2026-12-01). An answer in English instead of Chinese still isn't Chinese.
+    const kpop = ['우린 빛나 supernova tonight', 'boom boom 내 맘이 터져', 'electric feeling 너와 나'];
+    expect(inTargetLanguage(['我们闪耀 supernova tonight', 'boom boom 我的心在爆炸', 'electric feeling 你和我'], kpop, 'zh-CN')).toBe(true);
+    expect(inTargetLanguage(['we shine supernova tonight', 'boom boom my heart explodes', 'electric feeling you and me'], kpop, 'zh-CN')).toBe(false);
+    expect(inTargetLanguage(['私たちは輝く supernova tonight', 'boom boom 私の心が弾ける', 'electric feeling 君と私'], kpop, 'ja')).toBe(true);
     // Chinese; Punjabi in either of its scripts.
     expect(inTargetLanguage(['第一行', '第二行', '第三行'], lines, 'zh-CN')).toBe(true);
     expect(inTargetLanguage(['ਪਹਿਲੀ ਲਾਈਨ', 'ਦੂਜੀ ਲਾਈਨ', 'ਤੀਜੀ'], lines, 'pa')).toBe(true);

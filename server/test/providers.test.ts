@@ -26,7 +26,7 @@ describe('Workers AI', () => {
 
   it('rests until 00:00 UTC when the day\'s neurons are spent; busy on capacity; failed otherwise', async () => {
     const quota = workersAiError('4006: you have used up your daily free allocation of 10,000 neurons, please upgrade', NOW);
-    expect(quota.rest).toEqual({ why: 'quota', until: Date.UTC(2026, 11, 1) });
+    expect(quota.rest).toEqual({ why: 'quota', until: NOW + 3_600_000 });
     expect(quota.busy).toBe(false);
     expect(workersAiError('3040: Capacity temporarily exceeded, please try again.', NOW)).toMatchObject({ busy: true, rest: undefined });
     expect(workersAiError('timed out', NOW).busy).toBe(true);

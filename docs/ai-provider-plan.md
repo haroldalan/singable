@@ -71,7 +71,8 @@ If both are unavailable, listeners keep Google's translation, as today.
    - temperature 0.3, as now.
 
    A run-out daily allowance (Cloudflare's "used up your daily free allocation" error) rests it
-   until 00:00 UTC.
+   for an hour, then it is tried again: the allowance is counted over the last 24 hours, not per
+   UTC day as Cloudflare's docs say (seen 2026-12-01), so it comes back as old requests age out.
 3. **`src/gemini.ts`**: Gemini 3.1 Flash-Lite through `generateContent`, with:
    - `thinkingLevel: minimal`;
    - JSON answers;

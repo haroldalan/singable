@@ -48,12 +48,19 @@ export function inTargetLanguage(translations: string[], lines: string[], target
   const want = expectedScript([target]);
   if (!want) return true;
   const own = new Set([want, ...otherScripts([target]), ...(want === 'Jpan' ? ['Hani' as const] : []), ...(ALSO_LATIN.has(target) ? ['Latn' as const] : [])]);
+  // A Chinese character, a kana or a Hangul syllable carries about what a whole English word
+  // does, and K-pop keeps many English words inside its lines ("supernova", "boom"): counted by
+  // letters, good Chinese answers had more Latin letters than characters and were thrown away
+  // (aespa's "Supernova", both AIs, every try, 2026-12-01). For these scripts English counts by
+  // words.
+  const byWords = want === 'Hani' || want === 'Jpan' || want === 'Kore';
   let all = 0;
   let inOwn = 0;
   let kana = 0;
   translations.forEach((t, i) => {
-    for (const [script, n] of scriptCounts(t)) {
+    for (const [script, letters] of scriptCounts(t)) {
       if (script === 'Latn' && kept(i)) continue;
+      const n = script === 'Latn' && byWords ? (t.match(/\p{Script=Latin}+/gu) ?? []).length : letters;
       all += n;
       if (own.has(script)) inOwn += n;
       if (script === 'Jpan') kana += n;

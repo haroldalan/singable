@@ -1,8 +1,8 @@
 // The first AI: Gemma 4 26B on Cloudflare Workers AI, through the Worker's `AI` binding. Free up
-// to 10,000 neurons a day (a song takes about 20: about 500 songs a day), no key, nothing kept.
+// to 10,000 neurons a day (a song takes about 20 to 25: 400 to 500 songs a day), no key, nothing kept.
 // Chosen 2026-11-30 in a blind test of 15 real songs (docs/ai-provider-plan.md): level with
 // Gemini 3.1 Flash-Lite, which takes over when this one's day is spent (providers.ts).
-import { tomorrow, UpstreamError, type AiAnswer, type Translate } from './core';
+import { UpstreamError, type AiAnswer, type Translate } from './core';
 import { readTranslations, systemPrompt, userMessage } from './prompt';
 
 /** What this file uses of the `AI` binding (the real one is `Ai` in @cloudflare/workers-types). */
@@ -18,14 +18,23 @@ export interface WorkersAiOptions {
 }
 
 /**
- * An error from Workers AI, sorted: the day's free neurons spent (rest until 00:00 UTC, when
- * they come back), busy (capacity, rate limits, timeouts, the service down), or anything else.
+ * How long Workers AI rests once its free neurons are spent. Cloudflare's docs say the 10,000
+ * come back at 00:00 UTC, but on 2026-12-01 the refusal came at 08:15 UTC after 4,483 neurons
+ * that day (10,079 over the 24 hours before it), and Gemma answered again at 18:15 UTC: the
+ * allowance is counted over the last 24 hours. So the space comes back bit by bit as old
+ * requests age out, and one refused request an hour finds it (it costs no neurons).
+ */
+export const QUOTA_REST_MS = 3_600_000;
+
+/**
+ * An error from Workers AI, sorted: the free neurons spent (rest QUOTA_REST_MS, then try
+ * again), busy (capacity, rate limits, timeouts, the service down), or anything else.
  * Workers AI's errors carry a code and a message ("4006: you have used up your daily free
  * allocation of 10,000 neurons ...", "3040: Capacity temporarily exceeded ...").
  */
 export function workersAiError(message: string, now: number): UpstreamError {
   if (/\b4006\b|daily free allocation|neurons/i.test(message)) {
-    return new UpstreamError(`workers ai: ${message}`, false, { why: 'quota', until: tomorrow(now) });
+    return new UpstreamError(`workers ai: ${message}`, false, { why: 'quota', until: now + QUOTA_REST_MS });
   }
   const busy = /\b(3040|3036|3007|3008|429|5\d\d)\b|capacity|rate.?limit|timed? ?out|overloaded|unavailable|try again/i.test(message);
   return new UpstreamError(`workers ai: ${message}`, busy);
