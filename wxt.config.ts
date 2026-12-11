@@ -17,10 +17,10 @@ export default defineConfig({
   webExt: { disabled: true },
   zip: {
     // The Firefox sources zip is built from this folder: never ship the signed-in test
-    // browser profile (.live) or local probes.
+    // browser profiles (.live, live-logs) or local probes and notes (.claude).
     // assets/: the README's images and video, not needed to build.
     // server/: the translation server, not part of the extension.
-    excludeSources: ['.live/**', '.output/**', 'tools/probe/**', 'assets/**', '.env*', 'server/**'],
+    excludeSources: ['.live/**', 'live-logs/**', '.claude/**', '.output/**', 'tools/probe/**', 'assets/**', '.env*', 'server/**'],
   },
   hooks: {
     // The toolbar button has no popup of its own: a click goes to Spotify, and only a Spotify

@@ -3,6 +3,19 @@
 All notable changes to Singable (formerly Spotify Karaoke) are documented here.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [4.1.1] — not yet released
+
+### Changed
+- **Discord in the popup's footer**, where GitHub was (GitHub is the star card above it): Singable's community is on THA Studio's Discord.
+- **Mandarin songs into Chinese (Simplified or Traditional)**: Google's conversion between the two scripts only. The AI was also asked, and could reword the song's own lines (34 of 46 in one song) instead of leaving them as they are.
+
+### Fixed
+- **Romanizations no longer wait on a Google Translate that never answers** (a firewall, a captive portal): a request to Google gives up after 10 seconds, and the romanizations made on your device show then, with the translation tried again later. They used to wait for as long as the connection took to give up.
+- **Romanized readings**: Japanese months with digits (7月 *shichigatsu*, 3月9日 *sangatsu kokonoka*) and 降り止む (*furi yamu*, rain stopping, not getting off a train); Mandarin 睡不着 (*shuì bù zháo*), 看得见 (*kàn de jiàn*), 舍不得 (*shě bù de*); Tamil words ending in ங் spelt with "ng" as fans write them (*vaatthi kamming*, *taarling*). Songs romanized before are romanized again.
+- **Word by word on Arabic and Hebrew lines** fills from the right, where those lines start (it filled from the last word).
+- **At a song change, the last song's lyrics keep Spotify's highlight** while they slide away (for most of a second they were all dimmed, as lines still to come).
+- **A song in the mini player**: lines already sung there are no longer rewritten when the AI's translation arrives while Spotify's own lyrics view is closed.
+
 ## [4.1.0] — 2026-11-28
 
 ### Added
