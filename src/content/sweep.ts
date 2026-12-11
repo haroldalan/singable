@@ -143,6 +143,22 @@ function lookOf(el: HTMLElement): string {
   return [el.getAttribute('data-sk-big'), el.getAttribute('data-sk-a'), el.getAttribute('data-sk-b'), el.hasAttribute('data-sk-hide'), el.hasAttribute('data-sk-compact'), el.clientWidth].join('\n');
 }
 
+/** A letter of a right-to-left script (Hebrew, Arabic, Syriac, Thaana, N'Ko...). */
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
+/** A letter of any script. */
+const LETTER = /\p{L}/u;
+
+/**
+ * Whether a part of the line reads right to left: set so, or (as Spotify draws lyrics, left
+ * to right) its first letter is one of a right-to-left script, so the browser draws the words
+ * from the right.
+ */
+function readsRightToLeft(el: HTMLElement, slot: Slot, text: string): boolean {
+  if (slotStyle(el, slot)?.style.direction === 'rtl') return true;
+  const first = [...text].find((c) => LETTER.test(c));
+  return !!first && RTL_LETTER.test(first);
+}
+
 /** Lays out the mask of every part of the line shown; the parts it swept. */
 function masks(doc: Document, el: HTMLElement): Slot[] {
   const swept: Slot[] = [];
@@ -152,7 +168,10 @@ function masks(doc: Document, el: HTMLElement): Slot[] {
     const rows = text ? layout(doc, el, slot, text) : [];
     if (!rows.length) continue;
     // Each row's mask: opaque up to the point reached (--sk-p of the way along all the part's
-    // rows end to end), then fading out; under them, the whole part dimmed.
+    // rows end to end), then fading out; under them, the whole part dimmed. A part that reads
+    // right to left (Arabic, Hebrew) fills from each row's right edge: measured from the left,
+    // it filled from its last word (2026-12-11).
+    const angle = readsRightToLeft(el, slot, text ?? '') ? 270 : 90;
     const total = rows.reduce((n, r) => n + r.width, 0);
     const x = `var(--sk-p) * ${Math.round(total + FEATHER)}px`;
     let offset = 0;
@@ -160,7 +179,7 @@ function masks(doc: Document, el: HTMLElement): Slot[] {
     const sizes: string[] = [];
     const poses: string[] = [];
     for (const r of rows) {
-      imgs.push(`linear-gradient(90deg, #000 calc(${x} - ${Math.round(offset + FEATHER)}px), transparent calc(${x} - ${Math.round(offset - FEATHER)}px))`);
+      imgs.push(`linear-gradient(${angle}deg, #000 calc(${x} - ${Math.round(offset + FEATHER)}px), transparent calc(${x} - ${Math.round(offset - FEATHER)}px))`);
       sizes.push(`${Math.ceil(r.width)}px ${Math.ceil(r.height)}px`);
       poses.push(`${Math.floor(r.left)}px ${Math.round(r.top)}px`);
       offset += r.width;

@@ -394,12 +394,26 @@ export class Backlog {
         this.emit(day, r.why === 'bad' ? 'ai-bad-answer' : 'ai-failed', about(job, r));
       }
       return null;
-    })().finally(() => {
-      this.active.delete(job.key);
-      if (this.store.size(this.busyKeys()) > 0) this.wake(this.resumeAt(this.clock()));
-    });
+    })().then(
+      (t) => { this.ended(job, t !== null); return t; },
+      (e: unknown) => { this.ended(job, false); throw e; },
+    );
     this.active.set(job.key, p);
     return p;
+  }
+
+  /**
+   * A song's turn is over: the worker is woken for the songs still waiting. After a song that
+   * wasn't translated, not before STALL_MS, as drain() asks: the Durable Object keeps the
+   * earliest alarm asked for (translator.ts wakeAt), so a wake "now" from here would win, and a
+   * failing song, still first in line, was tried again at once: all its tries within a second
+   * (2026-12-11, seen on a local server with the AI broken: three songs dropped in 0.42 s).
+   */
+  private ended(job: Job, translated: boolean): void {
+    this.active.delete(job.key);
+    if (this.store.size(this.busyKeys()) === 0) return;
+    const now = this.clock();
+    this.wake(translated ? this.resumeAt(now) : Math.max(now + STALL_MS, this.resumeAt(now)));
   }
 
   /** The worker: translates waiting songs in turn, `concurrency` at a time. */

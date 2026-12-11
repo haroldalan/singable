@@ -250,7 +250,11 @@ function countedNumber(tokens: JapaneseToken[], i: number, out: JapaneseToken[])
   const digits = tokens.slice(i, j).map((t) => t.surface_form).join('');
   const n = parseNumber(digits);
   if (n === null) return null;
-  const isCounterToken = (counter.pos === '名詞' && counter.pos_detail_1 === '接尾') || counter.surface_form === 'つ';
+  // After digits the dictionary takes some counters for words of their own: 7月 is 7 + 月
+  // "tsuki" (moon), as the noun, so "7 tsuki no sora" (2026-12-11). Written in kanji (七月) or
+  // full-width digits it has them as one word. A counter after digits is that counter.
+  const isCounterToken = (counter.pos === '名詞' && counter.pos_detail_1 === '接尾') || counter.surface_form === 'つ' ||
+    (counter.pos === '名詞' && isCounter(counter.surface_form) && /[0-9\uFF10-\uFF19]/.test(digits));
   if (!isCounterToken) return null;
   let reading: string | null;
   // 十分 written in kanji is "juubun" (enough); ten minutes is written 10分.
@@ -292,6 +296,10 @@ function withLyricReadings(tokens: JapaneseToken[]): JapaneseToken[] {
       i++;
     } else if (PEOPLE[t.surface_form]) {
       out.push({ ...t, reading: PEOPLE[t.surface_form] });
+    } else if (t.surface_form === '降り' && t.reading === 'オリ' && next?.pos === '動詞' && next.surface_form.startsWith('止')) {
+      // 降り止む (the rain stops) is 降る "furu", which the dictionary only has as one word in its
+      // other compounds (降り続く, 降り注ぐ); split, it reads 降りる "oriru" (Lemon: "ori yamu").
+      out.push({ ...t, basic_form: '降る', reading: 'フリ' });
     } else if (SUNG[t.surface_form]) {
       out.push({ ...t, reading: SUNG[t.surface_form] });
     } else if (readsIi(t, prev)) {

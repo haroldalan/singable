@@ -338,15 +338,19 @@ export class LineStore {
    * The song the lyrics view shows, and the place of the line being sung in it (null: can't
    * be told). Lines kept in Google's words (aiFrom) take the AI's again once they
    * are ahead of the listener (a song played again, or sought back to the start), and another
-   * song shown lets the last one have the AI's throughout next time.
+   * song shown lets the last one have the AI's throughout next time. A view showing no lyrics
+   * (null) changes nothing: another view (the mini player's) may be showing the song.
    */
   playing(song: Song | null, line: number | null) {
+    // A view with no lyrics (the main window's while the mini player shows them) says nothing
+    // about the song being sung: it used to clear it, and an AI translation arriving then
+    // rewrote lines the mini player had already sung (2026-12-11).
+    if (!song) return;
     for (const other of this.songs.values()) {
       if (other === song || other.sung === undefined) continue;
       delete other.sung;
       delete other.aiFrom;
     }
-    if (!song) return;
     if (line === null) return;
     song.sung = line;
     let changed = false;

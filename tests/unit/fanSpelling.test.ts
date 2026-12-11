@@ -76,6 +76,14 @@ describe('Gurmukhi addak and Malayalam', () => {
 });
 
 describe('Tamil', () => {
+  it('keeps the g of a word-final ng (English words written in Tamil)', () => {
+    expect(romanizeTamil('வாத்தி கம்மிங்')).toBe('vaatthi kamming');
+    expect(romanizeTamil('டார்லிங்')).toBe('taarling');
+    expect(romanizeTamil('ஃபீலிங்')).toBe('feeling');
+    expect(romanizeTamil('டார்லிங்,')).toBe('taarling,');
+    // Before க the g is in the next letter.
+    expect(romanizeTamil('எங்க')).toBe('enga');
+  });
   it('writes the long e and o "e" and "o"', () => {
     expect(romanizeTamil('எங்கேயோ')).toBe('engeyo');
     expect(romanizeTamil('தேடி')).toBe('thedi');
@@ -94,6 +102,33 @@ describe('Tamil', () => {
     expect(romanizeTamil('ஹீரோ')).toBe('hero');
     expect(romanizeTamil('போன்')).toBe('phone');
     expect(romanizeTamil('என் baby')).toBe('en baby');
+  });
+});
+
+describe('Mandarin readings pinyin-pro gets wrong in common lyrics', () => {
+  it('reads 不着 as zháo, 得 before a complement as de, and 舍不得 as shě', () => {
+    expect(romanizeMandarin('我睡不着')).toBe('wǒ shuì bù zháo');
+    expect(romanizeMandarin('找不着你')).toBe('zhǎo bù zháo nǐ');
+    expect(romanizeMandarin('睡不著')).toBe('shuì bù zháo');
+    expect(romanizeMandarin('看得见')).toBe('kàn de jiàn');
+    expect(romanizeMandarin('听得到')).toBe('tīng de dào');
+    expect(romanizeMandarin('跑得快')).toBe('pǎo de kuài');
+    expect(romanizeMandarin('爱得深')).toBe('ài de shēn');
+    expect(romanizeMandarin('笑得很甜')).toBe('xiào de hěn tián');
+    expect(romanizeMandarin('舍不得')).toBe('shě bù de');
+    expect(romanizeMandarin('恨不得')).toBe('hèn bù de');
+  });
+  it('leaves the words where they are read right as they were', () => {
+    expect(romanizeMandarin('不着边际')).toBe('bù zhuó biān jì');
+    expect(romanizeMandarin('看着你')).toBe('kàn zhe nǐ');
+    expect(romanizeMandarin('着急')).toBe('zháo jí');
+    expect(romanizeMandarin('我得到了')).toBe('wǒ dé dào le');
+    expect(romanizeMandarin('值得')).toBe('zhí dé');
+    expect(romanizeMandarin('获得')).toBe('huò dé');
+    expect(romanizeMandarin('不得不')).toBe('bù dé bù');
+    expect(romanizeMandarin('记得')).toBe('jì de');
+    expect(romanizeMandarin('I love 你 baby')).toBe('I love nǐ baby');
+    expect(romanizeMandarin('你好！世界')).toBe('nǐ hǎo ！ shì jiè');
   });
 });
 

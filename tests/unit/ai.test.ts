@@ -55,6 +55,26 @@ describe('the AI client', () => {
       .toEqual({ translated: [null, 'Come, lean on me'], gaps: 1 });
   });
 
+  it("doesn't ask about a Mandarin song for a listener who reads Chinese, whose answer would only reword it", async () => {
+    // Made-up lines. Asked, the AI kept them, the server refused that, and its second try
+    // reworded the lyrics (a real song, 2026-12-11).
+    const mandarin = ['我在夜里想你', '风吹过这座城市', '我们一起走吧'];
+    const s = server(200, { translations: ['x', 'y', 'z'] });
+    for (const target of ['zh-CN', 'zh-TW']) {
+      for (const language of ['zh', 'zh-Hans', null]) {
+        expect(await aiTranslate({ lines: mandarin, target, language }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'same' });
+        expect(await aiLookup({ lines: mandarin, target, language }, { server: SERVER, fetch: s.fetch })).toEqual({ unavailable: 'same' });
+      }
+    }
+    expect(s.f).not.toHaveBeenCalled();
+    // Into another language, a Cantonese song, a song with English verses: asked as before.
+    const ok = server(200, { translations: ['a', 'b', 'c'] });
+    await aiTranslate({ lines: mandarin, target: 'ko', language: 'zh' }, { server: SERVER, fetch: ok.fetch });
+    await aiTranslate({ lines: ['我哋一齊行', '佢唔係你', '風吹過呢個城市'], target: 'zh-TW', language: 'yue' }, { server: SERVER, fetch: ok.fetch });
+    await aiTranslate({ lines: ['我在夜里想你', 'I miss you every night', 'Hold me close tonight'], target: 'zh-CN', language: 'zh' }, { server: SERVER, fetch: ok.fetch });
+    expect(ok.f).toHaveBeenCalledTimes(3);
+  });
+
   it('asks nothing without a server', async () => {
     const s = server(200, {});
     expect(await aiTranslate({ lines, target: 'en' }, { server: '', fetch: s.fetch })).toEqual({ unavailable: 'off' });
@@ -188,6 +208,26 @@ describe('AI translations on screen', () => {
     // Another song shown: this one has the AI's throughout when it comes back.
     store.playing(store.addSong(['vera paadal'], 'ta'), null);
     expect(shown()).toEqual(five.map((l) => `ai(${l})`));
+  });
+
+  it('arriving mid-song in the mini player, leaves its sung lines alone while the main window shows no lyrics', async () => {
+    const five = ['onru', 'irandu', 'moonru', 'naangu', 'aindhu'];
+    let answer!: (v: { translated: (string | null)[] | null }) => void;
+    const ai = vi.fn<AiProcessor>(() => new Promise((r) => { answer = r; }));
+    const store = new LineStore(google, settings(), ai);
+    const song = store.addSong(five, 'ta');
+    store.touch(song, true);
+    await flush();
+    // Two views of one store: the mini player's shows the song, line 2 being sung; the main
+    // window's, its lyrics closed, shows none. Their passes interleave.
+    store.playing(song, 1);
+    store.playing(null, null);
+    answer({ translated: five.map((l) => `ai(${l})`) });
+    await flush();
+    store.playing(null, null);
+    store.playing(song, 1);
+    store.playing(null, null);
+    expect(five.map((l) => store.resolve(song, l)!.info.translated!.en)).toEqual(['g(onru)', 'g(irandu)', 'g(moonru)', 'ai(naangu)', 'ai(aindhu)']);
   });
 
   it('arriving before anything is sung, or before Google\'s, shows the AI\'s throughout', async () => {

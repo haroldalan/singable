@@ -34,9 +34,49 @@ export function toSimplified(line: string): string {
     .join('');
 }
 
+/**
+ * What a complement after 得 starts with (看得见, 听得到, 跑得快, 爱得深, 笑得很甜, 美得像画):
+ * 得 there is the particle "de". pinyin-pro reads 得 standing alone as "dé" (2026-12-11).
+ */
+const COMPLEMENT = /[见到清懂完起出开住动上下过来去好快慢多少太很更这那真像深对美甜痛累远近久满高低大小早晚]/u;
+/** Before 得 in the words where it is "dé" (值得, 获得, 取得, 难得) or a verb of its own (我得到). */
+const DE_WORD_AFTER = /[我你他她它们谁值获取赢博难心应所求懒自不]/u;
+/** 舍不得, 恨不得, 巴不得, 怪不得, 由不得: 得 is "de". */
+const BU_DE_AFTER = /[舍恨巴怪由怨顾]/u;
+const HAN_CHAR = /^\p{Script=Han}$/u;
+
+/**
+ * Readings pinyin-pro gets wrong in lines sung often, for the character at `i`, or undefined:
+ * 不着 is "bù zháo" (睡不着, 找不着; but 不着边际 "zhuó"), 得 before a complement is "de", 舍
+ * in 舍不得 is "shě".
+ */
+function sungReading(chars: string[], i: number): string | undefined {
+  const [prev, ch, next] = [chars[i - 1] ?? '', chars[i]!, chars[i + 1] ?? ''];
+  if (ch === '着' && prev === '不') return next === '边' ? 'zhuó' : 'zháo';
+  if (ch === '舍' && next === '不' && chars[i + 2] === '得') return 'shě';
+  if (ch === '得') {
+    if (prev === '不' && BU_DE_AFTER.test(chars[i - 2] ?? '')) return 'de';
+    if (HAN_CHAR.test(prev) && !DE_WORD_AFTER.test(prev) && COMPLEMENT.test(next)) return 'de';
+  }
+  return undefined;
+}
+
 /** A Mandarin line in pinyin with tone marks; other words (English, numbers) as written. */
 export function romanizeMandarin(line: string): string {
-  return pinyin(toSimplified(line), { toneType: 'symbol', type: 'string', nonZh: 'consecutive' }).replace(/\s{2,}/g, ' ').trim();
+  const text = toSimplified(line);
+  const syllables = pinyin(text, { toneType: 'symbol', type: 'array', nonZh: 'consecutive' });
+  // One reading per Chinese character, one per run of anything else: the readings line up with
+  // the characters, so a few can be put right by their neighbours.
+  const chars = [...text];
+  const pieces = text.match(/\p{Script=Han}|[^\p{Script=Han}]+/gu) ?? [];
+  if (pieces.length === syllables.length) {
+    let at = 0;
+    pieces.forEach((piece, k) => {
+      if (HAN_CHAR.test(piece)) syllables[k] = sungReading(chars, at) ?? syllables[k]!;
+      at += [...piece].length;
+    });
+  }
+  return syllables.join(' ').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** Characters written in Cantonese and not in Mandarin (嘅 "ge3", 咗 "zo2", 唔 "m4"...). */

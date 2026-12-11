@@ -68,11 +68,19 @@ function lookOf(doc: Document, sample: HTMLElement, cls: string, now: number): {
   }
 }
 
-/** For each line on screen, its place in the lyrics (`lines`), in order; null where none fits. */
+/**
+ * For each line on screen, its place in the lyrics (`lines`), in order; null where none fits.
+ * Each list on screen (two at a song change) is placed from the start of the lyrics.
+ */
 export function placeLines(els: Element[], lines: string[]): (number | null)[] {
   const keys = lines.map(normalizeLine);
   let k = 0;
+  let list: Element | null | undefined;
   return els.map((el) => {
+    if (el.parentElement !== list) {
+      list = el.parentElement;
+      k = 0;
+    }
     const own = normalizeLine(lineText(el));
     if (!own) return null;
     // The next line with this text, a few ahead at most (a line Spotify left out).
@@ -89,7 +97,8 @@ export function placeLines(els: Element[], lines: string[]): (number | null)[] {
 /**
  * Lights the line `nowMs` is in (its start less `leadMs` reached; `starts` per line of the
  * lyrics, in order), and gives every other line the look of where it really is; with no clock
- * (null), leaves every line as Spotify has it. The line lit and its place, or null.
+ * (null), leaves every line as Spotify has it, as it does the lines of a list on screen that
+ * holds none of the lyrics' lines. The line lit and its place, or null.
  */
 export function lightLines(
   doc: Document,
@@ -100,6 +109,21 @@ export function lightLines(
   leadMs: number,
   now = Date.now(),
 ): { el: HTMLElement; j: number } | null {
+  // The lists on screen that are the song's: more than half their lines found in its lyrics.
+  // Another list (the last song's, sliding out for most of a second at a song change, where a
+  // line or two may match this song's; lines a late copy in the original script was laid over)
+  // took its looks from this song's clock: all of it "to come", its lit line dimmed
+  // (2026-12-11). It stays as Spotify has it, and none of its lines is lit.
+  const lists = new Map<Element | null, { found: number; lines: number }>();
+  els.forEach((el, i) => {
+    if (!HAS_WORDS.test(el.textContent ?? '')) return;
+    const n = lists.get(el.parentElement) ?? { found: 0, lines: 0 };
+    n.lines++;
+    if (place[i] != null) n.found++;
+    lists.set(el.parentElement, n);
+  });
+  const ofSong = new Set([...lists].filter(([, n]) => n.found * 2 > n.lines).map(([list]) => list));
+  place = place.map((p, i) => (ofSong.has(els[i].parentElement) ? p : null));
   // Lines with any text, "♪" (an instrumental break) included: Spotify lights those too.
   const shown = els.filter((el) => (el.textContent ?? '').trim());
   // Spotify's classes for each state: the lines after the one it lights share one class, which
@@ -148,7 +172,7 @@ export function lightLines(
 
   // Only lines with words are given a look ("♪" is Spotify's to draw).
   shown.forEach((el, i) => {
-    if (!clocked || !HAS_WORDS.test(el.textContent ?? '')) {
+    if (!clocked || !HAS_WORDS.test(el.textContent ?? '') || !ofSong.has(el.parentElement)) {
       if (el.hasAttribute(LIT_ATTR)) el.removeAttribute(LIT_ATTR);
       return;
     }

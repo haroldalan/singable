@@ -23,7 +23,7 @@ import { sameWords } from '../../shared/lineMix';
 import { fingerprint } from '../../shared/fingerprint';
 import { recordHealth } from '../health';
 import { loadPause, nextPause, savePause, type Pause } from './pause';
-import { sentenceCase, translationNeeded } from './process';
+import { chineseIntoChinese, sentenceCase, translationNeeded } from './process';
 import { respelled } from './respelled';
 import type { AiResult } from '../../shared/types';
 import { AI_SERVER } from '../../shared/ai';
@@ -102,6 +102,8 @@ async function plan(req: Song, o: AiOptions): Promise<{ server: string; key: str
   if (!server) return { unavailable: 'off' };
   // Already in the target language: nothing to ask (the same check Google's translation makes).
   if (!translationNeeded(req.lines, req.language, req.target)) return { unavailable: 'same' };
+  // A Mandarin song into Chinese: Google's translation is the script, the AI has nothing to add.
+  if (chineseIntoChinese(req.lines, req.language, req.target)) return { unavailable: 'same' };
   if (!(await aiServes(req.target))) return { unavailable: 'unsupported' };
   return { server, key: `ai2:${req.target}:${hash(req.lines.join('\n'))}` };
 }

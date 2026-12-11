@@ -224,7 +224,13 @@ const OPS: Record<string, Op> = {
           const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
           if (!match.some((m) => url.includes(m))) return real(input, init);
           if (!delayMs) return Promise.reject(new TypeError('Failed to fetch (dev kit: breakNetwork)'));
-          return new Promise<void>((r) => setTimeout(r, delayMs)).then(() => real(input, init));
+          // A slow network still lets a request give up (its signal), as a real one does.
+          return new Promise<Response>((resolve, reject) => {
+            const signal = init?.signal;
+            if (signal?.aborted) return reject(signal.reason);
+            const timer = setTimeout(() => resolve(real(input, init)), delayMs);
+            signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+          });
         }
       : real;
     devLog(`dev breakNetwork ${match.join(', ') || 'off'}${delayMs ? ` +${delayMs} ms` : ''}`);

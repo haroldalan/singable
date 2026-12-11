@@ -19,6 +19,8 @@ const TABLE: Record<string, Consonant> = {
 const SHORT: Record<string, string> = { 'ே': 'ெ', 'ோ': 'ொ', 'ஏ': 'எ', 'ஓ': 'ஒ' };
 const LONG_E_O = /[ேோஏஓ]/g;
 const TAMIL = /[஀-௿]/;
+/** ங் ending a word (only punctuation after it). */
+const FINAL_NGA = /\u0B99\u0BCD[^\u0B80-\u0BFF]*$/;
 
 /** One Tamil line in Latin letters; other words (English, numbers) as written. */
 export function romanizeTamil(line: string): string {
@@ -29,7 +31,11 @@ export function romanizeTamil(line: string): string {
       // A word the library lists (a place, a loanword): its listed spelling.
       const listed = romanizeWith(word);
       if (listed !== romanizeWith(word, { exceptions: false })) return listed;
-      return romanizeWith(word.replace(LONG_E_O, (c) => SHORT[c]), { exceptions: false, table: TABLE });
+      const out = romanizeWith(word.replace(LONG_E_O, (c) => SHORT[c]), { exceptions: false, table: TABLE });
+      // The scheme writes ங் "n", right before க (எங்க "enga"), where the g is heard in the next
+      // letter; at a word's end nothing carries it, so loanwords lost it: கம்மிங் "kammin",
+      // டார்லிங் "taarlin" (2026-12-11). There it is "ng".
+      return FINAL_NGA.test(word) ? out.replace(/n(?=[^a-z]*$)/i, 'ng') : out;
     })
     .join('');
 }

@@ -313,3 +313,63 @@ describe('the backlog\'s events', () => {
     ]);
   });
 });
+
+describe('the wait after a song that was not translated', () => {
+  /** The Durable Object's alarm as translator.ts wakeAt keeps it: the earliest asked for wins. */
+  function withAlarm(translate: Translate) {
+    const store = memoryJobs();
+    const { sink, events } = memorySink();
+    const clock = { now: NOW };
+    let at: number | null = null;
+    const backlog = new Backlog(store, sink, translate, { ...config, targets: ['*'], dailyOutputTokens: 1_000_000, dailySongsPerVisitor: 50 }, (t) => { if (at === null || at > t) at = t; }, () => clock.now, [1, 1]);
+    /** Fires the alarm while it is due, as the runtime does, without moving the clock. */
+    const runDue = async () => { let n = 0; while (at !== null && at <= clock.now && n < 50) { at = null; n++; await backlog.drain(); } return n; };
+    return { store, backlog, events, clock, alarm: () => at, setAlarm: (t: number) => { at = t; }, runDue };
+  }
+  const waiting = (name: string) => ({ key: name, target: 'en', language: 'ta', lines: [`${name} a`, `${name} b`], listeners: 1, firstSeen: NOW, lastSeen: NOW, tries: 0 });
+
+  it('songs failing while the AI is known to work are tried again after STALL_MS, not at once', async () => {
+    const ai = worksBut(async () => { throw new UpstreamError('workers ai: 5007: No such model'); });
+    const { backlog, store, events, clock, alarm, setAlarm, runDue } = withAlarm(ai);
+    expect((await backlog.submit(song('ok'))).status).toBe(200);
+    for (const n of ['x1', 'x2', 'x3']) store.put(waiting(n));
+    setAlarm(clock.now);
+    expect(await runDue()).toBe(1);
+    // One try each for the songs the workers took (two at a time), none dropped.
+    expect(events.filter((e) => e === 'ai-failed')).toHaveLength(config.concurrency);
+    expect(events).not.toContain('dropped');
+    expect(store.size()).toBe(3);
+    expect(alarm()).toBe(NOW + STALL_MS);
+  });
+
+  it('a busy AI: the worker comes back after STALL_MS', async () => {
+    const ai = vi.fn<Translate>(async () => { throw new UpstreamError('workers ai: 3040: Capacity temporarily exceeded', true); });
+    const { backlog, store, alarm } = withAlarm(ai);
+    store.put(waiting('b'));
+    await backlog.drain();
+    expect(alarm()).toBe(NOW + STALL_MS);
+  });
+
+  it("a listener's song the AI answers badly keeps its other tries for later", async () => {
+    const ai = worksBut(async () => ({ translations: ['one'], input: 1, output: 1, model: 'm' }));
+    const { backlog, store, clock, alarm, runDue } = withAlarm(ai);
+    await backlog.submit(song('ok'));
+    expect((await backlog.submit(song('x'))).status).toBe(202);
+    expect(alarm()).toBe(NOW + STALL_MS);
+    await runDue();
+    expect(store.get('x')?.tries).toBe(1);
+    expect(store.gaveUpAt('x')).toBeNull();
+    // 30 s on, the next try.
+    clock.now += STALL_MS;
+    await runDue();
+    expect(store.get('x')?.tries).toBe(2);
+  });
+
+  it('after a song translated, the next waiting one starts at once', async () => {
+    const ai = worksBut(async () => { throw new UpstreamError('never asked'); });
+    const { backlog, store, alarm } = withAlarm(ai);
+    store.put({ ...waiting('ok1'), firstSeen: NOW + 10 });
+    expect((await backlog.submit(song('ok2'))).status).toBe(200);
+    expect(alarm()).toBe(NOW);
+  });
+});

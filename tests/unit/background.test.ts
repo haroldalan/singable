@@ -355,6 +355,33 @@ describe('processing', () => {
     vi.unstubAllGlobals();
   });
 
+  it("doesn't hold romanizations made here while Google never answers: its requests give up, and its backup isn't asked", async () => {
+    // Google unreachable (a firewall): a request is answered only by its deadline, cut short here.
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', ((url: string, init?: RequestInit) => {
+      urls.push(url);
+      return new Promise((_, reject) => {
+        if (!init?.signal) return; // no deadline: never answers
+        init.signal.addEventListener('abort', () => reject(init.signal!.reason));
+      });
+    }) as typeof fetch);
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(50));
+    const { processLines } = await import('../../src/background/text/process');
+    const { GOOGLE_TIMEOUT_MS } = await import('../../src/background/text/googleErrors');
+    const out = await Promise.race([
+      processLines({ lines: ['보고 싶다', '사랑해'], language: 'ko', romanize: true, translateTo: 'en' }),
+      new Promise<null>((r) => setTimeout(() => r(null), 2000)),
+    ]);
+    expect(out?.romanized).toEqual(['bogo sipda', 'saranghae']);
+    expect(out?.translated).toBeNull();
+    expect(out?.translateError).toBeTruthy();
+    expect(timeout).toHaveBeenCalledWith(GOOGLE_TIMEOUT_MS);
+    expect(urls.every((u) => u.includes('translate_a/single'))).toBe(true);
+    timeout.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('a line Google sends back unchanged (bar case or punctuation) has no translation', async () => {
     const g = googleFake();
     vi.stubGlobal('fetch', g.impl);

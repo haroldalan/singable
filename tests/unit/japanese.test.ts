@@ -78,6 +78,27 @@ describe('Japanese: readings as sung', () => {
     expect(rom([['3', '名詞', '数', '*'], ['、', '記号', '読点', '、'], ['2', '名詞', '数', '*']])).toBe('3, 2');
   });
 
+  it('reads a month written in digits as the month, not the moon', () => {
+    // As the dictionary gives them: after digits, 月 is the noun "tsuki" (2026-12-11: "7 tsuki no sora").
+    const month = (n: string, reading = 'ツキ'): [string, string, string, string, string?][] => [[n, '名詞', '数', '*'], ['月', '名詞', '一般', '月', reading]];
+    expect(rom([...month('7'), ['の', '助詞', '連体化', 'の', 'ノ'], ['空', '名詞', '一般', '空', 'ソラ']])).toBe('shichigatsu no sora');
+    expect(rom([...month('4'), ['は', '助詞', '係助詞', 'は', 'ハ']])).toBe('shigatsu wa');
+    expect(rom(month('12'))).toBe('juunigatsu');
+    expect(rom([...month('3'), ['9', '名詞', '数', '*'], ['日', '名詞', '接尾', '日', 'ニチ']])).toBe('sangatsu kokonoka');
+    expect(rom([...month('8'), ['32', '名詞', '数', '*'], ['日', '名詞', '接尾', '日', 'ニチ']])).toBe('hachigatsu sanjuuninichi');
+    // The moon is still the moon.
+    expect(rom([['月', '名詞', '一般', '月', 'ツキ'], ['が', '助詞', '格助詞', 'が', 'ガ'], ['綺麗', '名詞', '形容動詞語幹', '綺麗', 'キレイ']])).toBe('tsuki ga kirei');
+  });
+
+  it('reads 降り止む (the rain stops) as furu, not oriru', () => {
+    // Lemon (Kenshi Yonezu): the dictionary splits it and reads 降り as 降りる.
+    const rain = (rest: [string, string, string, string, string?][]) => rom([['雨', '名詞', '一般', '雨', 'アメ'], ['が', '助詞', '格助詞', 'が', 'ガ'], ['降り', '動詞', '自立', '降りる', 'オリ'], ...rest]);
+    expect(rain([['止む', '動詞', '自立', '止む', 'ヤム'], ['まで', '助詞', '副助詞', 'まで', 'マデ']])).toBe('ame ga furi yamu made');
+    expect(rain([['止ま', '動詞', '自立', '止む', 'ヤマ'], ['ない', '助動詞', '*', 'ない', 'ナイ']])).toBe('ame ga furi yamanai');
+    // Getting off is still oriru.
+    expect(rom([['電車', '名詞', '一般', '電車', 'デンシャ'], ['を', '助詞', '格助詞', 'を', 'ヲ'], ['降り', '動詞', '自立', '降りる', 'オリ'], ['た', '助動詞', '*', 'た', 'タ']])).toBe('densha o orita');
+  });
+
   it('builds counted numbers from the table', () => {
     const roman: [number, string, string][] = [
       [1, '人', 'ヒトリ'], [4, '人', 'ヨニン'], [11, '人', 'ジュウイチニン'], [1, '日', 'イチニチ'], [8, '日', 'ヨウカ'],

@@ -31,8 +31,10 @@ export interface ProcessRequest {
  * 9: Arabic-script pieces from Google in their own language (arabic.ts), and a letter table
  *    where it can't be asked ("al-arbiya", not "laarby@").
  * 10: Japanese demonstratives in kanji the dictionary splits: 其処 "soko" (not "其 sho"), 其れ, 此れ, 此の.
+ * 12: months in digits (7月 "shichigatsu", not "7 tsuki"), 降り止む "furi yamu"; Mandarin 睡不着
+ *    "zháo", 看得见 "de", 舍不得 "shě"; Tamil word-final ங் "ng" (கம்மிங் "kamming").
  */
-export const ROMANIZER_VERSION = 11;
+export const ROMANIZER_VERSION = 12;
 const ROMANIZED_TTL = 30 * 24 * 3600_000;
 const TRANSLATED_TTL = 60 * 24 * 3600_000;
 
@@ -63,6 +65,18 @@ export function translationNeeded(lines: string[], language: string | null | und
     return worded.filter(isEnglishLine).length < worded.length * 0.6;
   }
   return true;
+}
+
+/**
+ * A Mandarin song for a listener who reads Chinese (zh-CN, zh-TW): Google's translation turns
+ * simplified into traditional and back, but there is nothing for the AI to translate. Asked,
+ * it kept the lines as they are, as its prompt says; the server refused that answer, and the
+ * second try reworded the lyrics instead and was kept (光年之外, 34 of 46 lines reworded, some
+ * in meaning, 2026-12-11). A Cantonese song, or one with English verses, still has lines to
+ * translate.
+ */
+export function chineseIntoChinese(lines: string[], language: string | null | undefined, translateTo: string): boolean {
+  return baseLang(translateTo) === 'zh' && songScript(lines, language) === 'Hani' && !isCantonese(lines, language) && !hasEnglishVerses(lines);
 }
 
 export async function processLines(req: ProcessRequest): Promise<Processed> {

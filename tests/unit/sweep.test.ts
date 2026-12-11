@@ -90,3 +90,29 @@ describe('a clock that loses time (a hiccup)', () => {
     now.mockRestore();
   });
 });
+
+describe('the fill on a line that reads right to left', () => {
+  /** The mask of Spotify's own text of a line, laid out as one row 300 px wide. */
+  function maskFor(text: string, dir?: 'rtl') {
+    document.body.innerHTML = `<div style="width:600px"><div data-testid="lyrics-line"${dir ? ` style="direction:${dir}"` : ''}><div>${text}</div></div></div>`;
+    const el = document.querySelector<HTMLElement>('[data-testid="lyrics-line"]')!;
+    const rects = vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([{ left: 0, top: 0, width: 300, height: 40 }] as unknown as DOMRectList);
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 600, height: 40, right: 600, bottom: 40 } as DOMRect);
+    mod.sweep(document, { el, text, startMs: 0, nextStartMs: 3000, words: [{ startMs: 0, endMs: 1000, text: 'a' }, { startMs: 1000, endMs: 2000, text: 'b' }] }, null);
+    rects.mockRestore();
+    box.mockRestore();
+    return el.style.getPropertyValue('--sk-sweep-img-c');
+  }
+
+  it('fills an Arabic or Hebrew line from the right, where it starts', () => {
+    // Made-up lines.
+    expect(maskFor('يا نور العين')).toMatch(/^linear-gradient\(270deg, #000 /);
+    expect(maskFor('את האור שלי')).toMatch(/^linear-gradient\(270deg, #000 /);
+    expect(maskFor('light of my eyes', 'rtl')).toMatch(/^linear-gradient\(270deg, #000 /);
+  });
+
+  it('fills other lines from the left, as before', () => {
+    expect(maskFor('light of my eyes')).toMatch(/^linear-gradient\(90deg, #000 /);
+    expect(maskFor('"Ya nour el ein"')).toMatch(/^linear-gradient\(90deg, #000 /);
+  });
+});

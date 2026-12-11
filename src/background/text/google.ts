@@ -5,7 +5,7 @@
 // Google moves the line breaks in its translation. Never one request per line: a burst like
 // that is what gets a network blocked.
 import { tracked } from '../health';
-import { RateLimited } from './googleErrors';
+import { RateLimited, googleDeadline, timedOut } from './googleErrors';
 import { ensureWidgetPauseLoaded, widgetBlockedUntil, widgetTranslate } from './googleWidget';
 import { loadPause, nextPause, savePause } from './pause';
 import { ensureHeaderRules } from '../net';
@@ -84,6 +84,7 @@ async function send(text: string, target: string, wantRomanized: boolean, fetchI
     // Never follow Google to google.com/sorry: outside our host permissions, that ends in
     // "Failed to fetch". The redirect itself is the answer.
     redirect: 'manual',
+    ...googleDeadline(),
   });
   const redirected = res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
   // Google's ways of saying "not from this network": 429, a redirect to its CAPTCHA page, a
@@ -188,6 +189,8 @@ export async function googleLines(
     // Any failure of the main endpoint (a block, a server error, a dropped connection): the
     // translation comes from the backup. Romanizing only: nothing the backup can do.
     if (opts.translation === false) throw e;
+    // Google didn't answer at all: its backup is Google too, and would only add its own wait.
+    if (timedOut(e)) throw e;
     let translated: string[];
     try {
       translated = await tracked('google', () => widgetTranslate(lines, target, fetchImpl, source));

@@ -7,7 +7,7 @@
 // embeds the widget. It is read from that script (browser-cached for a year) when first
 // needed; should Google move that script, its loader says where it is now. The endpoint answers
 // any origin (CORS), so it needs no host permission.
-import { RateLimited } from './googleErrors';
+import { RateLimited, googleDeadline } from './googleErrors';
 import { loadPause, nextPause, savePause } from './pause';
 
 const ENDPOINT = 'https://translate-pa.googleapis.com/v1/translateHtml';
@@ -74,12 +74,12 @@ export function scriptFromLoader(loader: string): string | null {
 const quiet = { redirect: 'manual', credentials: 'omit' } as const;
 
 async function keyIn(url: string, fetchImpl: typeof fetch): Promise<string | null> {
-  const res = await fetchImpl(url, quiet);
+  const res = await fetchImpl(url, { ...quiet, ...googleDeadline() });
   return res.ok ? (await res.text()).match(KEY)?.[1] ?? null : null;
 }
 
 async function keyFromLoader(fetchImpl: typeof fetch): Promise<string | null> {
-  const res = await fetchImpl(LOADER, quiet);
+  const res = await fetchImpl(LOADER, { ...quiet, ...googleDeadline() });
   const url = res.ok ? scriptFromLoader(await res.text()) : null;
   return url ? keyIn(url, fetchImpl) : null;
 }
@@ -133,6 +133,7 @@ async function send(batch: string[], target: string, fetchImpl: typeof fetch, so
     headers: { 'content-type': 'application/json+protobuf', 'x-goog-api-key': await widgetKey(fetchImpl, retried) },
     body: JSON.stringify([[batch.map(escapeHtml), source, target], 'te']),
     redirect: 'manual',
+    ...googleDeadline(),
   });
   if (res.status === 429 || res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) pause();
   // A key Google has replaced: read the script again, once.

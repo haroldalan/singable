@@ -88,3 +88,39 @@ describe("Spotify's classes, remembered", () => {
     expect(states(els)).toEqual(['now', 'next', 'next', 'next', 'next', 'next']);
   });
 });
+
+describe('lines that are not the lyrics timed', () => {
+  it("leaves Spotify's highlight when no line on screen is one of the song's (a late copy laid over them)", () => {
+    // The song's lines are lit by the clock first; then the list on screen is another (the
+    // next song's sliding in, or the same song's lines with a copy in their own script over them).
+    let els = view(2);
+    light(els, 11_900);
+    expect(states(els)).toEqual(['past', 'past', 'past', 'now', 'next', 'next']);
+    const other = ['rain on the river', 'carry me home', 'rain on the river', 'all the way', 'slow and low', 'one more time'];
+    els = view(2, other);
+    els.forEach((e) => e.setAttribute(LIT_ATTR, 'past'));
+    expect(light(els, 11_900)).toBeNull();
+    expect(states(els)).toEqual(['-', '-', '-', '-', '-', '-']);
+    // Most of the lines found: lit by the clock as before.
+    els = view(2, [...LINES.slice(0, 4), ...other.slice(4)]);
+    light(els, 11_900);
+    expect(states(els).some((s) => s !== '-')).toBe(true);
+  });
+
+  it("leaves the last song's list, sliding out at a song change, as Spotify has it", () => {
+    // Two lists on screen, as Spotify has them for most of a second: the last song's (its line
+    // lit by Spotify) and this song's, just started (its clock before the first line).
+    // A line of the last song's is one of this song's too.
+    const last = ['rain on the river', 'carry me home', 'all the way', 'hold the light', 'one more time'];
+    const list = (lines: string[], lit: number) => `<div>${lines.map((t, i) => `<div data-testid="lyrics-line" class="line ${i < lit ? 'past' : i === lit ? 'now' : 'next'}"><div>${t}</div></div>`).join('')}</div>`;
+    document.head.innerHTML = STYLE;
+    document.body.innerHTML = list(last, 1) + list(LINES, -1);
+    const els = [...document.querySelectorAll<HTMLElement>('[data-testid="lyrics-line"]')];
+    light(els, 300);
+    expect(states(els)).toEqual(['-', '-', '-', '-', '-', 'next', 'next', 'next', 'next', 'next', 'next']);
+    // Once this song is under way, its lines are lit by the clock; the other list still isn't,
+    // its line found in this song's lyrics included.
+    light(els, 12_500);
+    expect(states(els)).toEqual(['-', '-', '-', '-', '-', 'past', 'past', 'past', 'now', 'next', 'next']);
+  });
+});
