@@ -3,7 +3,7 @@
 All notable changes to Singable (formerly Spotify Karaoke) are documented here.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [4.1.1] — not yet released
+## [4.1.1] — 2026-12-18
 
 ### Changed
 - **Discord in the popup's footer**, where GitHub was (GitHub is the star card above it): Singable's community is on THA Studio's Discord.
