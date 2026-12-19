@@ -70,9 +70,28 @@ async function cacheKeys(filter?: string): Promise<string[]> {
     .sort((a, b) => index[b] - index[a]);
 }
 
-type Op = (args: Record<string, unknown> | undefined) => unknown;
+type Op = (args: Record<string, unknown> | undefined, sender?: chrome.runtime.MessageSender) => unknown;
 
 const OPS: Record<string, Op> = {
+  /**
+   * Puts another tab in front of the asking one (Spotify's), as a click on that tab would, opening
+   * one if the window has no other; tabBack brings the asking tab back. A real tab switch in both
+   * browsers (the Firefox driver can't switch tabs itself).
+   */
+  async tabAway(args, sender) {
+    const me = sender?.tab;
+    if (me?.id === undefined) throw new Error('tabAway: ask from a tab');
+    const others = (await chrome.tabs.query({ windowId: me.windowId })).filter((t) => t.id !== me.id);
+    const t = others[0] ?? (await chrome.tabs.create({ windowId: me.windowId, url: String(args?.url ?? 'https://example.com/'), active: false }));
+    await chrome.tabs.update(t.id!, { active: true });
+    return { inFront: t.id, hidden: me.id };
+  },
+  async tabBack(_args, sender) {
+    const id = sender?.tab?.id;
+    if (id === undefined) throw new Error('tabBack: ask from a tab');
+    await chrome.tabs.update(id, { active: true });
+    return { inFront: id };
+  },
   async forget(args) {
     const id = String(args?.id ?? '');
     if (!id) throw new Error('forget: which track id?');
@@ -289,7 +308,7 @@ async function pressToolbar(args: Record<string, unknown> | undefined) {
 /** Serves the dev kit's background ops; other ops (health, storage) go through `extra`. */
 export function serveDevkitBackground(extra: Record<string, Op>): void {
   const ops = { ...OPS, ...extra };
-  chrome.runtime.onMessage.addListener((msg: unknown, _sender, reply: (r: DevAnswer) => void) => {
+  chrome.runtime.onMessage.addListener((msg: unknown, sender, reply: (r: DevAnswer) => void) => {
     const req = msg as DevBackgroundReq | undefined;
     if (!req?.skDev || typeof req.op !== 'string') return false;
     const fn = Object.hasOwn(ops, req.op) ? ops[req.op] : null;
@@ -298,7 +317,7 @@ export function serveDevkitBackground(extra: Record<string, Op>): void {
       return false;
     }
     Promise.resolve()
-      .then(() => fn(req.args as Record<string, unknown> | undefined))
+      .then(() => fn(req.args as Record<string, unknown> | undefined, sender))
       .then((value) => reply({ ok: true, value }), (e) => reply({ ok: false, error: String(e?.message || e) }));
     return true;
   });

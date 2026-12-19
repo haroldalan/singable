@@ -1,0 +1,136 @@
+# Mini player: what the browsers allow (experiments, December 2026)
+
+What a floating mini player of ours can and cannot do, measured live before any design work.
+All of it was run with the dev kit's `__skDev.pipLab(...)` (src/devkit/pipLab.ts) and the live
+harness (tools/live), in Chrome 159 and Firefox 162, on a free account. Nothing here was asked of
+the owner.
+
+## Why there is room for one
+
+- Spotify's web player has no mini player for anyone. Its script (shared with the desktop app)
+  carries a complete one, behind the flag `enablePiPMiniPlayer`, which is **off by default**; the
+  desktop app switches it on. Free and Premium web listeners alike have nothing.
+- The flag names say what Spotify thinks a mini player needs: auto-open, position restore, drag to
+  move, controls that hide, a queue, settings, video, skins, a Jam QR code.
+- Our `main.ts` already decorates "Spotify's mini player" (any picture-in-picture window the page
+  opens). That code waits for a window the web player never opens; when ours exists it must not
+  decorate ours a second time.
+
+## The window itself (Document Picture-in-Picture)
+
+| Question | Chrome 159 | Firefox 162 |
+|---|---|---|
+| The content script can open it | yes | yes |
+| What opens it | a real click or a key press on Spotify's page; a script alone is refused ("requires user activation") | the same |
+| A keyboard shortcut on the page (Alt+Shift+M tested) | yes | yes |
+| Size asked for is used | yes on first open; afterwards Chrome reopens it at the size it last had for the site | yes (340×200 asked, 340×200 got) |
+| Resize from our code | only from a click inside the window (resizeTo needs user activation in it) | the same (without a click nothing changes) |
+| Survives Spotify's page moving between views | yes | yes |
+| Opens by itself on a tab switch (Media Session "enterpictureinpicture") | registered without error, but never fired under test control in 6 setups (see below) | n/a (Chrome-only feature) |
+
+**Opening by itself.** Chrome documents the conditions: audible in the last 2 s, audio focus, Safe
+Browsing pass, top frame, no other picture-in-picture window, and either a high media-engagement
+score or the site explicitly allowed; the first time, Chrome asks inside the window ("every time,
+only this time, never"). It never fired here, with the feature flags forced on, the site allowed,
+an audible tab, a real tab-strip switch, and no automation flags. It may still work for real
+listeners, but it cannot be checked here, so the design must not depend on it: at most an extra.
+
+## Hidden tab: does it keep working?
+
+The question that decides whether the mini player is worth building: when Spotify's tab is behind
+another tab, does the window stay smooth and the clock keep coming?
+
+**Firefox:** while our window is open, Firefox counts Spotify's page as visible even with another
+tab in front (without the window it is hidden), so nothing is slowed: 60 frames a second in the
+window and in the page, timers at full rate, the clock at ~8 messages a second.
+
+**Chrome**, measured with everyday background slowing (the harness used to turn it off, see below):
+
+| Spotify's tab | window frames | content-script timers | audio clock messages |
+|---|---|---|---|
+| in front | 60/s | 10/s (of 10) | ~4/s |
+| hidden 12 s | 60/s | 10/s | ~4/s |
+| hidden 1 min | 60/s | 10/s | ~8/s |
+| hidden 6 min (after Chrome's 5-minute heavy slowing would start) | 60/s | 10/s | ~8/s |
+
+With the window open, Chrome does not slow Spotify's page at all. Without it, the page draws 0
+frames while hidden.
+
+**Starting playback while hidden.** A Spotify tab that is hidden and paused does not really start
+when told to play from elsewhere (another Spotify tab, a script): it says "playing", stays silent
+and its position does not move until the tab is shown. With our window open, a click on a play
+button in the window started it at once (audible, position moving) with the tab still hidden,
+in Chrome and in Firefox.
+The window is what keeps the hidden tab fully alive.
+
+## Controls (Spotify's tab hidden)
+
+Pressing Spotify's own buttons from the content script, as buttons in the window would:
+
+- Play / pause, next: work.
+- Seek: setting Spotify's progress slider (`[data-testid=playback-progressbar] input`, value in ms,
+  then `input` and `change` events) moved the song to the asked place.
+- Like: one click on "Add to Liked Songs" saves the song. Unliking is harder: once saved the
+  button becomes "Add to playlist" and opens Spotify's playlist menu; it takes unticking Liked
+  Songs there and pressing Done. Done from code here (and undone on the test account); doable but
+  the most fragile of the controls.
+
+## Spotify's look in the window
+
+Copying Spotify's 22 stylesheet links and 6 inline styles into the window, plus the root element's
+classes (`encore-dark-theme ...`), gives the window Spotify's font (SpotifyMixUI, its Cyrillic
+version loaded too) and its colour variables (`--background-base` #121212, `--text-base`,
+`--essential-bright-accent` #1ed760, `--text-subdued`...). The window can look exactly like Spotify
+without shipping fonts of our own.
+
+## Two Spotify tabs (Connect)
+
+A second Spotify tab in the same browser becomes a remote: its bar says "Playing on Web Player
+(Chrome)", it gets no audio clock (0 messages), but its position text follows the playing tab.
+The mini player should live in the tab that plays; in a remote tab it would need its clock from
+Spotify's progress bar (seconds, not milliseconds).
+
+## Ads
+
+Not seen in this round: 15 minutes and six songs of play brought none (Spotify spaces them
+unevenly). The earlier feasibility run saw them, with the page reporting the playing item as
+unknown. The design needs an ad state: show what Spotify shows (the ad's title and picture, its
+controls as Spotify allows them), no lyrics, nothing skipped or hidden.
+
+## A Firefox quirk
+
+While the window is open, a link that Spotify's page opens in a new tab opens in a new Firefox
+window instead (seen with `target=_blank`; without our window it opens a tab). Rare on Spotify's
+page, but users would notice; worth watching for when built.
+
+## What this means for the design
+
+- **Opening:** a button of ours on Spotify's page (in the player bar, beside Spotify's own
+  buttons, where the desktop app puts its mini player button) and a keyboard shortcut. Both count as
+  the click the browsers require. Opening by itself on a tab switch can't be counted on.
+- **It keeps the tab alive:** while it is open, Spotify's hidden tab runs at full speed and starts
+  playing from our buttons. Without it, a hidden paused tab won't start. That is a reason to use
+  it, and it must never break: the window should hold everything a listener needs while away
+  (play, next, previous, seek, like), not just lyrics.
+- **Size:** responsive from very small to large. Chrome reopens it at the size the listener last
+  gave it, so their choice sticks without settings. Our own size changes need a click in the window
+  (a "bigger / smaller" button works; changing size by itself does not).
+- **Look:** Spotify's own fonts and colours, borrowed from the page at open time, so it matches
+  Spotify whatever Spotify changes.
+- **Ads, remote playback and songs without lyrics** each need a state of their own (see above).
+- **Firefox:** the same window works; Chrome first, Firefox in the same build.
+
+## What the harness gained
+
+- `__skDev.tabAway()` / `tabBack()`: a real tab switch through the extension's tabs API, in Chrome
+  and Firefox (the Firefox driver's own tab switch hangs).
+- Firefox driver: links open tabs (not windows), as in everyday Firefox.
+- `evalQuiet`: eval without the user gesture Puppeteer adds (it made "needs a click" invisible).
+- No `--window-size` flag: Chrome applied it to picture-in-picture windows too (340×200 came out
+  at 80% of the screen). The test window is sized after launch instead.
+- Everyday background slowing on by default (Puppeteer turns it off); `SK_UNTHROTTLED=1` for the
+  old way.
+- `SK_MUTE=tab`: tabs muted instead of the whole browser, so Chrome still counts Spotify as audible.
+- `SK_FEATURES=...`: Chrome features to switch on.
+- `evalIn` (another tab, with an index for tabs of the same address), `pipEval`, `pipShot`,
+  `pipClick` (a real click inside the floating window).

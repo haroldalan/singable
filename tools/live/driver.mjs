@@ -43,7 +43,10 @@ const browser = FIREFOX
         'media.eme.enabled': true, 'media.gmp-widevinecdm.enabled': true, 'media.autoplay.default': 0, 'media.volume_scale': '0.0',
         // Puppeteer switches off the updater that installs Widevine: without it Firefox never
         // registers the component, Spotify's player waits for it for ever and nothing plays.
-        'media.gmp-manager.updateEnabled': true, 'media.gmp-provider.enabled': true, 'media.gmp-widevinecdm.visible': true },
+        'media.gmp-manager.updateEnabled': true, 'media.gmp-provider.enabled': true, 'media.gmp-widevinecdm.visible': true,
+        // Links that open a new page open a tab, as in everyday Firefox (automation's default is
+        // a new window): a tab switch hides Spotify's page, which the mini player tests need.
+        'browser.link.open_newwindow': 3, 'browser.link.open_newwindow.restriction': 0 },
     })
   : await puppeteer.launch({
       executablePath: CHROME,
@@ -52,12 +55,24 @@ const browser = FIREFOX
       pipe: true,
       enableExtensions: true,
       defaultViewport: null,
+      // Hidden tabs and windows slowed as in everyday Chrome (Puppeteer turns that off), so what
+      // runs behind another tab is measured as users get it. SK_UNTHROTTLED=1: Puppeteer's way.
+      ...(process.env.SK_UNTHROTTLED === '1' ? {} : { ignoreDefaultArgs: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] }),
       args: [
-        '--no-first-run', '--no-default-browser-check', `--window-size=${process.env.SK_WINDOW || '1400,950'}`, '--autoplay-policy=no-user-gesture-required',
+        // SK_FEATURES=A,B: Chrome features to switch on (ones Chrome rolls out gradually stay off
+        // in a test browser, which fetches no rollout config).
+        ...(process.env.SK_FEATURES ? [`--enable-features=${process.env.SK_FEATURES}`] : []),
+        // No --window-size: Chrome applies it to every new window, picture-in-picture ones too
+        // (a mini player asked for at 340x200 opened at 80% of the screen). The window is sized
+        // below, once open.
+        '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required',
         // SK_UI_LANG=id: Chrome in another language (macOS reads AppleLanguages), to see the
         // extension's own words in that language (public/_locales).
         ...(process.env.SK_UI_LANG ? ['-AppleLanguages', `(${process.env.SK_UI_LANG})`, `--lang=${process.env.SK_UI_LANG}`] : []),
         // SK_MUTE=1: no sound from the test browser (user tests that play songs for a long time).
+        // Chrome then counts no tab as audible, so what depends on that (opening the mini player
+        // by itself on a tab switch) never happens: SK_MUTE=tab mutes the tabs instead (below),
+        // which is as silent and leaves them audible to Chrome.
         ...(process.env.SK_MUTE === '1' ? ['--mute-audio'] : []),
       ],
     });
@@ -71,6 +86,20 @@ async function install() {
   return extId;
 }
 await install();
+
+/** SK_MUTE=tab: mutes every tab through the extension (silent, yet audible to Chrome). */
+async function muteTabs() {
+  if (FIREFOX || process.env.SK_MUTE !== 'tab' || !extId) return null;
+  for (let i = 0; i < 20; i++) {
+    const t = await workerTarget();
+    if (t) {
+      const w = await t.worker();
+      return w.evaluate(`chrome.tabs.query({}).then((ts) => Promise.all(ts.map((t) => chrome.tabs.update(t.id, { muted: true })))).then((ts) => ts.length)`);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return null;
+}
 
 const logs = [];
 function watch(page) {
@@ -94,6 +123,23 @@ async function spotifyPage() {
 }
 // A tab restored at startup loaded before the extension: reload it.
 await (await spotifyPage()).reload({ waitUntil: 'domcontentloaded' });
+await muteTabs();
+if (!FIREFOX) {
+  // SK_WINDOW=w,h: the test window's size (default 1400,950).
+  const [width, height] = (process.env.SK_WINDOW || '1400,950').split(',').map(Number);
+  const cdp = await (await spotifyPage()).createCDPSession();
+  const { windowId } = await cdp.send('Browser.getWindowForTarget');
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width, height } }).catch(() => {});
+  await cdp.detach().catch(() => {});
+}
+
+async function pipPage() {
+  for (const p of await browser.pages()) {
+    if (p.url() !== 'about:blank') continue;
+    if (await p.evaluate(() => matchMedia('(display-mode: picture-in-picture)').matches).catch(() => false)) return p;
+  }
+  throw new Error('no picture-in-picture window open');
+}
 
 async function workerTarget() {
   const targets = browser.targets();
@@ -109,6 +155,22 @@ const handlers = {
   async eval({ js }) {
     const page = await spotifyPage();
     return page.evaluate(`(async () => { return (${js}); })()`);
+  },
+  /**
+   * eval without a user gesture (Chrome): Puppeteer's eval counts as one, which gives the page a
+   * few seconds of user activation and hides whether something needs a real click or key press.
+   */
+  async evalQuiet({ js }) {
+    if (FIREFOX) throw new Error('evalQuiet: Chrome only (CDP)');
+    const page = await spotifyPage();
+    const cdp = await page.createCDPSession();
+    try {
+      const r = await cdp.send('Runtime.evaluate', { expression: `(async () => { return (${js}); })()`, awaitPromise: true, returnByValue: true, userGesture: false });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
   },
   async sw({ js }) {
     const t = await workerTarget();
@@ -252,6 +314,7 @@ const handlers = {
     if (ext) await install();
     const page = await spotifyPage();
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await muteTabs();
     return { extId, url: page.url() };
   },
   async logs({ match, n }) {
@@ -310,10 +373,25 @@ const handlers = {
    * Opens another tab and leaves it in front ({"url": ...}; default example.com), so the
    * Spotify tab is in the background: for `__skDev.toolbarClick()` from another site.
    */
+  /** Brings a tab to the front (a tab switch, as a click on the tab), by address and index. */
+  async front({ match, index = 0 }) {
+    const page = (await browser.pages()).filter((p) => p.url().includes(match))[index];
+    if (!page) throw new Error(`no tab with ${match} in its address`);
+    await page.bringToFront();
+    return page.url();
+  },
+  /** eval in another tab, one whose address contains match (e.g. chrome://media-engagement). */
+  async evalIn({ match, js, index = 0 }) {
+    // index: which of the matching tabs, in tab order (two Spotify tabs share an address).
+    const page = (await browser.pages()).filter((p) => p.url().includes(match))[index];
+    if (!page) throw new Error(`no tab with ${match} in its address`);
+    return page.evaluate(`(async () => { return (${js}); })()`);
+  },
   async newTab({ url = 'https://example.com/' }) {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.bringToFront();
+    await muteTabs();
     return (await browser.pages()).map((p) => p.url());
   },
   /** Closes every tab but Spotify's ({"spotify": true}: Spotify's too, leaving a blank one), and says what is left. */
@@ -337,6 +415,22 @@ const handlers = {
     return page.evaluate('[innerWidth, innerHeight]');
   },
   /** The tabs open, in order, and which is in front (as the page itself sees it). */
+  // ── The floating (Document Picture-in-Picture) window: Chrome lists it as a page of its own ──
+  async pipEval({ js }) {
+    return (await pipPage()).evaluate(`(async () => { return (${js}); })()`);
+  },
+  async pipShot({ file }) {
+    const out = path.resolve(file || path.join(root, '.live/pip.png'));
+    await (await pipPage()).screenshot({ path: out });
+    return out;
+  },
+  /** A real click in the window (by selector, or at x, y), which gives it user activation. */
+  async pipClick({ selector, x, y }) {
+    const page = await pipPage();
+    if (selector) await page.click(selector);
+    else await page.mouse.click(x, y);
+    return 'clicked';
+  },
   async tabs() {
     return Promise.all((await browser.pages()).map(async (p) => ({ url: p.url(), front: await p.evaluate('document.visibilityState === "visible"').catch(() => null) })));
   },

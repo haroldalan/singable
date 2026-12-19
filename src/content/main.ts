@@ -14,6 +14,7 @@ import { Pill, type Notice } from './pill';
 import { View, type ViewState } from './view';
 import { DEVKIT } from '../devkit/protocol';
 import { serveDevkit, toBackground } from '../devkit/content';
+import { pipLab } from '../devkit/pipLab';
 import { hash } from '../shared/hash';
 import { t } from '../shared/i18n';
 import { colourSource, watchSongColours } from './colours';
@@ -684,6 +685,7 @@ export async function startContent(): Promise<void> {
       });
     serveDevkit({
       page: asPopup,
+      pipLab: pipLab(),
       rawTiming: (on) => {
         try { if (on) sessionStorage.setItem(RAW_TIMING, '1'); else sessionStorage.removeItem(RAW_TIMING); } catch { /* private window */ }
         location.reload();

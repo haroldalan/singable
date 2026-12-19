@@ -95,7 +95,7 @@ If no lyrics exist anywhere, the lyrics view says so, with **Search again** and 
 
 - **Two lines** — the main line with the original beneath it (on by default), or the main line alone.
 - **Wrong lyrics?** — one click in the popup sends a song back to Spotify's own lyrics, with Undo.
-- **Everywhere Spotify shows lyrics** — the expanded Now Playing view, the lyrics card in the sidebar, and the mini player.
+- **Everywhere Spotify shows lyrics** — the expanded Now Playing view and the lyrics card in the sidebar.
 - **Synced across your devices** — your choices follow you through your browser's sync.
 - **Spotify stays Spotify** — scrolling, click-to-seek, colours and layouts are Spotify's own. While lines fill in word by word, the line lit follows the song's audio, in Spotify's own colours.
 
@@ -172,7 +172,7 @@ Yes, when LRCLIB or YouTube Music has them. If nobody does, you can add them to 
 No. It works in Spotify's web player in Chrome, Edge, Brave and other Chromium browsers, and Firefox, on a computer.
 
 **Do I need Spotify Premium?**
-No. Free and Premium both work. (The mini player is a Premium feature of Spotify's.)
+No. Free and Premium both work.
 
 **Is it free? Is it safe?**
 Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics (and Unison for word timing), and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).

@@ -4,7 +4,7 @@
 const [cmd, raw] = process.argv.slice(2);
 let args = {};
 if (raw) {
-  if (cmd === 'eval' || cmd === 'sw') args = { js: raw };
+  if (cmd === 'eval' || cmd === 'sw' || cmd === 'evalQuiet' || cmd === 'pipEval') args = { js: raw };
   else args = JSON.parse(raw);
 }
 const res = await fetch('http://127.0.0.1:9444/', { method: 'POST', body: JSON.stringify({ cmd, ...args }) });
