@@ -81,6 +81,16 @@ describe('Unison lookups', () => {
     expect(r!.words).toBeUndefined();
   });
 
+  it('is none for an entry that is only a link to lyrics elsewhere, and drops such a line from real lyrics', async () => {
+    const plain = (lyrics: string) => entry({ format: 'plain', syncType: 'plain', lyrics });
+    expect(await unison(meta, answer(plain('https://genius.com/the-lanterns-paper-moon-lyrics')))).toBeNull();
+    expect(await unison(meta, answer(plain('www.example.com/paper-moon\n\n')))).toBeNull();
+    const r = await unison(meta, answer(plain('Paper moon, rise\nhttps://genius.com/the-lanterns-paper-moon-lyrics\nDon\'t go & hide')));
+    expect(r!.lines.map((l) => l.text)).toEqual(['Paper moon, rise', "Don't go & hide"]);
+    // A line that mentions an address among its words is sung.
+    expect((await unison(meta, answer(plain('Meet me at www.paper.moon tonight\nrise'))))!.lines).toHaveLength(2);
+  });
+
   it('is none for a song Unison doesn\'t have, and a failure for a server error', async () => {
     expect(await unison(meta, answer(null))).toBeNull();
     await expect(unison(meta, vi.fn(async () => new Response('', { status: 500 })) as unknown as typeof fetch)).rejects.toThrow(/Unison HTTP 500/);

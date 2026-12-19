@@ -63,6 +63,12 @@ function decode(s: string): string {
   });
 }
 
+/**
+ * A line that is only a web address: someone's link to the lyrics elsewhere, not lyrics. An
+ * entry for 青のすみか was nothing but "https://genius.com/…" (found 2026-12-19).
+ */
+export const isLink = (text: string) => /^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(text);
+
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 
 /**
@@ -138,14 +144,17 @@ export async function unison(meta: TrackMeta, fetchImpl: typeof fetch = fetch): 
   const exact = entry.matchedBy === 'isrc';
   if (!exact && !isMatch(meta, { title: entry.song ?? '', artist: entry.artist ?? '' })) return null;
   const read = linesOf(entry);
-  if (!read.lines.length) return null;
+  const kept = read.lines.map((l) => !isLink(l.text));
+  const lines = read.lines.filter((_, i) => kept[i]);
+  const words = read.words?.filter((_, i) => kept[i]);
+  if (!lines.some((l) => l.text.trim())) return null;
   const sameLength = read.durationMs == null ? exact : durationOk(meta.durationMs, read.durationMs / 1000);
   const synced = read.synced && sameLength;
   const keyId = entry.submitter?.keyId;
   return {
-    lines: synced ? read.lines : read.lines.map((l) => ({ startMs: 0, text: l.text })),
+    lines: synced ? lines : lines.map((l) => ({ startMs: 0, text: l.text })),
     synced,
-    ...(synced && read.words ? { words: read.words } : {}),
+    ...(synced && words ? { words } : {}),
     credit: {
       url: entry.videoId ? `${BASE}/song/${encodeURIComponent(entry.videoId)}` : BASE,
       ...(entry.submitter?.displayName ? { by: entry.submitter.displayName } : {}),
