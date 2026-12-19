@@ -1,0 +1,87 @@
+// The mini player's lines: each one as the lyrics view shows it (decorate.ts decides that), and
+// where the song is in them. Kept apart from the window so it can be tested without one.
+import type { TimedWord } from '../../shared/types';
+import type { Decoration } from '../decorate';
+
+/** A line as the mini player draws it: its main line, and the lines beneath in their order. */
+export interface MiniLine {
+  main: string;
+  under: string[];
+}
+
+/**
+ * A line of the lyrics view, as its decoration draws it there: `text` is Spotify's own text
+ * on the line, `d` what the extension adds to it. Mirrors the stylesheet in decorate.ts: the
+ * main line first ('c' is Spotify's text, 'a' the part before it, 'b' the part after), then the
+ * rest in their order (Spotify's text before 'a', but after it on an alias), a hidden Spotify
+ * text left out, and a part holding several lines (a copy put over Spotify's) split into them.
+ * The mini player shows the same lines as the lyrics view, in the mode chosen there.
+ */
+export function partsOf(text: string, d: Decoration): MiniLine {
+  if (!d.big) return { main: text, under: [] };
+  const slots: { key: 'a' | 'b' | 'c'; text: string | null; order: number }[] = [
+    { key: 'c', text: d.hide ? null : text, order: d.alias ? 2 : 1 },
+    { key: 'a', text: d.a, order: d.alias ? 1 : 2 },
+    { key: 'b', text: d.b, order: 3 },
+  ];
+  const lines = (s: string | null) => (s ? s.split('\n').map((x) => x.trim()).filter(Boolean) : []);
+  const big = slots.find((s) => s.key === d.big)!;
+  const [main = text, ...rest] = lines(big.text);
+  const under = [
+    ...rest,
+    ...slots.filter((s) => s !== big).sort((x, y) => x.order - y.order).flatMap((s) => lines(s.text)),
+  ];
+  return { main, under };
+}
+
+/** The line being sung at `ms`: the last one started (by `starts`, `lead` ms early), -1 before the first. */
+export function lineAt(starts: number[], ms: number, lead: number): number {
+  let j = -1;
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i] - lead <= ms) j = i;
+    else break;
+  }
+  return j;
+}
+
+/**
+ * How much of a line has been sung at `ms`, 0 to 1, by its words' own times: each word counts
+ * for its letters, and fills from its start to its end; between words the line holds still.
+ * Every part of the line (main line and those beneath) fills at this pace, as in the lyrics view.
+ */
+export function sungShare(words: TimedWord[], ms: number): number {
+  const weights = words.map((w) => Math.max(1, [...w.text.trim()].length));
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (!total) return 0;
+  let done = 0;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (ms >= w.endMs) done += weights[i];
+    else {
+      if (ms > w.startMs && w.endMs > w.startMs) done += (weights[i] * (ms - w.startMs)) / (w.endMs - w.startMs);
+      break;
+    }
+  }
+  return Math.min(1, done / total);
+}
+
+/** The letters of `text` lit at share `p`: whole characters, never half of one (combining marks stay with theirs). */
+export function litLength(text: string, p: number): number {
+  const chars = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment);
+  const n = Math.round(Math.max(0, Math.min(1, p)) * chars.length);
+  return chars.slice(0, n).join('').length;
+}
+
+/** Which size the window is drawn at, by its own size: no setting. */
+export type MiniSize = 'strip' | 'compact' | 'large';
+export function sizeFor(width: number, height: number): MiniSize {
+  if (height < 210) return 'strip';
+  if (height >= 470 && width >= 420) return 'large';
+  return 'compact';
+}
+
+/** m:ss, as Spotify writes a time. */
+export function clockText(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

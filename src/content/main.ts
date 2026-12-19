@@ -5,7 +5,7 @@ import type { FoundLyrics, LyricsCredit, Mode, TimedWord, TrackMeta } from '../s
 import type { LyricsKind } from '../page/channel';
 import { Bridge } from './bridge';
 import { modeForKey } from './keys';
-import { LINE_SELECTOR, STYLE, lineText, viewScroller } from './decorate';
+import { LINE_SELECTOR, NONE, STYLE, decoration, lineText, viewScroller } from './decorate';
 import { LEAD_MS, clockMs, clockPlaying, pauseState, pauseSweep, setClock, sweep, type SweepLine } from './sweep';
 import { lightLines, litLooks, looksKnown, placeLines, unlight } from './litLine';
 import { ALL_MODES, plainSong, switchFor } from './modes';
@@ -19,6 +19,10 @@ import { hash } from '../shared/hash';
 import { t } from '../shared/i18n';
 import { colourSource, watchSongColours } from './colours';
 import { expectedScript } from '../shared/scripts';
+import { partsOf } from './mini/lines';
+import { MiniPlayer, isOurWindow, pipApi, type MiniLyrics } from './mini/window';
+import { fullScreenButton } from './mini/player';
+import type { Palette } from '../shared/palette';
 import { isEnglishLine } from '../shared/english';
 
 /**
@@ -145,6 +149,23 @@ function listenForKeys(win: Window, lyricsShown: () => boolean, pick: (m: Mode) 
   }, { signal });
 }
 
+/** The mini player button's icon: a window with a smaller one in its corner (Spotify's own sign for it). */
+function miniIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M16 2.45c0-.8-.65-1.45-1.45-1.45H1.45C.65 1 0 1.65 0 2.45v11.1C0 14.35.65 15 1.45 15h5.557v-1.5H1.5v-11h13V7H16z', 'M15.25 9.007a.75.75 0 0 1 .75.75v4.493a.75.75 0 0 1-.75.75H9.325a.75.75 0 0 1-.75-.75V9.757a.75.75 0 0 1 .75-.75z']) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
 export async function startContent(): Promise<void> {
   // An older copy in this tab (before an update) steps aside first.
   document.dispatchEvent(new CustomEvent(TAKEOVER));
@@ -237,6 +258,11 @@ export async function startContent(): Promise<void> {
     // As a song's lyrics load: whether the server already has it (then Google isn't asked).
     (req) => call('aiLookup', req).then((r) => ('translated' in r ? { translated: r.translated, gaps: r.gaps } : { translated: null })),
   );
+
+  /** The song's colours (Spotify's lyric colours, else the cover's): the mini player's. */
+  let songPalette: Palette | null = null;
+  /** Counts the store's changes: the mini player's lines are worked out again after one. */
+  let storeVersion = 0;
 
   const find = (meta: TrackMeta): Promise<FoundLyrics | null> => {
     let p = finding.get(meta.id);
@@ -446,7 +472,12 @@ export async function startContent(): Promise<void> {
     if (lastView.lineCount > 0 || !lyricsViewOpen()) return null;
     const np = nowPlaying();
     const meta = [...missing.values()].reverse().find((m) => isNowPlaying(m, np));
-    if (!meta || spotifyOnly.has(meta.id)) return null;
+    return meta ? noticeFor(meta) : null;
+  }
+
+  /** What can be done for a song with no lyrics (Search again, add them to LRCLIB, reload). */
+  function noticeFor(meta: TrackMeta): Notice | null {
+    if (spotifyOnly.has(meta.id)) return null;
     const search = { label: t('searchAgain'), run: () => void searchAgain(meta) };
     // Opens LRCLIB in a new tab; the notice says at once what to do on coming back.
     const add = { label: t('addLyricsLrclib'), href: lrclibUploadUrl(meta), run: () => { added.add(meta.id); render(); } };
@@ -602,6 +633,7 @@ export async function startContent(): Promise<void> {
     view.setSettings(s);
     for (const v of pipViews) v.setSettings(s);
     render();
+    mini.refresh();
   });
   onSpotifyOnlyChanged((ids) => {
     if (signal.aborted) return;
@@ -612,7 +644,10 @@ export async function startContent(): Promise<void> {
 
   listenForKeys(window, () => lastView.lineCount > 0 && lyricsViewOpen(), pick, signal);
   // The song's colours, for the toolbar icon and the popup.
-  watchSongColours(document, (palette) => void call('songColours', { palette }).catch(() => {}), signal);
+  watchSongColours(document, (palette) => {
+    songPalette = palette;
+    void call('songColours', { palette }).catch(() => {});
+  }, signal);
 
   // The popup: the song playing, Search again, Not this song, and the reload they lead to.
   const onMessage = (msg: unknown, _sender: chrome.runtime.MessageSender, reply: (r: unknown) => void) => {
@@ -815,8 +850,84 @@ export async function startContent(): Promise<void> {
     listenForKeys(w, () => lines > 0, pick, signal);
     w.addEventListener('pagehide', () => { v.stop(); pipViews.delete(v); }, { once: true });
   };
-  pip?.addEventListener('enter', (e) => attachPip((e as Event & { window: Window }).window), { signal });
+  pip?.addEventListener('enter', (e) => {
+    const w = (e as Event & { window: Window }).window;
+    if (!isOurWindow(w)) attachPip(w);
+  }, { signal });
   if (pip?.window) attachPip(pip.window);
+
+  // ── The mini player: a floating window of the song's lines and Spotify's controls ──
+  let miniMemo: { sig: unknown[]; value: MiniLyrics | null } = { sig: [], value: null };
+  const miniLyrics = (): MiniLyrics | null => {
+    const meta = currentMeta();
+    const k = meta ? kinds.get(meta.id) : undefined;
+    const song = meta ? songOf.get(meta.id) : undefined;
+    const sig = [meta?.id, k, song, storeVersion, settings];
+    if (sig.length === miniMemo.sig.length && sig.every((x, i) => x === miniMemo.sig[i])) return miniMemo.value;
+    let value: MiniLyrics | null = null;
+    if (meta && k?.lines?.length && k.lines.some((l) => /\p{L}/u.test(l))) {
+      // Each line as the lyrics view shows it, in the mode chosen there.
+      const lines = k.lines.map((text) => {
+        const r = song ? store.resolve(song, text) : null;
+        return partsOf(text, r ? decoration(r.original, r.info, settings, r.aliased) : NONE);
+      });
+      const timed = !!k.times && k.times.length === k.lines.length;
+      value = {
+        key: `${meta.id}\n${storeVersion}\n${lines.map((l) => `${l.main}\t${l.under.join('\t')}`).join('\n')}\n${timed}`,
+        lines,
+        starts: timed ? startsOf(k) : null,
+        words: timed && settings.wordSweep && k.words ? k.words : null,
+      };
+    }
+    miniMemo = { sig, value };
+    return value;
+  };
+  const mini = new MiniPlayer({
+    lyrics: miniLyrics,
+    notice: () => {
+      const meta = currentMeta();
+      if (!meta || kinds.has(meta.id)) return null;
+      // Spotify has none and our search found none (or is still looking: Search again shows it).
+      const none = missing.has(meta.id) || noLyrics.has(meta.id) || (notice?.id === meta.id);
+      return none ? noticeFor(meta) ?? { key: meta.id, caption: '', actions: [] } : null;
+    },
+    palette: () => songPalette,
+    clock: () => ({ ms: clockMs(document), playing: clockPlaying() }),
+    sung: (i) => { const m = currentMeta(); const song = m ? songOf.get(m.id) : undefined; if (song) store.playing(song, i); },
+    lead: LEAD_MS,
+  });
+  store.onChange(() => { storeVersion++; mini.refresh(); });
+
+  // Its button, beside Spotify's full screen button (only where the browser can open the window).
+  const miniButton = document.createElement('button');
+  miniButton.type = 'button';
+  miniButton.dataset.skMini = '';
+  miniButton.append(miniIcon());
+  const labelButton = () => {
+    const label = mini.isOpen ? t('miniClose') : t('miniOpen');
+    miniButton.setAttribute('aria-label', label);
+    miniButton.title = `${label} (${/Mac/i.test(navigator.platform) ? '⌥⇧M' : 'Alt+Shift+M'})`;
+    miniButton.setAttribute('aria-pressed', String(mini.isOpen));
+    miniButton.style.color = mini.isOpen ? '#1ed760' : '';
+  };
+  labelButton();
+  mini.onToggle(labelButton);
+  miniButton.addEventListener('click', () => void mini.toggle(), { signal });
+  const placeMiniButton = () => {
+    const fs = fullScreenButton();
+    if (!fs || !pipApi() || (miniButton.isConnected && miniButton.nextElementSibling === fs)) return;
+    // Spotify's own look for a button there: its classes, taken from the full screen button.
+    miniButton.className = fs.className;
+    fs.before(miniButton);
+  };
+  const miniTimer = setInterval(placeMiniButton, 1000);
+  signal.addEventListener('abort', () => { clearInterval(miniTimer); miniButton.remove(); mini.close(); });
+  placeMiniButton();
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyM' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    e.preventDefault();
+    void mini.toggle();
+  }, { signal });
 
   // Step aside for a newer copy of this script.
   document.addEventListener(TAKEOVER, () => {

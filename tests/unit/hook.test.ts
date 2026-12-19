@@ -312,3 +312,51 @@ describe('page hook: channel', () => {
     expect(page.log().some((l) => l.includes(`meta ${NO_LYRICS_ID} has_lyrics=false lang=ja`))).toBe(true);
   });
 });
+
+describe('page hook: the song clock', () => {
+  /** A media element as the hook sees one: events, a time, and whether it loops or is in the page. */
+  class FakeMedia {
+    currentTime = 0;
+    paused = true;
+    ended = false;
+    playbackRate = 1;
+    loop = false;
+    isConnected = false;
+    private fns = new Map<string, (() => void)[]>();
+    addEventListener(type: string, fn: () => void) { this.fns.set(type, [...(this.fns.get(type) ?? []), fn]); }
+    play() { this.paused = false; this.fire('play'); this.fire('playing'); return Promise.resolve(); }
+    fire(type: string) { for (const fn of this.fns.get(type) ?? []) fn(); }
+  }
+
+  it('follows the song, never the Canvas looping beside it', async () => {
+    const { installHook } = await import('../../src/page/hook');
+    const clock: { ms: number }[] = [];
+    const listeners: ((e: unknown) => void)[] = [];
+    const w: any = {
+      location: { origin: 'https://open.spotify.com' },
+      document: { querySelector: () => null },
+      addEventListener: (type: string, fn: (e: unknown) => void) => { if (type === 'message') listeners.push(fn); },
+      postMessage: (data: any) => { if (data?.type === 'clock') clock.push(data.data); },
+      fetch: async () => new Response(''),
+      HTMLMediaElement: FakeMedia,
+      Document: class { createElement() { return new FakeMedia(); } },
+    };
+    installHook(w);
+    // The content script says it is ready: the clock goes to it from then on.
+    for (const fn of listeners) fn({ source: w, data: { tag: 'spotify-karaoke-next', dir: 'down', kind: 'ready', data: { spotifyOnly: [] } } });
+    const song = new FakeMedia();
+    const canvas = Object.assign(new FakeMedia(), { loop: true, isConnected: true });
+    void song.play();
+    song.currentTime = 61.1;
+    song.fire('timeupdate');
+    void canvas.play();
+    canvas.currentTime = 1.1;
+    canvas.fire('timeupdate');
+    song.currentTime = 61.4;
+    song.fire('timeupdate');
+    const times = clock.map((c) => c.ms);
+    expect(times).toContain(61100);
+    expect(times).toContain(61400);
+    expect(times).not.toContain(1100);
+  });
+});

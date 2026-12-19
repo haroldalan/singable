@@ -369,5 +369,57 @@
   },
   "wordSweepDesc": {
     "message": "Terisi saat dinyanyikan, jika lagunya mendukung"
+  },
+  "miniOpen": {
+    "message": "Buka pemutar mini",
+    "description": "Button in Spotify's player bar that opens the floating mini player window."
+  },
+  "miniClose": {
+    "message": "Tutup pemutar mini",
+    "description": "The same button while the mini player is open."
+  },
+  "miniPlay": {
+    "message": "Putar",
+    "description": "Mini player button."
+  },
+  "miniPause": {
+    "message": "Jeda",
+    "description": "Mini player button."
+  },
+  "miniPrevious": {
+    "message": "Sebelumnya",
+    "description": "Mini player button: previous song."
+  },
+  "miniNext": {
+    "message": "Berikutnya",
+    "description": "Mini player button: next song."
+  },
+  "miniLike": {
+    "message": "Tambahkan ke Lagu yang Disukai",
+    "description": "Mini player button. Spotify's own words for its button, in Spotify's translation where known."
+  },
+  "miniLiked": {
+    "message": "Di Lagu yang Disukai",
+    "description": "Mini player: the song is already in Liked Songs (unliking is done in Spotify)."
+  },
+  "miniPosition": {
+    "message": "Posisi lagu",
+    "description": "Mini player: label of the progress bar, for screen readers."
+  },
+  "miniNoLyrics": {
+    "message": "Belum ada lirik untuk lagu ini",
+    "description": "Mini player: the song playing has no lyrics anywhere."
+  },
+  "miniNothing": {
+    "message": "Tidak ada yang diputar",
+    "description": "Mini player: no song in Spotify's player bar."
+  },
+  "miniPickSong": {
+    "message": "Pilih lagu di Spotify dan liriknya muncul di sini.",
+    "description": "Mini player, under \"Nothing playing\"."
+  },
+  "miniElsewhere": {
+    "message": "Diputar di perangkat lain",
+    "description": "Mini player: the song plays on another Spotify device (a phone, a speaker); the lines follow it."
   }
 }

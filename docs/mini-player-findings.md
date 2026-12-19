@@ -134,3 +134,34 @@ page, but users would notice; worth watching for when built.
 - `SK_FEATURES=...`: Chrome features to switch on.
 - `evalIn` (another tab, with an index for tabs of the same address), `pipEval`, `pipShot`,
   `pipClick` (a real click inside the floating window).
+
+## First build (2026-12-20, branch mini-player)
+
+Built to the design canvas and the owner's answers: the window shows the view chosen on the big
+screen (no switcher of its own), controls are always on screen, it never opens by itself, and
+it only likes (unliking stays in Spotify). Code in `src/content/mini/`.
+
+- Opens from a button beside Spotify's full screen button, or Alt+Shift+M; the same closes it.
+- Three sizes by the window's own size: strip (under 210 px tall), large (470 px tall and 420
+  wide or more), compact between. Compact drops the lines either side of the sung one before
+  anything is cut, then makes the sung line's letters smaller (never under 14 px).
+- Lines are each line as the lyrics view draws it (`partsOf` reads decorate.ts's decoration), so
+  modes, two lines and all three lines carry over. Word by word fills the line letter by letter
+  at the words' pace, every part at once.
+- Like uses Spotify's own icons (plus, then a green tick), as its player bar does.
+- Spotify loads the current and next song's lyrics with its sidebar and lyrics view closed, so the
+  window always has them.
+
+Found on the way: Spotify's Canvas (the looping video behind the Now Playing view) is a media
+element the page hook took for the song, and the song's clock jumped back to 0 every 7 seconds
+while one played. That broke the word sweep in the lyrics view too. The hook now ignores looping
+elements and ones in the page (`isSongMedia`).
+
+Checked live in Chrome and Firefox on the real window on screen (driver `pipScreen`): every size,
+play, pause, next, seek, like, the fill, and Spotify's tab hidden. Not seen live yet: an ad, a song
+with no lyrics, nothing playing, and the song playing on another device.
+
+Harness: `pipSize` sizes the real window (never emulated: an emulated page bigger than its window
+showed cut off, the owner saw it), `pipScreen` captures the window's pixels on screen; Chrome runs
+without its automation bar (it took 90 px inside the mini player); Firefox grants the add-on its
+site access at install.

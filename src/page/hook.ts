@@ -68,6 +68,16 @@ export function playingNow(doc: Document | undefined, meta: TrackMeta): boolean 
   return !artists.length || !meta.artists.length || meta.artists.some((a) => artists.includes(a));
 }
 
+/**
+ * Whether a media element can be the song: Spotify plays the song through an element it never
+ * puts in the page. Its Canvas, the short looping video behind the Now Playing view, is one in
+ * the page, looping: taken for the song, it sent the clock back to 0 every 7 seconds and the word
+ * sweep jumped about (found 2026-12-20, building the mini player).
+ */
+export function isSongMedia(m: HTMLMediaElement): boolean {
+  return !m.loop && !m.isConnected;
+}
+
 export function installHook(win: Window & typeof globalThis = window, timing: HookTiming = DEFAULT_TIMING): void {
   if ((win as unknown as { __skHook?: boolean }).__skHook) return;
   (win as unknown as { __skHook?: boolean }).__skHook = true;
@@ -144,7 +154,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
   let lastTime = -1;
   const watched = new WeakSet<HTMLMediaElement>();
   const sendClock = () => {
-    if (!ready || !media) return;
+    if (!ready || !media || !isSongMedia(media)) return;
     const data = { ms: Math.round(media.currentTime * 1000), playing: !media.paused && !media.ended && !stalled, rate: media.playbackRate || 1, at: Date.now() };
     win.postMessage({ tag: TAG, dir: 'up', kind: 'event', type: 'clock', data } satisfies Up, win.location.origin);
   };
@@ -154,7 +164,7 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
    * when it is played. The clock follows whichever one is playing and moving.
    */
   const watchMedia = (m: HTMLMediaElement, played: boolean) => {
-    if (played) {
+    if (played && isSongMedia(m)) {
       if (media !== m) stalled = false;
       media = m;
     }
@@ -163,6 +173,8 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
     // "seeking": the new place is known at once (Spotify redraws its lines before "seeked").
     for (const type of ['play', 'playing', 'pause', 'seeking', 'seeked', 'ratechange', 'timeupdate', 'ended', 'waiting']) {
       m.addEventListener(type, () => {
+        // A Canvas (the song's looping video) plays alongside the song: never the song's time.
+        if (!isSongMedia(m)) return;
         if (m !== media) {
           // Another element playing and moving: it is the song now.
           if ((type === 'playing' || type === 'timeupdate') && !m.paused && !m.ended) {

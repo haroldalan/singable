@@ -1,0 +1,85 @@
+// The mini player's lines (src/content/mini/lines.ts): shown as the lyrics view shows them, and
+// placed by the song's time. Lines here are made up for the tests, never a real song's.
+import { describe, expect, it } from 'vitest';
+import { decoration } from '../../src/content/decorate';
+import { clockText, lineAt, litLength, partsOf, sizeFor, sungShare } from '../../src/content/mini/lines';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/shared/types';
+
+const ORIGINAL = '오늘 밤 같이 노래해';
+const ROM = 'oneul bam gachi noraehae';
+const TR = 'Sing with me tonight';
+const info = { romanized: ROM, translated: { en: TR } };
+const s = (o: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...o });
+const parts = (o: Partial<Settings>, aliased = false, text = ORIGINAL) => partsOf(text, decoration(ORIGINAL, info, s(o), aliased));
+
+describe('mini player: the lines, as the lyrics view shows them', () => {
+  it('follows the mode chosen on the big screen', () => {
+    expect(parts({ mode: 'romanized', twoLines: true })).toEqual({ main: ROM, under: [ORIGINAL] });
+    expect(parts({ mode: 'romanized', twoLines: false })).toEqual({ main: ROM, under: [] });
+    expect(parts({ mode: 'translated', twoLines: true })).toEqual({ main: TR, under: [ORIGINAL] });
+    expect(parts({ mode: 'original', twoLines: true })).toEqual({ main: ORIGINAL, under: [] });
+  });
+
+  it('with all three lines on, keeps the lyrics view order beneath: original, romanized, translation', () => {
+    expect(parts({ mode: 'romanized', allLines: true })).toEqual({ main: ROM, under: [ORIGINAL, TR] });
+    expect(parts({ mode: 'translated', allLines: true })).toEqual({ main: TR, under: [ORIGINAL, ROM] });
+    expect(parts({ mode: 'original', allLines: true })).toEqual({ main: ORIGINAL, under: [ROM, TR] });
+  });
+
+  it("on a copy put over Spotify's romanized lines, shows ours, with the lines beneath split", () => {
+    // Spotify's text on screen is its own romanization; ours is the main line.
+    expect(parts({ mode: 'romanized', allLines: true }, true, 'oneul bam gachi norae hae')).toEqual({ main: ROM, under: [ORIGINAL, TR] });
+  });
+
+  it('leaves a line without words as it is', () => {
+    expect(partsOf('♪', decoration('♪', undefined, s({})))).toEqual({ main: '♪', under: [] });
+  });
+});
+
+describe('mini player: where the song is', () => {
+  const starts = [1000, 4000, 9000];
+  it('lights the last line started, a little early, and none before the first', () => {
+    expect(lineAt(starts, 500, 130)).toBe(-1);
+    expect(lineAt(starts, 880, 130)).toBe(0);
+    expect(lineAt(starts, 3869, 130)).toBe(0);
+    expect(lineAt(starts, 3870, 130)).toBe(1);
+    expect(lineAt(starts, 60000, 130)).toBe(2);
+  });
+
+  it("fills a line at its words' pace, each word by its letters, holding between words", () => {
+    const words = [
+      { startMs: 1000, endMs: 2000, text: 'ab' },
+      { startMs: 3000, endMs: 4000, text: 'cdef' },
+    ];
+    expect(sungShare(words, 900)).toBe(0);
+    expect(sungShare(words, 1500)).toBeCloseTo(1 / 6);
+    expect(sungShare(words, 2500)).toBeCloseTo(2 / 6);
+    expect(sungShare(words, 3500)).toBeCloseTo(4 / 6);
+    expect(sungShare(words, 5000)).toBe(1);
+  });
+
+  it('lights whole letters only, a Korean syllable never split', () => {
+    expect(litLength(ROM, 0)).toBe(0);
+    expect(litLength(ROM, 1)).toBe(ROM.length);
+    const n = litLength(ORIGINAL, 0.5);
+    expect(ORIGINAL.slice(0, n).normalize('NFC')).toBe(ORIGINAL.slice(0, n));
+    expect([...ORIGINAL.slice(0, n)].length).toBe(Math.round([...ORIGINAL].length / 2));
+  });
+});
+
+describe('mini player: its size is the window’s', () => {
+  it('is a strip when short, large when big, compact between', () => {
+    expect(sizeFor(380, 150)).toBe('strip');
+    expect(sizeFor(380, 300)).toBe('compact');
+    expect(sizeFor(300, 220)).toBe('compact');
+    expect(sizeFor(520, 600)).toBe('large');
+    // Tall but narrow: the lines would wrap word by word at large letters.
+    expect(sizeFor(360, 600)).toBe('compact');
+  });
+
+  it('writes times as Spotify does', () => {
+    expect(clockText(0)).toBe('0:00');
+    expect(clockText(72_400)).toBe('1:12');
+    expect(clockText(204_000)).toBe('3:24');
+  });
+});

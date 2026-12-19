@@ -369,5 +369,57 @@
   },
   "wordSweepDesc": {
     "message": "Preenche ao ser cantada, se a música permitir"
+  },
+  "miniOpen": {
+    "message": "Abrir miniplayer",
+    "description": "Button in Spotify's player bar that opens the floating mini player window."
+  },
+  "miniClose": {
+    "message": "Fechar miniplayer",
+    "description": "The same button while the mini player is open."
+  },
+  "miniPlay": {
+    "message": "Tocar",
+    "description": "Mini player button."
+  },
+  "miniPause": {
+    "message": "Pausar",
+    "description": "Mini player button."
+  },
+  "miniPrevious": {
+    "message": "Anterior",
+    "description": "Mini player button: previous song."
+  },
+  "miniNext": {
+    "message": "Próxima",
+    "description": "Mini player button: next song."
+  },
+  "miniLike": {
+    "message": "Adicionar às Músicas Curtidas",
+    "description": "Mini player button. Spotify's own words for its button, in Spotify's translation where known."
+  },
+  "miniLiked": {
+    "message": "Nas Músicas Curtidas",
+    "description": "Mini player: the song is already in Liked Songs (unliking is done in Spotify)."
+  },
+  "miniPosition": {
+    "message": "Posição da música",
+    "description": "Mini player: label of the progress bar, for screen readers."
+  },
+  "miniNoLyrics": {
+    "message": "Esta música ainda não tem letra",
+    "description": "Mini player: the song playing has no lyrics anywhere."
+  },
+  "miniNothing": {
+    "message": "Nada tocando",
+    "description": "Mini player: no song in Spotify's player bar."
+  },
+  "miniPickSong": {
+    "message": "Escolha uma música no Spotify e a letra aparece aqui.",
+    "description": "Mini player, under \"Nothing playing\"."
+  },
+  "miniElsewhere": {
+    "message": "Tocando em outro dispositivo",
+    "description": "Mini player: the song plays on another Spotify device (a phone, a speaker); the lines follow it."
   }
 }

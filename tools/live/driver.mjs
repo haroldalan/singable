@@ -46,7 +46,10 @@ const browser = FIREFOX
         'media.gmp-manager.updateEnabled': true, 'media.gmp-provider.enabled': true, 'media.gmp-widevinecdm.visible': true,
         // Links that open a new page open a tab, as in everyday Firefox (automation's default is
         // a new window): a tab switch hides Spotify's page, which the mini player tests need.
-        'browser.link.open_newwindow': 3, 'browser.link.open_newwindow.restriction': 0 },
+        'browser.link.open_newwindow': 3, 'browser.link.open_newwindow.restriction': 0,
+        // The add-on's access to Spotify's site, granted as a user grants it when asked: a
+        // temporary install otherwise starts without it, and none of its scripts run.
+        'extensions.originControls.grantByDefault': true },
     })
   : await puppeteer.launch({
       executablePath: CHROME,
@@ -57,7 +60,9 @@ const browser = FIREFOX
       defaultViewport: null,
       // Hidden tabs and windows slowed as in everyday Chrome (Puppeteer turns that off), so what
       // runs behind another tab is measured as users get it. SK_UNTHROTTLED=1: Puppeteer's way.
-      ...(process.env.SK_UNTHROTTLED === '1' ? {} : { ignoreDefaultArgs: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] }),
+      // No "controlled by automated test software" bar: Chrome draws it inside every window,
+      // the mini player's too, where it took 90 px a user never loses (2026-12-20).
+      ignoreDefaultArgs: ['--enable-automation', ...(process.env.SK_UNTHROTTLED === '1' ? [] : ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'])],
       args: [
         // SK_FEATURES=A,B: Chrome features to switch on (ones Chrome rolls out gradually stay off
         // in a test browser, which fetches no rollout config).
@@ -423,6 +428,35 @@ const handlers = {
     const out = path.resolve(file || path.join(root, '.live/pip.png'));
     await (await pipPage()).screenshot({ path: out });
     return out;
+  },
+  /**
+   * The mini player's window at another size: {width, height} of the page inside it, through
+   * the window's own bounds (Chrome, CDP). Never emulated: an emulated page larger than its
+   * window is drawn cut off in the real window (the owner saw it, 2026-12-20). Returns the size
+   * the window really took (the browser may cap it).
+   */
+  async pipSize({ width, height }) {
+    if (FIREFOX) throw new Error('pipSize: Chrome only');
+    const page = await pipPage();
+    const cdp = await page.createCDPSession();
+    const { windowId } = await cdp.send('Browser.getWindowForTarget');
+    const inner = await page.evaluate(() => [innerWidth, innerHeight, outerWidth, outerHeight]);
+    // Kept on screen: a window grown past the screen's edge can't be judged by looking at it.
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 80, top: 60, width: width + (inner[2] - inner[0]), height: height + (inner[3] - inner[1]) } });
+    await new Promise((r) => setTimeout(r, 400));
+    return { asked: [width, height], got: await page.evaluate(() => [innerWidth, innerHeight]) };
+  },
+  /**
+   * The mini player as it is on screen: its window's pixels, frame and all (macOS screencapture),
+   * not the page drawn on its own. What the owner sees.
+   */
+  async pipScreen({ file }) {
+    const out = path.resolve(file || path.join(root, '.live/pip-screen.png'));
+    const page = await pipPage();
+    const [x, y, w, h] = await page.evaluate(() => [screenX, screenY, outerWidth, outerHeight]);
+    const { execFileSync } = await import('node:child_process');
+    execFileSync('screencapture', ['-x', '-R', `${x},${y},${w},${h}`, out]);
+    return { file: out, window: { x, y, w, h }, page: await page.evaluate(() => [innerWidth, innerHeight]) };
   },
   /** A real click in the window (by selector, or at x, y), which gives it user activation. */
   async pipClick({ selector, x, y }) {
