@@ -6,6 +6,9 @@
 // or the listener. (Every request, of any kind, adds one data point to the server's counts:
 // how it was answered and in which languages, nothing about who asked. stats.ts)
 //
+// GET /v1/lyrics?title=&artist=&duration=: NetEase's synced lyrics for a song, passed on
+// (lyrics.ts). Asked only for a song the extension's own sources have no synced copy of.
+//
 // POST /v1/translate: the song's lines, asked when its lyrics are on screen. A song already
 // translated is answered from the data centre's cache or the database, with nothing written;
 // only a song without a translation goes on to the backlog's Durable Object (translator.ts).
@@ -14,6 +17,7 @@ import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorI
 import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 import { serves } from './languages';
+import { UpstreamFailed, askKey, cloudflareLyricsEdge, neteaseCandidates, parseAsk, type Candidate, type LyricsAsk, type LyricsEdge } from './lyrics';
 import { analytics, type Outcome, type Point, type Recorder } from './stats';
 
 /**
@@ -110,6 +114,10 @@ export interface Overrides {
   submit?: (req: Song & { key: string; who: string }) => Promise<Submitted>;
   status?: () => Promise<unknown>;
   now?: number;
+  /** The data centre's cache of NetEase answers; null: none. */
+  lyricsEdge?: LyricsEdge | null;
+  /** Asks NetEase (lyrics.ts neteaseCandidates); tests pass their own. */
+  netease?: (ask: LyricsAsk) => Promise<Candidate[]>;
 }
 
 /** Runs work after the answer is sent, when the platform allows it. */
@@ -159,6 +167,52 @@ async function lookup(
   return answer(null, 'db');
 }
 
+/** How long the extension may keep an answer itself: as long as the data centre does. */
+const lyricsCacheControl = (found: boolean) => `public, max-age=${found ? 7 * 24 * 3600 : 24 * 3600}`;
+
+/**
+ * GET /v1/lyrics: NetEase's songs near the length asked for, with their lyrics, from the data
+ * centre's cache or NetEase. Counted against the listener's requests a minute, like a
+ * translation. NetEase failing is a 502: the extension asks again later, nothing is cached.
+ */
+async function lyrics(request: Request, url: URL, env: Env, o: Overrides, headers: Record<string, string>, later: Later, note: Note): Promise<Response> {
+  note.route = 'lyrics';
+  if (request.method !== 'GET') {
+    note.what = 'bad-method';
+    return json(405, { error: 'GET only' }, headers);
+  }
+  const ask = parseAsk(url);
+  if (!ask) {
+    note.what = 'refused';
+    return json(400, { error: 'title, artist and duration (seconds) wanted' }, headers);
+  }
+  const edge = o.lyricsEdge === null ? undefined : o.lyricsEdge ?? cloudflareLyricsEdge();
+  const key = await askKey(ask);
+  const answer = (candidates: Candidate[], source: 'edge' | 'netease') => {
+    note.what = source === 'edge' ? (candidates.length ? 'edge' : 'edge-none') : candidates.length ? 'found' : 'none';
+    return json(200, { candidates }, { ...headers, 'x-source': source, 'cache-control': lyricsCacheControl(candidates.length > 0) });
+  };
+  const near = await edge?.get(key).catch(() => null);
+  if (near) return answer(near, 'edge');
+  // Only a question that reaches NetEase counts against the listener: a cached answer costs nothing.
+  const now = o.now ?? Date.now();
+  const who = await visitorId(env.IP_SALT, utcDay(now), visitorAddress(request.headers.get('cf-connecting-ip') ?? 'unknown'));
+  if (!(await withinRate(env, who))) {
+    note.what = 'rate-limited';
+    return json(429, { error: 'too many requests' }, { ...headers, 'retry-after': String(RATE_RETRY_S) });
+  }
+  let candidates: Candidate[];
+  try {
+    candidates = await (o.netease ?? ((a) => neteaseCandidates(a)))(ask);
+  } catch (e) {
+    note.what = 'upstream-failed';
+    if (!(e instanceof UpstreamFailed)) console.error(`lyrics: ${String((e as Error)?.message || e)}`);
+    return json(502, { error: 'NetEase could not be reached' }, { ...headers, 'retry-after': '1800' });
+  }
+  if (edge) later(edge.put(key, candidates));
+  return answer(candidates, 'netease');
+}
+
 /** Answers a request, then adds its data point: how it was answered, in which languages, how fast. */
 export async function handle(request: Request, env: Env, o: Overrides = {}, later: Later = (p) => void p.catch(() => {})): Promise<Response> {
   const started = Date.now();
@@ -196,6 +250,7 @@ async function respond(request: Request, env: Env, o: Overrides, later: Later, n
   }
   const edge = o.edge === null ? undefined : o.edge ?? cloudflareEdge();
   const read = o.read ?? ((k: string) => readTranslation(env.DB, k));
+  if (url.pathname === '/v1/lyrics') return lyrics(request, url, env, o, headers, later, note);
   const asked = LOOKUP.exec(url.pathname);
   if (asked && request.method === 'GET') return lookup(asked[1]!, asked[2]!, configFrom(env).targets, edge, read, headers, later, note);
   if (url.pathname !== '/v1/translate') return json(404, { error: 'not found' }, headers);

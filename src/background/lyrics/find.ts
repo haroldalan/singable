@@ -1,8 +1,10 @@
 // Lyrics for a song Spotify has none for (or only unsynced ones).
 // Sources are asked at once. Preference: YouTube Music synced (licensed, timed to the
 // release) > Unison synced (crowd-sourced, voted on, found by the recording's ISRC) > LRCLIB
-// synced > YouTube Music plain > Unison plain > LRCLIB plain; for a song written in another
-// script, a copy in that script first among the synced ones, then among the plain ones.
+// synced > NetEase synced > YouTube Music plain > Unison plain > LRCLIB plain; for a song
+// written in another script, a copy in that script first among the synced ones, then among the
+// plain ones. NetEase (through Singable's server) is asked last, and only when none of the
+// others has a synced copy: it fills the gaps they leave, new anime songs above all.
 import type { FoundLyrics, LyricLine, TrackMeta } from '../../shared/types';
 import { cacheDelete, cacheGet, cacheSet, once } from '../cache';
 import { hash } from '../../shared/hash';
@@ -10,6 +12,7 @@ import { lrclib } from './lrclib';
 import { parseLrc, plainLines } from './lrc';
 import { ytm } from './ytm';
 import { unison, type UnisonLyrics } from './unison';
+import { netease } from './netease';
 import { expectedScript, otherScripts, type Script } from '../../shared/scripts';
 import { mostlyInScript } from '../../shared/lineMix';
 
@@ -35,9 +38,11 @@ export interface Sources {
   ytm?: (meta: TrackMeta) => Promise<LicensedLyrics | null>;
   /** Community-synced lyrics (Unison). */
   unison?: (meta: TrackMeta) => Promise<UnisonLyrics | null>;
+  /** Synced lyrics from NetEase, through Singable's server: asked only when the others have no synced copy. */
+  netease?: (meta: TrackMeta) => Promise<LicensedLyrics | null>;
 }
 
-export const DEFAULT_SOURCES: Sources = { lrclib, ytm, unison };
+export const DEFAULT_SOURCES: Sources = { lrclib, ytm, unison, netease };
 
 export interface SearchResult {
   found: FoundLyrics | null;
@@ -58,7 +63,7 @@ export async function searchLyrics(meta: TrackMeta, sources: Sources = DEFAULT_S
   const lr = l.status === 'fulfilled' ? l.value : null;
   const yt = y.status === 'fulfilled' ? y.value : null;
   const un = u.status === 'fulfilled' ? u.value : null;
-  const complete = l.status === 'fulfilled' && y.status === 'fulfilled' && u.status === 'fulfilled';
+  let complete = l.status === 'fulfilled' && y.status === 'fulfilled' && u.status === 'fulfilled';
   const lrSynced = lr?.synced ? parseLrc(lr.synced) : null;
   const fromUnison = (synced: boolean): FoundLyrics => ({ lines: un!.lines, synced, source: 'Unison', credit: un!.credit, ...(synced && un!.words ? { words: un!.words } : {}) });
 
@@ -69,6 +74,12 @@ export async function searchLyrics(meta: TrackMeta, sources: Sources = DEFAULT_S
     ...(un?.synced && hasWords(un.lines) ? [fromUnison(true)] : []),
     ...(lrSynced && hasWords(lrSynced) ? [{ lines: lrSynced, synced: true, source: 'LRCLIB' }] : []),
   ];
+  // None of them has the song in time: the last place to look.
+  if (!synced.length && sources.netease) {
+    const ne = await sources.netease(meta).then((v) => v, () => undefined);
+    if (ne === undefined) complete = false;
+    else if (ne?.synced && hasWords(ne.lines)) synced.push({ lines: ne.lines, synced: true, source: ne.source });
+  }
   const plain: FoundLyrics[] = [
     ...(yt && hasWords(yt.lines) ? [{ lines: yt.lines, synced: false, source: yt.source }] : []),
     ...(un && hasWords(un.lines) ? [{ ...fromUnison(false), lines: un.lines.map((x) => ({ startMs: 0, text: x.text })) }] : []),

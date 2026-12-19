@@ -15,7 +15,7 @@
 //   blob1   kind: 'request', 'backlog' or 'provider'
 //   blob2   what happened: for a request, how it was answered (OUTCOMES); for the backlog, the
 //           event; for a provider, why it rests ('quota', 'minute', 'key-refused')
-//   blob3   route: 'lookup', 'translate' or 'other' (requests only)
+//   blob3   route: 'lookup', 'translate', 'lyrics' or 'other' (requests only)
 //   blob4   the song's language, its primary subtag ('ko', 'ja'), or 'unknown'
 //   blob5   the language translated into ('en', 'zh-CN'), or '' when the request didn't say
 //   blob6   the model that translated (backlog 'translated'), or the AI resting (provider:
@@ -29,17 +29,19 @@
  * lookup:    edge, db (found), edge-none, none (not translated yet), not-served
  * translate: edge, db, ai (found or translated now), queued, gave-up (the AI couldn't, lately),
  *            daily-limit, rate-limited, too-large, refused (bad request), not-served
+ * lyrics:    edge, edge-none (the data centre's cache), found, none (NetEase asked now),
+ *            upstream-failed (NetEase unreachable), rate-limited, refused, bad-method
  * other:     forbidden (a website), preflight, status, not-found, bad-method
  */
 export type Outcome =
   | 'edge' | 'db' | 'edge-none' | 'none' | 'ai' | 'queued' | 'gave-up'
-  | 'daily-limit' | 'rate-limited' | 'too-large' | 'refused' | 'not-served'
+  | 'daily-limit' | 'rate-limited' | 'too-large' | 'refused' | 'not-served' | 'found' | 'upstream-failed'
   | 'forbidden' | 'preflight' | 'status' | 'not-found' | 'bad-method';
 
 export interface Point {
   kind: 'request' | 'backlog' | 'provider';
   what: string;
-  route?: 'lookup' | 'translate' | 'other';
+  route?: 'lookup' | 'translate' | 'lyrics' | 'other';
   language?: string | null;
   target?: string | null;
   lines?: number;

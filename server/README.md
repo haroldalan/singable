@@ -24,7 +24,20 @@ Durable Object (src/translator.ts, src/backlog.ts)
               (not ready within 25 s -> 202; the translation carries on and is kept)
         otherwise -> joins the backlog -> 202 {queued, position}
         alarm: works through the backlog, most listeners first, 2 at a time -> D1
+
+extension (a song no other source has synced lyrics for)
+  GET /v1/lyrics?title=&artist=&duration=
+        |
+Worker (src/lyrics.ts) the data centre's cache, else NetEase: songs within 3 s, no instrumentals,
+                       the singer's own first, lyrics of up to 3 -> 200 {candidates}
+                       (kept in the data centre a week, "none" a day; never in D1;
+                        NetEase unreachable -> 502, nothing kept)
 ```
+
+The lyrics route only passes the question on to NetEase Cloud Music, which answers no request
+from a browser extension (no CORS headers): the extension asking it directly would need a new
+permission, and Chrome turns an extension off until each user approves a new one. The
+extension's own matcher picks the song from the candidates.
 
 - **Lookups are the common request, and the cheap one.** Every song a listener loads with
   translations on is looked up once (the extension remembers the answer: a translation for a

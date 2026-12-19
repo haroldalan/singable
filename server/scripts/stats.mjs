@@ -79,7 +79,7 @@ async function analyticsEngine() {
     const c = n(r.n);
     t.asked += c;
     if (r.what === 'edge' || r.what === 'db') t.cached += c;
-    else if (['none', 'edge-none', 'ai', 'queued', 'gave-up', 'daily-limit'].includes(r.what)) t.new += c;
+    else if (['none', 'edge-none', 'ai', 'queued', 'gave-up', 'daily-limit', 'found'].includes(r.what)) t.new += c;
     else t.refused += c;
   }
   console.log('\nThe cache, last 24 hours (lookup: is it translated? translate: the song\'s lines):');

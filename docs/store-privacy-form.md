@@ -73,7 +73,9 @@ Tick **Website content** only.
 > an AI model and keeps the translation so the next listener of that song gets it without
 > sending the lines. A song's title, artist and length (and its ISRC code) are sent to LRCLIB,
 > YouTube Music and Unison to find lyrics, and to Unison for word-by-word timing while Word by
-> word is on. None of it is tied to the user: no account, no identifier, no cookies.
+> word is on. For a song none of those has, its title, artist and length go to Singable's
+> server, which looks it up on NetEase Cloud Music. None of it is tied to the user: no
+> account, no identifier, no cookies.
 
 Left unticked, and why:
 
@@ -97,7 +99,7 @@ Tick all three:
 - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
 The transfers above (Google Translate, the translation server and its AI providers, LRCLIB,
-YouTube Music, Unison) are the item's purpose itself, which is the approved use case.
+YouTube Music, Unison, NetEase through the server) are the item's purpose itself, which is the approved use case.
 
 ## Privacy policy URL
 
