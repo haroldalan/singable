@@ -24,6 +24,8 @@ export interface BarState {
   liked: boolean | null;
   /** A track (its title links to an album); false for an ad, an episode or anything else. */
   isTrack: boolean;
+  /** Spotify's green "Playing on …" bar is up: the music plays on another device. */
+  remote: boolean;
 }
 
 function enabled(el: Element | null): boolean {
@@ -44,25 +46,35 @@ function likeButton(doc: Document): HTMLButtonElement | null {
 export function readBar(doc: Document = document): BarState {
   const bar = doc.querySelector(BAR);
   const link = bar?.querySelector<HTMLAnchorElement>('[data-testid="context-item-link"]');
-  const title = link?.textContent?.trim() ?? '';
+  // An ad has no song link: its title is a link of its own, and its subtitle says it is an ad
+  // ("Advertisement • 1 of 2", in the listener's language). Seen live 2026-12-20.
+  const adLink = bar?.querySelector<HTMLAnchorElement>('[data-testid="ad-link"]');
+  const adSubtitle = bar?.querySelector('[data-testid="context-item-info-ad-subtitle"]')?.textContent?.trim() ?? '';
+  const title = link?.textContent?.trim() || adLink?.textContent?.trim() || '';
   // The song's details: the nearest part of the bar around its title that names its artists.
   let info: Element | null = link?.closest('[data-testid="now-playing-widget"]') ?? null;
   for (let p = link?.parentElement, i = 0; !info && p && p !== bar && i < 8; p = p.parentElement, i++) {
     if (p.querySelector('a[href*="/artist/"]')) info = p;
   }
-  const subtitle = [...(info?.querySelectorAll('a[href*="/artist/"]') ?? [])].map((a) => a.textContent?.trim()).filter(Boolean).join(', ') ||
+  const subtitle = adSubtitle || [...(info?.querySelectorAll('a[href*="/artist/"]') ?? [])].map((a) => a.textContent?.trim()).filter(Boolean).join(', ') ||
     (info?.querySelector('[data-testid="context-item-info-subtitles"]')?.textContent?.trim() ?? '');
   const range = doc.querySelector<HTMLInputElement>(RANGE);
   const max = range ? Number(range.max) : NaN;
-  const val = range ? Number(range.value) : NaN;
+  // The bar's drawn length moves smoothly; the slider's value only every 5 s on another device
+  // (seen 2026-12-20), so the drawn length is the place when it is there.
+  const drawn = bar?.querySelector<HTMLElement>('[data-testid="playback-progressbar"] [style*="--progress-bar-transform"]');
+  const share = parseFloat(drawn?.style.getPropertyValue('--progress-bar-transform') ?? '');
+  const val = Number.isFinite(share) && max > 0 ? Math.round((share / 100) * max) : range ? Number(range.value) : NaN;
   const like = likeButton(doc);
+  const durationMs = Number.isFinite(max) && max > 0 ? max : null;
   return {
-    empty: !title,
-    title,
+    // Nothing in the player bar: no title of any kind and nothing with a length.
+    empty: !title && !adSubtitle && !durationMs,
+    title: title || adSubtitle,
     subtitle,
     cover: bar?.querySelector<HTMLImageElement>('[data-testid="cover-art-image"]')?.src ?? '',
     positionMs: Number.isFinite(val) && max > 0 ? val : null,
-    durationMs: Number.isFinite(max) && max > 0 ? max : null,
+    durationMs,
     can: {
       play: enabled(doc.querySelector(PLAY)),
       prev: enabled(doc.querySelector(PREV)),
@@ -71,7 +83,9 @@ export function readBar(doc: Document = document): BarState {
       like: enabled(like),
     },
     liked: like ? like.getAttribute('aria-checked') === 'true' : null,
-    isTrack: /\/(album|track)\//.test(link?.getAttribute('href') ?? ''),
+    // The design system's name for that green bar's colours (no test id; seen 2026-12-20).
+    remote: !!bar?.querySelector('.encore-bright-accent-set'),
+    isTrack: !adLink && !adSubtitle && /\/(album|track)\//.test(link?.getAttribute('href') ?? ''),
   };
 }
 

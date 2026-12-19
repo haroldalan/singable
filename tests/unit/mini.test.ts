@@ -2,7 +2,7 @@
 // placed by the song's time. Lines here are made up for the tests, never a real song's.
 import { describe, expect, it } from 'vitest';
 import { decoration } from '../../src/content/decorate';
-import { clockText, lineAt, litLength, partsOf, sizeFor, sungShare } from '../../src/content/mini/lines';
+import { clockText, letterSizes, lineAt, litLength, partsOf, sizeFor, sungShare } from '../../src/content/mini/lines';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/shared/types';
 
 const ORIGINAL = '오늘 밤 같이 노래해';
@@ -75,6 +75,20 @@ describe('mini player: its size is the window’s', () => {
     expect(sizeFor(520, 600)).toBe('large');
     // Tall but narrow: the lines would wrap word by word at large letters.
     expect(sizeFor(360, 600)).toBe('compact');
+  });
+
+  it('grows the letters with the window, within readable bounds', () => {
+    const compact = letterSizes('compact', 380, 300);
+    const bigCompact = letterSizes('compact', 600, 400);
+    expect(bigCompact.cur).toBeGreaterThan(compact.cur);
+    expect(letterSizes('compact', 200, 210).cur).toBe(18);
+    expect(letterSizes('large', 2000, 2000).cur).toBe(44);
+    expect(letterSizes('strip', 380, 150).cur).toBeGreaterThanOrEqual(16);
+    for (const sz of [compact, bigCompact, letterSizes('large', 520, 600), letterSizes('strip', 300, 120)]) {
+      expect(sz.line).toBeLessThan(sz.cur);
+      expect(sz.under).toBeGreaterThanOrEqual(12);
+      expect(sz.line).toBeGreaterThanOrEqual(14);
+    }
   });
 
   it('writes times as Spotify does', () => {

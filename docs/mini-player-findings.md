@@ -158,8 +158,33 @@ while one played. That broke the word sweep in the lyrics view too. The hook now
 elements and ones in the page (`isSongMedia`).
 
 Checked live in Chrome and Firefox on the real window on screen (driver `pipScreen`): every size,
-play, pause, next, seek, like, the fill, and Spotify's tab hidden. Not seen live yet: an ad, a song
-with no lyrics, nothing playing, and the song playing on another device.
+play, pause, next, seek, like, the fill, and Spotify's tab hidden.
+
+## Every state checked (2026-12-20, second pass)
+
+- **An ad** (came after 85 skips on the free test account, twice): Spotify's bar has no song link
+  then (`ad-link`, `context-item-info-ad-subtitle`); the window showed "Nothing playing" until the
+  bar reader learnt it. Now the ad's name and "Advertisement • 1 of 2", previous and next greyed as
+  Spotify greys them.
+- **No lyrics**: an instrumental is titled so; Search again shows Searching…, then Still no lyrics
+  or Lyrics found (whose reload also closes the window: the window says so). After this song was
+  followed through to the song's end. Lyrics from our sources alone show as Spotify's do.
+- **Unsynced lyrics** scroll in every size (they could not in compact or the strip).
+- **Another device**: Spotify moves its slider only every 5 s there but draws its bar smoothly
+  (`--progress-bar-transform`), and its green "Playing on …" bar has the design system's
+  `encore-bright-accent-set`; reading those stopped "Playing on another device" and the play button
+  flickering. The line lights whole there (the place is a second late); play and pause show at once.
+- **Nothing playing**: no time row, play shows play.
+- **Room**: letters grow with the window; compact shows as many lines around the sung one as fit
+  and the next one whole on up to two lines; large keeps its first and last line reachable from the
+  lines' own height (from the width it overflowed the controls).
+- **Legibility**, 20 songs' colours: the lowest contrast was 6.9:1 (lines already sung), the sung
+  line 12.2:1 or more. Times and artists 12 px as in Spotify's bar; buttons 36–40 px (Spotify's 32).
+- Modes, all three lines, word by word on and off, close and reopen (button, Alt+Shift+M, the
+  window's own close), Alt+Shift+M left alone in Spotify's search box.
+
+Harness notes: a locked screen makes every page hidden (calls stall, the window will not open);
+`SK_PORT` runs a second driver; `cpu` reads Chrome's script time; `pipWheel` scrolls the window.
 
 Harness: `pipSize` sizes the real window (never emulated: an emulated page bigger than its window
 showed cut off, the owner saw it), `pipScreen` captures the window's pixels on screen; Chrome runs

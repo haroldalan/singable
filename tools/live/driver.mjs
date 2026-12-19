@@ -25,7 +25,8 @@ import puppeteer from 'puppeteer-core';
 const root = path.resolve(import.meta.dirname, '../..');
 const FIREFOX = process.env.SK_BROWSER === 'firefox';
 const extDir = path.resolve(root, process.argv[2] || (FIREFOX ? '.output/firefox-mv3' : '.output/chrome-mv3'));
-const PORT = 9444;
+// SK_PORT: another port, to run a second browser beside the first (e.g. Spotify playing on another device).
+const PORT = Number(process.env.SK_PORT) || 9444;
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const browser = FIREFOX
@@ -90,6 +91,9 @@ async function install() {
   extId = await browser.installExtension(extDir);
   return extId;
 }
+// Twice: a first install over the copy a previous run left in the profile was seen, in Chrome and
+// Firefox (2026-12-20), not to run on Spotify; uninstalling it and installing again does.
+await install();
 await install();
 
 /** SK_MUTE=tab: mutes every tab through the extension (silent, yet audible to Chrome). */
@@ -318,7 +322,10 @@ const handlers = {
   async reload({ ext }) {
     if (ext) await install();
     const page = await spotifyPage();
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    // With the mini player open, a reload's load event has been seen never to come: go to the
+    // same address instead after a while.
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 })
+      .catch(() => page.goto(page.url(), { waitUntil: 'domcontentloaded', timeout: 30000 }));
     await muteTabs();
     return { extId, url: page.url() };
   },
@@ -326,11 +333,13 @@ const handlers = {
     const re = match ? new RegExp(match) : null;
     return logs.filter((l) => !re || re.test(l)).slice(-(n || 80));
   },
-  /** Closes every tab but Spotify's (e.g. one a link opened) and brings Spotify's to the front. */
+  /** Closes every tab but Spotify's (e.g. one a link opened) and its mini player, and brings Spotify's to the front. */
   async closeOthers() {
     const page = await spotifyPage();
     let n = 0;
-    for (const p of await browser.pages()) if (p !== page) { await p.close(); n++; }
+    // Not the mini player: it is a page too, and the test may still be using it.
+    const pip = await pipPage().catch(() => null);
+    for (const p of await browser.pages()) if (p !== page && p !== pip) { await p.close(); n++; }
     await page.bringToFront();
     return n;
   },
@@ -459,6 +468,23 @@ const handlers = {
     return { file: out, window: { x, y, w, h }, page: await page.evaluate(() => [innerWidth, innerHeight]) };
   },
   /** A real click in the window (by selector, or at x, y), which gives it user activation. */
+  /** Chrome's script time (ms) over a few seconds, in Spotify's page and in the mini player: what our work costs. */
+  async cpu({ seconds = 5 }) {
+    const pages = { page: await spotifyPage(), pip: await pipPage().catch(() => null) };
+    const read = async () => Object.fromEntries(await Promise.all(Object.entries(pages).filter(([, p]) => p).map(async ([k, p]) => [k, (await p.metrics()).ScriptDuration])));
+    const a = await read();
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    const b = await read();
+    return Object.fromEntries(Object.keys(b).map((k) => [k, `${Math.round(((b[k] - a[k]) * 1000) / seconds)} ms of script a second`]));
+  },
+  /** The mouse wheel over a point of the mini player (default: its middle), as a person scrolls. */
+  async pipWheel({ x, y, dy = 200 }) {
+    const p = await pipPage();
+    const vp = await p.evaluate(() => [innerWidth, innerHeight]);
+    await p.mouse.move(x ?? vp[0] / 2, y ?? vp[1] / 2);
+    await p.mouse.wheel({ deltaY: dy });
+    return 'scrolled';
+  },
   async pipClick({ selector, x, y }) {
     const page = await pipPage();
     if (selector) await page.click(selector);

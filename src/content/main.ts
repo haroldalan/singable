@@ -889,7 +889,10 @@ export async function startContent(): Promise<void> {
       if (!meta || kinds.has(meta.id)) return null;
       // Spotify has none and our search found none (or is still looking: Search again shows it).
       const none = missing.has(meta.id) || noLyrics.has(meta.id) || (notice?.id === meta.id);
-      return none ? noticeFor(meta) ?? { key: meta.id, caption: '', actions: [] } : null;
+      if (!none) return null;
+      const n = noticeFor(meta) ?? { key: meta.id, caption: '', actions: [] };
+      const found = notice?.id === meta.id && !!notice.found && !!reload && reloadFor === meta.id;
+      return { ...n, instrumental: instrumental.has(meta.id) || meta.languages.includes('zxx'), found, scheduled: found && !!reload?.scheduled };
     },
     palette: () => songPalette,
     clock: () => ({ ms: clockMs(document), playing: clockPlaying() }),
@@ -925,6 +928,9 @@ export async function startContent(): Promise<void> {
   placeMiniButton();
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyM' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    // Typing (Spotify's search): on a Mac the keys write "Â" there.
+    const tgt = e.target as HTMLElement | null;
+    if (tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName))) return;
     e.preventDefault();
     void mini.toggle();
   }, { signal });

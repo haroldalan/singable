@@ -421,5 +421,17 @@
   "miniElsewhere": {
     "message": "Se está reproduciendo en otro dispositivo",
     "description": "Mini player: the song plays on another Spotify device (a phone, a speaker); the lines follow it."
+  },
+  "miniInstrumental": {
+    "message": "Instrumental",
+    "description": "Mini player: the song is an instrumental, so there are no lines to show"
+  },
+  "miniFound": {
+    "message": "Letra encontrada",
+    "description": "Mini player: Search again found lyrics for the song"
+  },
+  "miniFoundReload": {
+    "message": "Spotify la muestra cuando se recarga la página, lo que detiene la música y cierra esta ventana.",
+    "description": "Mini player: found lyrics show only after Spotify's page reloads"
   }
 }
