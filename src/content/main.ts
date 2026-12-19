@@ -200,6 +200,8 @@ export async function startContent(): Promise<void> {
       render();
     }).catch(() => {});
   };
+  /** Dev kit (bench): Spotify's own lines and times for each track, as the page first gave them. */
+  const spotifyRaw = new Map<string, { kind: string; lines: string[]; times?: number[] }>();
   /** Track id -> its lyrics in the store (for the popup's row). */
   const songOf = new Map<string, Song>();
   const remember = (id: string, song: Song) => {
@@ -315,6 +317,13 @@ export async function startContent(): Promise<void> {
       onLyrics: (l) => {
         pageSeenAt = lyricsSeenAt = Date.now();
         missing.delete(l.id);
+        if (DEVKIT) {
+          // Spotify's own lines: as they came, or (restored) the ones our copy took the place of.
+          const theirs = l.kind === 'spotify' ? l.lines : l.kind === 'restored' && l.shown?.length === l.lines.length ? l.shown : null;
+          if (theirs) spotifyRaw.set(l.id, { kind: l.kind ?? 'spotify', lines: theirs, ...(l.times ? { times: l.times } : {}) });
+          else if (!spotifyRaw.has(l.id)) spotifyRaw.set(l.id, { kind: l.kind ?? 'spotify', lines: [] });
+          if (spotifyRaw.size > 300) spotifyRaw.delete(spotifyRaw.keys().next().value!);
+        }
         kinds.set(l.id, { kind: l.kind ?? 'spotify', source: l.source, ...(l.credit ? { credit: l.credit } : {}), lines: l.lines, ...(l.times ? { times: l.times } : {}), ...(l.words ? { words: l.words } : {}) });
         if (kinds.size > 300) kinds.delete(kinds.keys().next().value!);
         timeWords(l.id);
@@ -750,6 +759,24 @@ export async function startContent(): Promise<void> {
         const m = currentMeta();
         if (!m) throw new Error('sources: no track playing');
         return toBackground('sources', { meta: m });
+      },
+      bench: async (args) => {
+        const a = (args ?? {}) as { id?: string; netease?: unknown[] };
+        const id = a.id ?? '';
+        const meta = metas.get(id);
+        if (!meta) return { pending: 'details' };
+        const k = kinds.get(id);
+        const raw = spotifyRaw.get(id);
+        // Spotify has lyrics but hasn't given them to the page yet: ask again shortly.
+        if (meta.hasLyrics && !raw && !k && !missing.has(id)) return { pending: 'lyrics' };
+        const r = (await toBackground('bench', { meta, spotify: raw?.lines.length ? raw : null, netease: a.netease ?? [] })) as Record<string, unknown>;
+        return {
+          song: { id, name: meta.name, artists: meta.artists, durationS: Math.round(meta.durationMs / 1000), languages: meta.languages, hasLyrics: meta.hasLyrics, isrc: !!meta.isrc },
+          // What the page showed for it, in the extension as it is (Spotify's, our restored copy, an upgrade, a find).
+          shown: k ? { kind: k.kind, source: k.source } : null,
+          spotifyKind: raw?.kind ?? null,
+          ...r,
+        };
       },
       seedNone: async () => {
         const m = currentMeta();

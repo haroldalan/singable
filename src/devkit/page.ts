@@ -18,13 +18,13 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     else w.reject(new Error(e.data.error ?? 'failed'));
   });
 
-  const request = (op: string, args?: unknown): Promise<unknown> =>
+  const request = (op: string, args?: unknown, timeoutMs = TIMEOUT_MS): Promise<unknown> =>
     new Promise((resolve, reject) => {
       const id = nextId++;
       const timer = setTimeout(() => {
         waiting.delete(id);
-        reject(new Error(`${op}: no answer in ${TIMEOUT_MS / 1000} s (is the extension loaded, and a devkit build?)`));
-      }, TIMEOUT_MS);
+        reject(new Error(`${op}: no answer in ${timeoutMs / 1000} s (is the extension loaded, and a devkit build?)`));
+      }, timeoutMs);
       waiting.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
         reject: (e) => { clearTimeout(timer); reject(e); },
@@ -43,6 +43,7 @@ export function installDevkit(win: Window & typeof globalThis = window): void {
     notThisSong: (on = true) => request('page', { sk: 'not-this-song', on }),
     seedNone: () => request('seedNone'),
     sources: () => request('sources'),
+    bench: (id: string, netease: unknown[] = []) => request('bench', { id, netease }, 90_000),
     process: (lines: string[], language: string | null = null, translateTo = 'en') => request('process', { lines, language, translateTo }),
     race: () => request('race'),
     breakNetwork: (match: string[] = [], delayMs = 0) => request('breakNetwork', { match, delayMs }),

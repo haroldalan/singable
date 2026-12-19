@@ -15,6 +15,7 @@ import { pressed } from '../background/toolbar';
 import { aiTranslate } from '../background/text/ai';
 import { hash } from '../shared/hash';
 import { unswap } from '../shared/align';
+import { benchSong, type BenchSpotify, type NeteaseCandidate } from './bench';
 
 const LOG_MAX = 300;
 const trail: string[] = [];
@@ -164,6 +165,12 @@ const OPS: Record<string, Op> = {
         ? (un.value ? { ...describe(un.value.lines, un.value.synced, 'Unison'), exact: un.value.exact, wordTimed: !!un.value.words, language: un.value.language, credit: un.value.credit } : null)
         : `failed: ${String((un.reason as Error)?.message ?? un.reason)}`,
     };
+  },
+  /** The lyrics benchmark for one song (bench.ts): numbers only, nothing cached. */
+  async bench(args) {
+    const meta = args?.meta as TrackMeta | undefined;
+    if (!meta?.id) throw new Error('bench: no song');
+    return benchSong({ meta, spotify: (args?.spotify as BenchSpotify | null) ?? null, netease: (args?.netease as NeteaseCandidate[] | undefined) ?? [] });
   },
   /** Puts a song into the "no lyrics anywhere" state, as a finished lookup that found nothing. */
   async seedNone(args) {
