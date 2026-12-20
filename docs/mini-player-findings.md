@@ -288,3 +288,35 @@ What ours does about it (src/content/mini/button.ts):
 - Checked in the owner's Chrome with tools/live/probe (the real button and window code with
   made-up lines, given to the page through a file input), and in the test browsers with the full
   build.
+
+## Spotify's lyrics view, read and measured (2026-12-21)
+
+From its code (web-player.c46c3d13.js, module 43820, and web-player.38ead97a.css) and a frame by
+frame recording in Chrome 159 (NewJeans "Super Shy", line synced, view 594 px tall):
+
+- **No animation of its own.** The current line calls the browser's
+  `scrollIntoView({ behavior: 'smooth', block: 'center' })`: the sung line goes to the middle of
+  the view, never above the top (the scroll can't go below 0).
+- **A follow zone.** It scrolls only if the new line's top is inside a band centred in the view:
+  80% of the height for a view 400 px tall or less, 50% from 600 px, in between linearly. A line
+  outside it (the listener scrolled away) is not followed, and a "Sync" button shows until pressed;
+  Sync glides back (1,650 px in about 0.9 s) and following resumes.
+- **Instant instead of smooth** when the line jumps more than 4 lines (a seek), the tab is hidden,
+  or motion is reduced. A wheel or touch scroll in progress holds it off until `scrollend`.
+- **The glide is the browser's**: its duration grows with the distance (68 px 183 ms, 98 px 218,
+  116 px 250, 166 px 281 to 300, 204 px 334), on a curve close to CSS `ease` (half the time, 80%
+  of the way). It starts on the frame the line changes.
+- **Late lines.** It reads the song's place every 500 ms: lines lit 50 to 506 ms after their start
+  (8 lines: +160, +68, +440, +269, +373, +50, +506, +160 ms; about 250 on average). Ours lights on
+  the audio clock, on time.
+- **Room above.** Two blank lines before the first; the lyrics page has a 64 px top margin, and in
+  the Now Playing view (where the Lyrics button opens it today) 25% of the screen's height on top:
+  the first line started 251 px down the 594 px view (42%).
+- **Colours.** The song's own (its higher-contrast set when there is one): to come and sung in the
+  "inactive" colour, sung at half opacity, the current one "active" (white). Sung and coming lines
+  change colour and opacity over 0.1 s ease-out; the current one has no transition. Lines 0.6 em
+  apart (1.4 em before a gap); a translation beneath at 0.6 em, 70% opacity, regular weight.
+- **Lines only.** The web player draws whole lines; no word by word (its data knows
+  SYLLABLE_SYNCED, the web view doesn't use it).
+- **A click on a line** seeks there, glides it to the centre, and resumes playback if paused.
+- The Now Playing sidebar's card ("card" format) always follows, with no zone and no Sync button.
