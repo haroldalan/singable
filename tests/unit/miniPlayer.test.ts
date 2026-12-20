@@ -2,7 +2,7 @@
 // The mini player reading Spotify's player bar (src/content/mini/player.ts), on the bar's markup
 // as recorded live: a song, an ad, and nothing at all.
 import { describe, expect, it } from 'vitest';
-import { press, readBar } from '../../src/content/mini/player';
+import { MINI_ICON, isSpotifyMiniButton, press, readBar, videoPlaying } from '../../src/content/mini/player';
 
 const controls = (o: { prevOff?: boolean; nextOff?: boolean } = {}) => `
   <button data-testid="control-button-skip-back" ${o.prevOff ? 'disabled' : ''}>Previous</button>
@@ -98,5 +98,38 @@ describe('mini player: reading Spotify’s player bar', () => {
     like.setAttribute('aria-checked', 'true');
     expect(press('like', document)).toBe(false);
     expect(clicks).toBe(1);
+  });
+});
+
+// Spotify's own Miniplayer (live since 2026-12-21): its buttons, known by their sign, and a video
+// playing, which only its window can show.
+describe("Spotify's Miniplayer buttons, and video", () => {
+  const sign = (paths: string[]) => `<svg viewBox="0 0 16 16">${paths.map((d) => `<path d="${d}"></path>`).join('')}</svg>`;
+  const button = (inner: string, attrs = '') => {
+    document.body.innerHTML = `<button ${attrs}>${inner}</button>`;
+    return document.querySelector('button')!;
+  };
+  it('knows the bar button by its test id, and any button by the sign', () => {
+    expect(isSpotifyMiniButton(button('', 'data-testid="pip-toggle-button"'))).toBe(true);
+    expect(isSpotifyMiniButton(button(`${sign(MINI_ICON)}<span>Open in Miniplayer</span>`))).toBe(true);
+    expect(isSpotifyMiniButton(button(sign(['M0 0h16v16H0z'])))).toBe(false);
+    expect(isSpotifyMiniButton(button(sign(MINI_ICON.slice(0, 1))))).toBe(false);
+    expect(isSpotifyMiniButton(button('Lyrics', 'data-testid="lyrics-button"'))).toBe(false);
+  });
+  const video = (o: { loop?: boolean; width?: number }) => {
+    const v = document.createElement('video');
+    v.loop = !!o.loop;
+    Object.defineProperty(v, 'videoWidth', { value: o.width ?? 0 });
+    document.body.append(v);
+  };
+  it('a video podcast or music video is a video; a Canvas and an empty player are not', () => {
+    document.body.innerHTML = '';
+    expect(videoPlaying()).toBe(false);
+    video({ loop: true, width: 1080 }); // a song's Canvas
+    expect(videoPlaying()).toBe(false);
+    video({ width: 0 }); // not loaded
+    expect(videoPlaying()).toBe(false);
+    video({ width: 1920 }); // a video episode, paused or playing
+    expect(videoPlaying()).toBe(true);
   });
 });

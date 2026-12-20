@@ -160,6 +160,7 @@ function thePopup() {
   if (!popupPage || popupPage.isClosed()) throw new Error('no popup open: popupOpen first');
   return popupPage;
 }
+const netSeen = [];
 const handlers = {
   async eval({ js }) {
     const page = await spotifyPage();
@@ -490,6 +491,27 @@ const handlers = {
     const p = await pipPage();
     await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }]);
     return p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
+  /**
+   * Records the bodies of the Spotify tab's responses whose address contains match, from now on
+   * ({"match": "remote-config"}); netGet returns them (base64 for binary ones).
+   */
+  async netWatch({ match }) {
+    const page = await spotifyPage();
+    netSeen.length = 0;
+    page.removeAllListeners('response');
+    page.on('response', async (r) => {
+      if (!r.url().includes(match)) return;
+      try {
+        const buf = await r.buffer();
+        const text = buf.toString('utf8');
+        netSeen.push({ url: r.url(), status: r.status(), type: r.headers()['content-type'], body: /[\x00-\x08]/.test(text) ? buf.toString('base64') : text });
+      } catch (e) { netSeen.push({ url: r.url(), error: String(e) }); }
+    });
+    return 'watching';
+  },
+  async netGet() {
+    return netSeen;
   },
   /** A real key press in the mini player's window ({"key": "Space"}; {"keys": [...]} for a chord). */
   async pipKey({ key, keys }) {

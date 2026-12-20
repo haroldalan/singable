@@ -69,3 +69,32 @@ test account. Result column: ✅ passed, ❌ failed (then fixed, see notes), ➖
 - First click on the button "doing nothing": Spotify's full page Now Playing view was open over the bar (its hidden control row takes the click). Alt+Shift+M opens the window from there.
 - A track page starting its song on navigation: Spotify's own, the same with no extension.
 - Repeat not responding: Spotify refuses it on the free account.
+
+## E. In place of Spotify's own Miniplayer (2026-12-21)
+Spotify's web Miniplayer went live the day after the round above. Ours now takes its place; video
+goes to Spotify's window. E1 to E9 ran in the owner's own Chrome (Spotify hides its window from
+automated browsers) with tools/live/probe: the real button and window code, made-up lines. E10 on
+ran in the test browsers with the full dev kit build.
+
+| # | Case | Result |
+|---|------|--------|
+| E1 | Spotify's bar button hidden, ours in its place before full screen | ✅ "Open Miniplayer" display none, ours next to "Enter full screen" |
+| E2 | Video podcast, our button (real click) | ✅ Spotify's window opens with the video (425 wide); ours shows "Close mini player" |
+| E3 | Our button again | ✅ Spotify's window closes, the video back in Now Playing, Spotify's own state "Open Miniplayer" again; opening again works |
+| E4 | Spotify's window open, a song starts | ✅ our button turns to "Open mini player"; one press: Spotify's closes, ours opens, Spotify's state resets |
+| E5 | Then a video starts with ours open | ✅ the video plays in Now Playing (found broken first, fixed: see below) |
+| E6 | Alt+Shift+M | ✅ opens ours (a song), in Chrome and Firefox |
+| E7 | Spotify's "Open in Miniplayer" over a video, ours open | ✅ passes through: Spotify's window takes over, ours closes, our button shows it open |
+| E8 | Ours keeps its title | ✅ "Singable" (Spotify's page renamed it "Spotify MiniPlayer" before the fix) |
+| E9 | Extension turned off | ✅ our button gone, Spotify's shown again |
+| E10 | Full build, Chrome: K-pop song, button and shortcut, music keeps playing through 4 toggles | ✅ 43 lines, romanized with Hangul beneath |
+| E11 | Full build, Chrome and Firefox: video podcast where Spotify's window is unavailable | ✅ ours opens with the episode (15 seconds back and forward); the video stays in the page |
+| E12 | Firefox: a stand-in with Spotify's test id and sign (its Firefox button shows only outside automation) | ✅ hidden; a click on a button with its sign opens and closes ours, Spotify's handler never runs |
+| E13 | Spotify's window opening by itself on leaving the tab | ➖ the tab switch can't be made from Claude in Chrome; its outcome (Spotify's window open with a song) is E4 |
+
+Found and fixed:
+- With Spotify's window open on a video, the button read "Open": Spotify moves the video into its window. A video there counts now.
+- Ours opened straight over Spotify's: its page then took ours for its own and kept the next video "Playing in Miniplayer", out of the page. Spotify's is closed first now, ours 150 ms later in the same click.
+- Spotify's page renamed our window when its own closed: ours keeps "Singable".
+
+Not a bug: Spotify's video window showing its Premium prompt at 425×244. Chrome's "Claude started debugging" bar takes 60 px of the window while Claude in Chrome is attached; listeners get 300.

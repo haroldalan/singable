@@ -20,8 +20,8 @@ import { t } from '../shared/i18n';
 import { colourSource, watchSongColours } from './colours';
 import { expectedScript } from '../shared/scripts';
 import { partsOf } from './mini/lines';
-import { MiniPlayer, isOurWindow, pipApi, type MiniLyrics } from './mini/window';
-import { fullScreenButton } from './mini/player';
+import { MiniPlayer, isOurWindow, type MiniLyrics } from './mini/window';
+import { installMiniButton } from './mini/button';
 import type { Palette } from '../shared/palette';
 import { isEnglishLine } from '../shared/english';
 
@@ -147,23 +147,6 @@ function listenForKeys(win: Window, lyricsShown: () => boolean, pick: (m: Mode) 
     if (!mode || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
     pick(mode);
   }, { signal });
-}
-
-/** The mini player button's icon: a window with a smaller one in its corner (Spotify's own sign for it). */
-function miniIcon(): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '16');
-  svg.setAttribute('height', '16');
-  svg.setAttribute('fill', 'currentColor');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const d of ['M16 2.45c0-.8-.65-1.45-1.45-1.45H1.45C.65 1 0 1.65 0 2.45v11.1C0 14.35.65 15 1.45 15h5.557v-1.5H1.5v-11h13V7H16z', 'M15.25 9.007a.75.75 0 0 1 .75.75v4.493a.75.75 0 0 1-.75.75H9.325a.75.75 0 0 1-.75-.75V9.757a.75.75 0 0 1 .75-.75z']) {
-    const p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', d);
-    svg.append(p);
-  }
-  return svg;
 }
 
 export async function startContent(): Promise<void> {
@@ -919,39 +902,8 @@ export async function startContent(): Promise<void> {
   });
   store.onChange(() => { storeVersion++; mini.refresh(); });
 
-  // Its button, beside Spotify's full screen button (only where the browser can open the window).
-  const miniButton = document.createElement('button');
-  miniButton.type = 'button';
-  miniButton.dataset.skMini = '';
-  miniButton.append(miniIcon());
-  const labelButton = () => {
-    const label = mini.isOpen ? t('miniClose') : t('miniOpen');
-    miniButton.setAttribute('aria-label', label);
-    miniButton.title = `${label} (${/Mac/i.test(navigator.platform) ? '⌥⇧M' : 'Alt+Shift+M'})`;
-    miniButton.setAttribute('aria-pressed', String(mini.isOpen));
-    miniButton.style.color = mini.isOpen ? '#1ed760' : '';
-  };
-  labelButton();
-  mini.onToggle(labelButton);
-  miniButton.addEventListener('click', () => void mini.toggle(), { signal });
-  const placeMiniButton = () => {
-    const fs = fullScreenButton();
-    if (!fs || !pipApi() || (miniButton.isConnected && miniButton.nextElementSibling === fs)) return;
-    // Spotify's own look for a button there: its classes, taken from the full screen button.
-    miniButton.className = fs.className;
-    fs.before(miniButton);
-  };
-  const miniTimer = setInterval(placeMiniButton, 1000);
-  signal.addEventListener('abort', () => { clearInterval(miniTimer); miniButton.remove(); mini.close(); });
-  placeMiniButton();
-  window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyM' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat) return;
-    // Typing (Spotify's search): on a Mac the keys write "Â" there.
-    const tgt = e.target as HTMLElement | null;
-    if (tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName))) return;
-    e.preventDefault();
-    void mini.toggle();
-  }, { signal });
+  // Its button, in place of Spotify's own Miniplayer button.
+  installMiniButton(mini, t, signal);
 
   // Step aside for a newer copy of this script.
   document.addEventListener(TAKEOVER, () => {

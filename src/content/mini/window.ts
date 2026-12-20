@@ -365,6 +365,12 @@ export class MiniPlayer {
   private build(w: Window) {
     const doc = w.document;
     doc.title = 'Singable';
+    // Spotify's page sets up whichever such window is open as its own Miniplayer's when its own
+    // closes (seen 2026-12-21: its title, classes and scripts, all scoped to its own markup):
+    // ours keeps its name.
+    new (w as Window & typeof globalThis).MutationObserver(() => {
+      if (doc.title !== 'Singable') doc.title = 'Singable';
+    }).observe(doc.head, { childList: true, subtree: true, characterData: true });
     // Spotify's stylesheets, for its letters (SpotifyMixUI is declared there).
     for (const s of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) doc.head.append(s.cloneNode(true));
     const style = doc.createElement('style');

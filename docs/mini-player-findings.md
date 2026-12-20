@@ -7,9 +7,10 @@ the owner.
 
 ## Why there is room for one
 
-- Spotify's web player has no mini player for anyone. Its script (shared with the desktop app)
-  carries a complete one, behind the flag `enablePiPMiniPlayer`, which is **off by default**; the
-  desktop app switches it on. Free and Premium web listeners alike have nothing.
+- When this was measured (2026-12-20) Spotify's web player had no mini player for anyone: its
+  script (shared with the desktop app) carried a complete one behind the flag
+  `enablePiPMiniPlayer`, then off by default. **The next day it was on** (2026-12-21; see "Spotify's
+  own Miniplayer, live" below).
 - The flag names say what Spotify thinks a mini player needs: auto-open, position restore, drag to
   move, controls that hide, a queue, settings, video, skins, a Jam QR code.
 - Our `main.ts` already decorates "Spotify's mini player" (any picture-in-picture window the page
@@ -248,3 +249,42 @@ Checked live in Chrome: 300×220, 380×300, 292×421, 520×600, 560×160, 600×2
 1000×320; an English song, a Korean song with two lines beneath, an episode; glide timings read
 per frame (0.3 s, matching Spotify's); wheel scroll held, then following resumed with the sung
 line at 35%. Not checked in Firefox this pass.
+
+## Spotify's own Miniplayer, live (2026-12-21)
+
+Spotify switched `enablePiPMiniPlayer` on by default. Seen in the owner's own Chrome and Firefox
+(Spotify picks a disabled stand-in when `navigator.webdriver` is true, so tools/live never shows it;
+it is not to be hidden from Spotify):
+
+- **Chrome and Edge**: a Document Picture-in-Picture window, "Spotify MiniPlayer". The cover fills
+  it, one row of title and like below; mute, shuffle, previous, play, next, repeat, share and the
+  seek bar show only under the pointer. Under 300 px either way a free account sees only "You
+  discovered a Premium feature" over the whole window; "Not now" grows it to 300×300. It plays a
+  video podcast or music video inside it (425×300). No lyrics.
+- **Firefox**: the browser's video pop-out of the cover (a canvas drawn into a muted video), only
+  while the music plays in that Firefox, not for a video or an ad. No title, no Spotify controls.
+- Its entry points: the bar button (`data-testid="pip-toggle-button"`), "Open in Miniplayer" over a
+  video in the Now Playing view, the onboarding card "Try the Miniplayer", the `/launch-miniplayer`
+  route, and Chrome's Media Session "enterpictureinpicture" (open on leaving the tab).
+
+What ours does about it (src/content/mini/button.ts):
+
+- Our button takes the place of Spotify's (its button is hidden while ours is there); a click on any
+  button with Spotify's Miniplayer sign opens ours, unless a video plays.
+- With a video (a `<video>` that does not loop: a Canvas always loops), the button presses
+  Spotify's hidden button in our place, as only its window can show the video. Spotify moves the
+  video into its window, so a video there counts too. With its video window open, the button
+  closes it.
+- Spotify's window open without a video (it ended, or Spotify opened it by itself): the button
+  replaces it with ours. Closed first, then ours 150 ms later (the click still counts): opened
+  straight over it, Spotify's page took ours for its own and kept its next video "Playing in
+  Miniplayer", out of the page, until "Bring back to main window".
+- Spotify's page sets up whichever such window is open when its own closes: title, classes, its
+  scripts and a stylesheet, all scoped to its own markup. Ours keeps its title; nothing else
+  shows.
+- Chrome's "Claude started debugging this browser" bar takes about 60 px of any such window while
+  Claude in Chrome is attached: a 300 px tall window is 244 then, and Spotify's shows its Premium
+  prompt. Not seen by listeners.
+- Checked in the owner's Chrome with tools/live/probe (the real button and window code with
+  made-up lines, given to the page through a file input), and in the test browsers with the full
+  build.

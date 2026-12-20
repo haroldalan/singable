@@ -142,3 +142,24 @@ export function fullScreenButton(doc: Document = document): HTMLButtonElement | 
   return doc.querySelector<HTMLButtonElement>(`${BAR} [data-testid="fullscreen-mode-button"]`) ??
     doc.querySelector<HTMLButtonElement>('[data-testid="fullscreen-mode-button"]');
 }
+
+/** The mini player's sign, a window with a smaller one in its corner: Spotify's own, path for path. */
+export const MINI_ICON = ['M16 2.45c0-.8-.65-1.45-1.45-1.45H1.45C.65 1 0 1.65 0 2.45v11.1C0 14.35.65 15 1.45 15h5.557v-1.5H1.5v-11h13V7H16z', 'M15.25 9.007a.75.75 0 0 1 .75.75v4.493a.75.75 0 0 1-.75.75H9.325a.75.75 0 0 1-.75-.75V9.757a.75.75 0 0 1 .75-.75z'];
+
+/**
+ * Spotify's own buttons for its Miniplayer (2026-12-21): the one in its player bar, and "Open in
+ * Miniplayer" over a video in the Now Playing view. Known by their sign, the same in every language.
+ */
+export function isSpotifyMiniButton(b: Element): boolean {
+  if (b.matches('[data-testid="pip-toggle-button"]')) return true;
+  const paths = [...b.querySelectorAll('svg path')].map((p) => p.getAttribute('d'));
+  return paths.length === MINI_ICON.length && MINI_ICON.every((d, i) => paths[i] === d);
+}
+
+/**
+ * A video playing (a video podcast, a music video), paused or not. Spotify plays one in a video
+ * element of the page; a song's Canvas, the only other video it shows, always loops.
+ */
+export function videoPlaying(doc: Document = document): boolean {
+  return [...doc.querySelectorAll('video')].some((v) => !v.loop && v.videoWidth > 0);
+}
