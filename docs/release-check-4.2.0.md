@@ -224,3 +224,13 @@ at the sizes the screen allows, in Chrome and Firefox.
 - A strip narrower than 420 px left the line 52 px (240 wide) to 170 px (380): words one to a row.
   It now shows no cover there; the line has 130-270 px, whole at 240x120, 300x180 and 380x160.
 - Every size: nothing outside the window, the play button round, the title whole or with "…".
+
+### F, ninth round: scrolling in a strip (2026-12-21)
+
+- The owner couldn't scroll the lines in a strip (330x99): it shows only the sung line (and the next
+  where there is height), so the wheel had nothing to move. Now the wheel or a trackpad swipe steps
+  through the lines one at a time (one step per 40 px, at most one each 180 ms: a mouse notch is
+  one line, a swipe a few), a line before the sung one comes down from above, one after it rises;
+  a click on the line shown takes the song there; 5 s after the last step the strip goes back to the
+  sung line, as the other sizes go back to following it. Checked live at 330x99: two steps down,
+  four up past the sung line, back after 5 s; a click on a line three ahead took the song there.

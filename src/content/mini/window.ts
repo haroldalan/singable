@@ -250,15 +250,19 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .lyrics { align-self: stretch; }
 .mp[data-size="strip"] .lyrics:not(.plain) { justify-content: center; overflow: hidden; }
 /* One line at a time: the next one rises into its place, as the lines glide up in the other sizes. */
-.mp[data-size="strip"] .lyrics:not(.plain) .line.cur { animation: sk-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.mp[data-size="strip"] .lyrics:not(.plain) .line.shown { animation: sk-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes sk-rise { from { transform: translateY(70%); } to { transform: none; } }
+/* Stepped back up: the line comes down from above. */
+.mp[data-size="strip"][data-peek="up"] .lyrics:not(.plain) .line.shown { animation-name: sk-fall; }
+@keyframes sk-fall { from { transform: translateY(-70%); } to { transform: none; } }
 .mp[data-size="strip"] .meta, .mp[data-size="strip"] .where, .mp[data-size="strip"] .progress span,
 .mp[data-size="strip"] .like, .mp[data-size="strip"] .prev, .mp[data-size="strip"] .spacer { display: none; }
 .mp[data-size="strip"] .controls { gap: 4px; }
 
-/* The sung line's second line beneath only where the strip has the height for it (fit()). */
-.mp[data-size="strip"] .line.cur:not(.whole) .u + .u { display: none; }
-.mp[data-size="strip"] .lyrics:not(.plain) .line:not(.cur):not(.next) { display: none; }
+/* The line shown: the sung one, or one the listener stepped to with the wheel (stripWheel()).
+   Its second line beneath only where the strip has the height for it (fit()). */
+.mp[data-size="strip"] .line.shown:not(.whole) .u + .u { display: none; }
+.mp[data-size="strip"] .lyrics:not(.plain) .line:not(.shown):not(.next) { display: none; }
 /* The next line beneath the sung one when the strip has the height for both (fit()), its main
    line only, in the colour of the lines to come; it rises in as the sung line does (a keyframes
    name of its own, so the sung line's rise starts again when it takes its place). */
@@ -273,7 +277,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .seek { height: 3px; }
 .mp[data-size="strip"] .seek::-webkit-slider-runnable-track { height: 3px; border-radius: 0; }
 .mp[data-size="strip"] .seek::-moz-range-track { height: 3px; border-radius: 0; }
-@media (prefers-reduced-motion: reduce) { .mp, .line { transition: none; } .mp .line.cur, .mp .line.next { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mp, .line { transition: none; } .mp .line.cur, .mp .line.shown, .mp .line.next { animation: none !important; } }
 `;
 
 /** Our own windows: the page's handler for Spotify's mini player leaves them alone. */
@@ -302,6 +306,11 @@ export class MiniPlayer {
   private barPos: { ms: number | null; movedAt: number } = { ms: null, movedAt: 0 };
   private dragging = false;
   private userScrollAt = 0;
+  /** Strip: the line the listener stepped to with the wheel (null: the sung one), and when. */
+  private peekLine: number | null = null;
+  private peekAt = 0;
+  private wheelSum = 0;
+  private stepAt = 0;
   /** Podcast: 15 seconds back and forward in place of previous and next. */
   private skip = false;
   /** Where the listener just moved the song to, and when. */
@@ -444,6 +453,7 @@ export class MiniPlayer {
     });
     // Scrolled by the listener: left where they put it for a while.
     for (const type of ['wheel', 'touchmove', 'keydown'] as const) this.el.lyrics.addEventListener(type, () => { this.userScrollAt = Date.now(); }, { passive: true });
+    this.el.lyrics.addEventListener('wheel', (e) => this.stripWheel(e), { passive: false });
     w.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.close(); return; }
       const tgt = e.target as HTMLElement | null;
@@ -592,6 +602,7 @@ export class MiniPlayer {
     // A new song starts at its top (the last one may have been scrolled; compact can't scroll back).
     box.scrollTop = 0;
     this.userScrollAt = 0;
+    this.peekLine = null;
     // Unsynced: said so above them, as Spotify's lyrics view does (there's no sung line to follow).
     if (lyrics && !lyrics.starts) box.append(h(box.ownerDocument, 'div', 'note', t('miniUnsynced')));
     const starts = lyrics?.starts;
@@ -604,6 +615,7 @@ export class MiniPlayer {
           if (!this.bar?.can.seek) return;
           this.jumpTo(Math.max(0, starts[i]));
           this.userScrollAt = 0;
+          this.peekLine = null;
           this.soon();
         });
       }
@@ -676,6 +688,7 @@ export class MiniPlayer {
     if (j !== this.current || here !== this.here) {
       const before = this.current === j ? -1 : this.current;
       this.current = j;
+      if (this.peekLine == null) delete this.el.root.dataset.peek;
       this.here = here;
       this.lit = -1;
       this.lineEls.forEach((el, i) => {
@@ -690,6 +703,11 @@ export class MiniPlayer {
       this.follow(el ?? this.lineEls[0], before === -2);
       // Last: the store may answer at once with a redraw of the window (a translation pulled back).
       this.src.sung(j >= 0 ? j : null);
+    }
+    if (this.peekLine != null && (Date.now() - this.peekAt > 5000 || this.el.root.dataset.size !== 'strip')) {
+      // Back to the sung line, from the side it is on.
+      this.el.root.dataset.peek = this.peekLine > this.current ? 'up' : 'down';
+      this.peekLine = null;
     }
     this.fit();
     if (!sweeping && here) {
@@ -706,25 +724,57 @@ export class MiniPlayer {
   private fit() {
     const box = this.el.lyrics;
     for (const el of this.lineEls) if (el.style.fontSize) el.style.fontSize = '';
-    const cur = this.lineEls[this.current];
-    for (const el of this.lineEls) if (el !== cur) el.classList.remove('whole');
-    if (this.el.root.dataset.size === 'strip' && !box.classList.contains('plain') && cur) {
+    const strip = this.el.root.dataset.size === 'strip' && !box.classList.contains('plain');
+    const shown = strip && this.peekLine != null ? this.peekLine : this.current;
+    const cur = this.lineEls[shown];
+    for (const el of this.lineEls) {
+      if (el !== cur) el.classList.remove('whole');
+      el.classList.toggle('shown', el === cur);
+    }
+    if (strip && cur) {
       // Every line beneath it first, as chosen, where they fit; then the next line, where it fits too.
       cur.classList.add('whole');
       if (cur.offsetHeight > box.clientHeight + 1) cur.classList.remove('whole');
       const start = parseFloat(getComputedStyle(cur).fontSize) || 18;
       for (let px = start - 1; px >= 14 && cur.offsetHeight > box.clientHeight + 1; px--) cur.style.fontSize = `${px}px`;
     }
-    this.showNext(cur, box);
+    this.showNext(shown, cur, box);
+  }
+
+  /**
+   * Strip: the wheel (or a trackpad's two-finger swipe) steps through the lines one at a time, as
+   * the other sizes scroll; a click on the line shown takes the song there, and 5 s after the last
+   * step the strip goes back to the sung line (as the other sizes go back to following it).
+   */
+  private stripWheel(e: WheelEvent) {
+    const box = this.el.lyrics;
+    if (this.el.root.dataset.size !== 'strip' || box.classList.contains('plain') || !this.lineEls.length || !e.deltaY) return;
+    e.preventDefault();
+    const now = Date.now();
+    // A trackpad sends many small moves: one step for each 40 px, at most one each 180 ms, so a
+    // swipe moves a few lines and a mouse wheel's notch one.
+    if (now - this.peekAt > 400) this.wheelSum = 0;
+    this.peekAt = now;
+    this.wheelSum += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+    if (Math.abs(this.wheelSum) < 40 || now - this.stepAt < 180) return;
+    const step = Math.sign(this.wheelSum);
+    this.wheelSum = 0;
+    this.stepAt = now;
+    const from = this.peekLine ?? Math.max(0, this.current);
+    const to = Math.min(this.lineEls.length - 1, Math.max(0, from + step));
+    if (to === from) return;
+    this.el.root.dataset.peek = step < 0 ? 'up' : 'down';
+    this.peekLine = to === this.current ? null : to;
+    this.fit();
   }
 
   /**
    * Strip: the next line beneath the sung one, when both fit at their own size (before the first
    * line, the first one, what's coming).
    */
-  private showNext(cur: HTMLElement | undefined, box: HTMLElement) {
+  private showNext(shown: number, cur: HTMLElement | undefined, box: HTMLElement) {
     const strip = this.el.root.dataset.size === 'strip' && !box.classList.contains('plain');
-    const next = strip && this.current >= -1 && !cur?.style.fontSize ? this.lineEls[this.current + 1] : undefined;
+    const next = strip && shown >= -1 && !cur?.style.fontSize ? this.lineEls[shown + 1] : undefined;
     for (const el of this.lineEls) if (el !== next) el.classList.remove('next');
     if (!next) return;
     // Added where it isn't yet (left alone where it is, so its rise isn't started again); taken
