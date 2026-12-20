@@ -176,3 +176,20 @@ line clicks (the same follow as a seek).
   before the page had anything to go by; the second, 4 s later, did it). Connect open: Next, the
   new song's 68 lines. Spotify's lyrics view, opened after, shows the same song's lines (65 with
   words and 3 empty, the window 66).
+
+### F, sixth round: modes, resizing, long titles, and Firefox (2026-12-21)
+
+- O, R and T in the window, all three lines on, Super Shy, at 682x212, 560x160, 380x300 and
+  300x220: the sung line in the middle each time (49 to 54%; 30% in the strip, the next line
+  beneath), nothing outside the window. A three-part line at 300x220 is 59 px in a 118 px box.
+- Resized while playing, 0.25 s a step, through 300x220, 340x180, 420x160, 560x200 (strip),
+  560x260, 480x420, 520x600 (large), 700x600, 900x320 and back to 682x212: the sung line in the
+  middle at once at every step, nothing clipped.
+- A long title (34 letters, "THE GIRLS (BLACKPINK THE GAME OST)"): whole at 300x220, 380x300,
+  520x600 and in the strip; cut with "…" in the wide layout (682x212, 1000x320), as Spotify's
+  player bar cuts it; never outside the window.
+- Firefox: the Queue open, three Next presses, each new song's lines (two asked for by the
+  window); the strip at 560x160 with all three lines, ten readings over eight lines, each whole
+  with the next one beneath. Between songs, five recordings, one jump each. Firefox showed the
+  next song's length while the clock still read 0:18 and 0:42: a new length late in a song now
+  counts as a correction only once it has stayed 2 s.

@@ -146,8 +146,15 @@ describe('mini player: between songs', () => {
     expect(run([['A', 179000, 180000, 0], ['A', 0, 180000, 250, true]])).toEqual([false, false]);
   });
 
-  it("takes a new length later in a song as the song's own (Spotify correcting it)", () => {
-    expect(run([['A', 60000, 180000, 0], ['A', 60250, 181000, 250], ['A', 60500, 181000, 500]])).toEqual([false, false, false]);
+  it("takes a new length that stays 2 s, later in a song, as the song's own (Spotify correcting it)", () => {
+    expect(run([['A', 60000, 180000, 0], ['A', 60250, 181000, 250], ['A', 61500, 181000, 1500], ['A', 62500, 181000, 2500], ['A', 62750, 181000, 2750]]))
+      .toEqual([false, true, true, false, false]);
+  });
+
+  it('keeps them when the next length comes before the place goes to 0:00, late in a song (Firefox)', () => {
+    // Next at 0:18: the bar shows 2:40 at 0:18, then 0:00, then the next song's lines.
+    expect(run([['A', 17000, 173000, 0], ['A', 18000, 160000, 650], ['A', 18200, 160000, 900], ['A', 0, 160000, 1200],
+      ['A', 0, 160000, 2900], ['B', 100, 160000, 3100]])).toEqual([false, true, true, true, true, false]);
   });
 
   it('does not wait when the bar has no length, or on the first song seen', () => {
