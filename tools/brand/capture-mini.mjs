@@ -91,9 +91,6 @@ try {
   await sleep(1200);
   const colours = await pip(`JSON.stringify({ ground: getComputedStyle(document.querySelector(".mp")).getPropertyValue("--ground").trim(), mark: getComputedStyle(document.querySelector(".mp")).getPropertyValue("--mark").trim(), line: document.querySelector(".line.cur")?.textContent ?? null })`);
   mkdirSync(OUT, { recursive: true });
-  // No album cover in the store's images (as capture.mjs): the cover becomes a plain square of the
-  // same size, as the window shows while a cover loads. Taken off again below.
-  await pip(`(document.head.insertAdjacentHTML("beforeend", '<style id="sk-brand">.art{filter:brightness(0) opacity(.22)}</style>'), 1)`);
   for (const [name, w, h] of SHAPES) {
     await drv('pipSize', { width: w, height: h });
     await sleep(1200);
@@ -102,7 +99,6 @@ try {
     const r = await drv('pipShot', { file: join(OUT, `mini-${name}.png`) });
     console.log(name, JSON.stringify(r));
   }
-  await pip(`(document.getElementById("sk-brand")?.remove(), 1)`);
   writeFileSync(join(OUT, 'mini.json'), JSON.stringify({ song, ...colours }, null, 1));
   console.log(JSON.stringify(colours));
 } finally {

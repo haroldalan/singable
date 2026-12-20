@@ -336,7 +336,7 @@ romanized with the Hangul beneath (`screenshot-mini-player.png`, in every folder
 
 Same song and colours as screenshot 1: of the K-pop songs tried (Supernova, Super Shy, LOVE DIVE,
 TT, LEMONADE), only How You Like That has word times, and the line half filled is the point. The
-album cover is a plain square, as in the window while a cover loads (no cover in the store images).
+album cover is shown, as the window really shows it (a blank square looked like a loading fault).
 
 Each is a real capture of Singable on Spotify, staged in that song's own colours (the ones
 Spotify gives its lyrics view): the capture in a browser window turned towards the reader, the
