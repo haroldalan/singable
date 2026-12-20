@@ -139,7 +139,11 @@ async function spotifyPage() {
   if (!page) {
     page = pages[0] ?? (await browser.newPage());
     watch(page);
-    await page.goto('https://open.spotify.com/', { waitUntil: 'domcontentloaded' });
+    // A slow connection has kept Spotify's page from loading in time (2026-12-21): try again.
+    for (let i = 1; ; i++) {
+      try { await page.goto('https://open.spotify.com/', { waitUntil: 'domcontentloaded', timeout: 45000 }); break; }
+      catch (e) { if (i >= 4) throw e; console.log(`Spotify's page didn't load (${e.message}); trying again`); }
+    }
   }
   if (!page.__watched) { watch(page); page.__watched = true; }
   return page;
