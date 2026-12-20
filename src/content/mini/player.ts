@@ -7,6 +7,8 @@ const BAR = '[data-testid="now-playing-bar"]';
 const PLAY = '[data-testid="control-button-playpause"]';
 const PREV = '[data-testid="control-button-skip-back"]';
 const NEXT = '[data-testid="control-button-skip-forward"]';
+const BACK15 = '[data-testid="control-button-seek-back-15"]';
+const FWD15 = '[data-testid="control-button-seek-forward-15"]';
 const RANGE = '[data-testid="playback-progressbar"] input[type="range"]';
 
 export interface BarState {
@@ -19,9 +21,13 @@ export interface BarState {
   /** Spotify's position and length, in ms (its progress bar), when it shows them. */
   positionMs: number | null;
   durationMs: number | null;
-  can: { play: boolean; prev: boolean; next: boolean; seek: boolean; like: boolean };
+  can: { play: boolean; prev: boolean; next: boolean; seek: boolean; like: boolean; back15: boolean; fwd15: boolean };
   /** In Liked Songs (Spotify's button says so), null when the button isn't there. */
   liked: boolean | null;
+  /** What Spotify's like button says (in the listener's language): an episode's is "Add to Your Episodes". */
+  likeLabel: string;
+  /** Spotify's labels for its 15 seconds back and forward buttons (a podcast's), when they're there. */
+  skipLabels: { back: string; fwd: string } | null;
   /** A track (its title links to an album); false for an ad, an episode or anything else. */
   isTrack: boolean;
   /** Spotify's green "Playing on …" bar is up: the music plays on another device. */
@@ -52,11 +58,13 @@ export function readBar(doc: Document = document): BarState {
   const adSubtitle = bar?.querySelector('[data-testid="context-item-info-ad-subtitle"]')?.textContent?.trim() ?? '';
   const title = link?.textContent?.trim() || adLink?.textContent?.trim() || '';
   // The song's details: the nearest part of the bar around its title that names its artists.
-  let info: Element | null = link?.closest('[data-testid="now-playing-widget"]') ?? null;
+  // (A podcast's is "now-playing-widget-v2", and names its show: seen 2026-12-20.)
+  const NAMES = 'a[href*="/artist/"], a[href*="/show/"]';
+  let info: Element | null = link?.closest('[data-testid^="now-playing-widget"]') ?? null;
   for (let p = link?.parentElement, i = 0; !info && p && p !== bar && i < 8; p = p.parentElement, i++) {
-    if (p.querySelector('a[href*="/artist/"]')) info = p;
+    if (p.querySelector(NAMES)) info = p;
   }
-  const subtitle = adSubtitle || [...(info?.querySelectorAll('a[href*="/artist/"]') ?? [])].map((a) => a.textContent?.trim()).filter(Boolean).join(', ') ||
+  const subtitle = adSubtitle || [...(info?.querySelectorAll(NAMES) ?? [])].map((a) => a.textContent?.trim()).filter(Boolean).join(', ') ||
     (info?.querySelector('[data-testid="context-item-info-subtitles"]')?.textContent?.trim() ?? '');
   const range = doc.querySelector<HTMLInputElement>(RANGE);
   const max = range ? Number(range.max) : NaN;
@@ -66,6 +74,8 @@ export function readBar(doc: Document = document): BarState {
   const share = parseFloat(drawn?.style.getPropertyValue('--progress-bar-transform') ?? '');
   const val = Number.isFinite(share) && max > 0 ? Math.round((share / 100) * max) : range ? Number(range.value) : NaN;
   const like = likeButton(doc);
+  const back15 = doc.querySelector(BACK15);
+  const fwd15 = doc.querySelector(FWD15);
   const durationMs = Number.isFinite(max) && max > 0 ? max : null;
   return {
     // Nothing in the player bar: no title of any kind and nothing with a length.
@@ -81,15 +91,19 @@ export function readBar(doc: Document = document): BarState {
       next: enabled(doc.querySelector(NEXT)),
       seek: !!range && !range.disabled && max > 0,
       like: enabled(like),
+      back15: enabled(back15),
+      fwd15: enabled(fwd15),
     },
     liked: like ? like.getAttribute('aria-checked') === 'true' : null,
+    likeLabel: like?.getAttribute('aria-label') ?? '',
+    skipLabels: back15 && fwd15 ? { back: back15.getAttribute('aria-label') ?? '', fwd: fwd15.getAttribute('aria-label') ?? '' } : null,
     // The design system's name for that green bar's colours (no test id; seen 2026-12-20).
     remote: !!bar?.querySelector('.encore-bright-accent-set'),
     isTrack: !adLink && !adSubtitle && /\/(album|track)\//.test(link?.getAttribute('href') ?? ''),
   };
 }
 
-export type Press = 'play' | 'prev' | 'next' | 'like';
+export type Press = 'play' | 'prev' | 'next' | 'like' | 'back15' | 'fwd15';
 
 /** Presses Spotify's own button. Liking only: a song already in Liked Songs is left as it is. */
 export function press(which: Press, doc: Document = document): boolean {
@@ -99,7 +113,7 @@ export function press(which: Press, doc: Document = document): boolean {
     b.click();
     return true;
   }
-  const b = doc.querySelector<HTMLButtonElement>(which === 'play' ? PLAY : which === 'prev' ? PREV : NEXT);
+  const b = doc.querySelector<HTMLButtonElement>({ play: PLAY, prev: PREV, next: NEXT, back15: BACK15, fwd15: FWD15 }[which]);
   if (!enabled(b)) return false;
   b!.click();
   return true;
@@ -111,9 +125,15 @@ export function seek(ms: number, doc: Document = document): boolean {
   if (!range || range.disabled) return false;
   const win = doc.defaultView ?? window;
   const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')?.set;
+  // Spotify's slider steps by 5 s (seen 2026-12-20): a value between steps would be rounded to
+  // one, so the step is lifted while the place is set (a line's start, to the millisecond).
+  const step = range.getAttribute('step');
+  range.setAttribute('step', 'any');
   setter?.call(range, String(Math.round(Math.max(0, Math.min(Number(range.max), ms)))));
   range.dispatchEvent(new win.Event('input', { bubbles: true }));
   range.dispatchEvent(new win.Event('change', { bubbles: true }));
+  if (step == null) range.removeAttribute('step');
+  else range.setAttribute('step', step);
   return true;
 }
 

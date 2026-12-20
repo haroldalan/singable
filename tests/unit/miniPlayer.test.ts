@@ -25,12 +25,38 @@ const AD = `<footer><div data-testid="now-playing-bar"><div>
   ${controls({ prevOff: true, nextOff: true })}${range(6000, 30000)}
 </div></footer>`;
 
+// A podcast episode, as the bar showed one live (2026-12-20): a widget of its own ("-v2"), the
+// show's link for a byline, and 15 seconds back and forward beside previous and next.
+const EPISODE = `<footer><div data-testid="now-playing-bar"><div data-testid="now-playing-widget-v2">
+  <img data-testid="cover-art-image" src="https://i.scdn.co/image/e">
+  <div><a data-testid="context-item-link" href="/episode/ep1">An episode</a></div>
+  <div data-testid="now-playing-widget-v2-byline"><a href="/show/s1">A Show</a></div>
+  <button aria-label="Add to Your Episodes" aria-checked="false">+</button></div>
+  <button data-testid="control-button-seek-back-15" aria-label="Skip back 15 seconds">b</button>
+  ${controls()}
+  <button data-testid="control-button-seek-forward-15" aria-label="Skip forward 15 seconds">f</button>
+  ${range(5000, 7572000)}
+</div></footer>`;
+
 describe('mini player: reading Spotify’s player bar', () => {
+  it('reads a podcast episode: its show, its 15 second skips, and Spotify’s words for saving it', () => {
+    document.body.innerHTML = EPISODE;
+    const b = readBar(document);
+    expect(b).toMatchObject({ isTrack: false, title: 'An episode', subtitle: 'A Show', likeLabel: 'Add to Your Episodes' });
+    expect(b.skipLabels).toEqual({ back: 'Skip back 15 seconds', fwd: 'Skip forward 15 seconds' });
+    expect(b.can).toMatchObject({ back15: true, fwd15: true });
+    let pressed = '';
+    document.querySelector('[data-testid="control-button-seek-forward-15"]')!.addEventListener('click', () => { pressed = 'fwd15'; });
+    expect(press('fwd15', document)).toBe(true);
+    expect(pressed).toBe('fwd15');
+  });
+
   it('reads a song: title, artists, cover, place, its buttons and whether it is liked', () => {
     document.body.innerHTML = SONG;
     const b = readBar(document);
     expect(b).toMatchObject({ empty: false, isTrack: true, title: 'Song title', subtitle: 'First Artist, Second Artist', positionMs: 72000, durationMs: 204000, liked: false });
-    expect(b.can).toEqual({ play: true, prev: true, next: true, seek: true, like: true });
+    expect(b.can).toEqual({ play: true, prev: true, next: true, seek: true, like: true, back15: false, fwd15: false });
+    expect(b).toMatchObject({ skipLabels: null, likeLabel: 'Add to Liked Songs' });
   });
 
   it('reads an ad as an ad (not as nothing playing), with what Spotify allows during it', () => {

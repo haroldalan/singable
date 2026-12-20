@@ -190,3 +190,29 @@ Harness: `pipSize` sizes the real window (never emulated: an emulated page bigge
 showed cut off, the owner saw it), `pipScreen` captures the window's pixels on screen; Chrome runs
 without its automation bar (it took 90 px inside the mini player); Firefox grants the add-on its
 site access at install.
+
+## Third pass: use cases, and what other floating lyrics windows do (2026-12-20)
+
+What others do (research: Spotify's desktop mini player, Apple Music's, Flying Lyrics, Navi
+Lyrics, SLyrics, Lyricify, LyricsX, Musixmatch, Better Lyrics, NetEase-style desktop lyrics):
+Spotify's own mini player shows no lyrics, and its users keep asking for them. Nobody handles
+ads. Every rival that floats lyrics hides its controls until hover; ours stay. Adopted: a click on
+a line jumps there (Navi, LyricsX), and lyrics without timing say so (Navi, Flying Lyrics). Not
+adopted: blurred cover backgrounds, glows, skins and font pickers, dimming by distance (it would
+lower the contrast measured above), lock and click-through (a picture-in-picture window can't).
+
+- **Found lyrics** (Search again) show in the window about two seconds after they're found, with
+  no reload; Spotify's page still shows them after its own reload, as before.
+- **A click on a line** goes there. Spotify's slider steps by 5 s, so the step is lifted while the
+  place is set (it landed up to 2.5 s off); the window shows the new place at once (the song's
+  clock follows about 0.6 s later). Works playing here and on another device, Chrome and Firefox.
+- **Podcasts and audiobooks**: the show's name under the title (the bar's widget is "-v2" for
+  them), times past an hour as 2:06:12, Spotify's 15 seconds back and forward in place of
+  previous and next (as its phone app has them), Spotify's own words on its save button, and a
+  long title capped at four lines.
+- **"Playing on another device"** only when Spotify's green bar says so: a podcast playing here
+  has no clock of ours, and its moving place had been taken for another device.
+- **Unsynced lyrics** say so above them, and their lines take no clicks.
+- Chrome keeps the window's size and place across closing and Spotify reloads: nothing to store.
+- A song picked cold leaves the lines area empty for about 0.4 s; queued songs' lines arrive with
+  their title.

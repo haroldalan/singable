@@ -21,20 +21,12 @@ export interface MiniLyrics {
   words: (TimedWord[] | undefined)[] | null;
 }
 
-/** What the mini player asks the page for. */
 /** The lyrics view's notice, and what the window says differently. */
-export type MiniNotice = Notice & {
-  instrumental?: boolean;
-  /** Search again found lyrics: Spotify shows them once its page reloads. */
-  found?: boolean;
-  /** That reload waits for the song's end. */
-  scheduled?: boolean;
-};
+export type MiniNotice = Notice & { instrumental?: boolean };
 
 export interface MiniSource {
   /** The lines of the song in the player bar, null when there are none (yet). */
   lyrics(): MiniLyrics | null;
-  /** Why there are no lines, with what can be done about it (Search again), or null. */
   /** Why there are no lines: the notice the lyrics view would show, and more about it. */
   notice(): MiniNotice | null;
   palette(): Palette | null;
@@ -81,6 +73,25 @@ function icon(doc: Document, name: keyof typeof ICONS): SVGSVGElement {
   return el;
 }
 
+/** A podcast's 15 seconds back or forward: a ring with its arrow at the top, and "15" inside. */
+function skipIcon(doc: Document, back: boolean): SVGSVGElement {
+  const el = doc.createElementNS(SVG, 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('class', 'skip');
+  const ring = doc.createElementNS(SVG, 'path');
+  ring.setAttribute('d', back ? 'M12 3.5A8.5 8.5 0 1 1 3.5 12' : 'M12 3.5A8.5 8.5 0 1 0 20.5 12');
+  Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7' }).forEach(([k, v]) => ring.setAttribute(k, v));
+  const head = doc.createElementNS(SVG, 'path');
+  head.setAttribute('d', back ? 'M12.5 0.8 8.3 3.5l4.2 2.7z' : 'M11.5 0.8l4.2 2.7-4.2 2.7z');
+  head.setAttribute('fill', 'currentColor');
+  const num = doc.createElementNS(SVG, 'text');
+  Object.entries({ x: '12', y: '15.6', 'text-anchor': 'middle', 'font-size': '9', 'font-weight': '700', fill: 'currentColor' }).forEach(([k, v]) => num.setAttribute(k, v));
+  num.textContent = '15';
+  el.append(ring, head, num);
+  return el;
+}
+
 /** An element with a class, and children (elements or text). */
 function h(doc: Document, tag: string, cls: string, ...kids: (Node | string)[]): HTMLElement {
   const el = doc.createElement(tag);
@@ -112,6 +123,11 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .lyrics { grid-area: lyrics; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .line { flex: none; font-size: var(--line, 15px); line-height: 1.25; font-weight: 700; color: var(--mark, rgba(255,255,255,0.6)); overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .line.past { color: rgba(255,255,255,0.7); }
+/* A line of synced lyrics is a place in the song: clicked, the song goes there (as in Spotify's lyrics view). */
+.lyrics:not(.plain) .line { cursor: pointer; }
+.lyrics:not(.plain) .line:not(.cur):hover { color: #fff; }
+.lyrics .note { flex: none; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.72); margin-bottom: 4px; }
+.mp[data-size="strip"] .lyrics .note { display: none; }
 .line.cur { color: #fff; font-size: var(--cur, 21px); font-weight: 800; letter-spacing: -0.01em; }
 .line .u { display: block; font-size: var(--under, 13px); line-height: 1.35; font-weight: 600; margin-top: 2px; opacity: 0.85; }
 .line .u + .u { font-weight: 400; }
@@ -121,6 +137,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .msg-art { width: min(40%, 42vh); aspect-ratio: 1; border-radius: 6px; object-fit: cover; flex: none; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
 .msg.media { flex-direction: row; align-items: center; gap: 16px; }
 .msg.media .msg-words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* A podcast's long title: four lines at most (Spotify's own bar gives it one). */
+.msg.media .msg-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .msg-words { display: contents; }
 .line .lit { color: #fff; }
 .line.cur .unlit { color: var(--mark, rgba(255,255,255,0.6)); }
@@ -157,6 +175,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp .ctl { width: 36px; height: 36px; color: rgba(255,255,255,0.85); }
 .mp .ctl:hover { color: #fff; }
 .mp .ctl svg { width: 18px; height: 18px; }
+.mp .ctl svg.skip { width: 22px; height: 22px; }
 .mp .ctl.play { width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #000; }
 .mp .ctl.play svg { width: 16px; height: 16px; }
 .mp .ctl.play:hover { transform: scale(1.04); }
@@ -174,6 +193,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="large"] .line { font-weight: 800; }
 .mp[data-size="large"] .ctl { width: 44px; height: 44px; }
 .mp[data-size="large"] .ctl svg { width: 22px; height: 22px; }
+.mp[data-size="large"] .ctl svg.skip { width: 26px; height: 26px; }
 .mp[data-size="large"] .ctl.play { width: 52px; height: 52px; }
 .mp[data-size="large"] .ctl.play svg { width: 20px; height: 20px; }
 .mp[data-size="large"] .spacer { width: 44px; }
@@ -228,6 +248,10 @@ export class MiniPlayer {
   private barPos: { ms: number | null; movedAt: number } = { ms: null, movedAt: 0 };
   private dragging = false;
   private userScrollAt = 0;
+  /** Podcast: 15 seconds back and forward in place of previous and next. */
+  private skip = false;
+  /** Where the listener just moved the song to, and when. */
+  private jump: { ms: number; at: number } | null = null;
   private frame = 0;
   private tick: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<(open: boolean) => void>();
@@ -281,6 +305,8 @@ export class MiniPlayer {
     this.lineEls = [];
     this.current = -2;
     this.here = true;
+    this.skip = false;
+    this.jump = null;
     this.expect = null;
     this.barPos = { ms: null, movedAt: 0 };
     for (const fn of this.listeners) fn(false);
@@ -336,8 +362,8 @@ export class MiniPlayer {
     this.el.seek.setAttribute('aria-label', t('miniPosition'));
     // Spotify's buttons do the work: what they allow (an ad's limits) is what these allow.
     this.el.play.addEventListener('click', () => this.playPause());
-    this.el.prev.addEventListener('click', () => { press('prev'); this.soon(); });
-    this.el.next.addEventListener('click', () => { press('next'); this.soon(); });
+    this.el.prev.addEventListener('click', () => { press(this.skip ? 'back15' : 'prev'); this.soon(); });
+    this.el.next.addEventListener('click', () => { press(this.skip ? 'fwd15' : 'next'); this.soon(); });
     this.el.like.addEventListener('click', () => { press('like'); this.soon(); });
     const range = this.el.seek as HTMLInputElement;
     range.addEventListener('input', () => {
@@ -347,7 +373,7 @@ export class MiniPlayer {
     });
     range.addEventListener('change', () => {
       this.dragging = false;
-      seek(Number(range.value));
+      this.jumpTo(Number(range.value));
       this.soon();
     });
     // Scrolled by the listener (large size): left where they put it for a while.
@@ -360,6 +386,11 @@ export class MiniPlayer {
     w.addEventListener('resize', () => this.update());
     this.tick = setInterval(() => this.update(), 250);
     this.update();
+  }
+
+  /** Moves the song (Spotify's bar), and shows the new place now. */
+  private jumpTo(ms: number) {
+    if (seek(ms)) this.jump = { ms, at: Date.now() };
   }
 
   /** A press of Spotify's button shows on it a moment later. */
@@ -378,11 +409,17 @@ export class MiniPlayer {
     const clock = this.src.clock();
     // Not playing in this tab: on another device when Spotify says so, or its place moves.
     const moving = now - this.barPos.movedAt < 2500;
-    const elsewhere = clock.ms == null && !bar.empty && (bar.remote || moving);
+    // Only when Spotify says so: a podcast here has no clock of ours but its place moves too.
+    const elsewhere = clock.ms == null && !bar.empty && bar.remote;
     // Pressed here for another device: the new state at once, until Spotify's place shows it.
     const expect = this.expect && now < this.expect.until ? this.expect.playing : null;
-    const playing = bar.empty ? false : clock.ms != null ? clock.playing : expect ?? (elsewhere && moving);
-    const posMs = clock.ms ?? bar.positionMs ?? 0;
+    const playing = bar.empty ? false : clock.ms != null ? clock.playing : expect ?? moving;
+    let posMs = clock.ms ?? bar.positionMs ?? 0;
+    // Just moved from here: the new place at once (the song's clock follows about half a second later).
+    if (this.jump && now - this.jump.at < 1500) {
+      const there = this.jump.ms + (playing ? now - this.jump.at : 0);
+      if (Math.abs(posMs - there) > 400) posMs = there;
+    } else this.jump = null;
 
     const size: MiniSize = sizeFor(w.innerWidth, w.innerHeight);
     if (this.el.root.dataset.size !== size) { this.el.root.dataset.size = size; this.current = -2; }
@@ -439,14 +476,26 @@ export class MiniPlayer {
       this.el.play.replaceChildren(icon(this.el.play.ownerDocument, playing ? 'pause' : 'play'));
     }
     setDisabled(this.el.play, !bar.can.play);
-    setDisabled(this.el.prev, !bar.can.prev);
-    setDisabled(this.el.next, !bar.can.next);
+    // A podcast or an audiobook (Spotify shows 15 seconds back and forward for them): those in
+    // the place of previous and next, as Spotify's phone app has them.
+    const skip = !bar.isTrack && !!bar.skipLabels;
+    if (skip !== this.skip) {
+      this.skip = skip;
+      const doc = this.el.prev.ownerDocument;
+      this.el.prev.replaceChildren(skip ? skipIcon(doc, true) : icon(doc, 'prev'));
+      this.el.next.replaceChildren(skip ? skipIcon(doc, false) : icon(doc, 'next'));
+    }
+    this.el.prev.setAttribute('aria-label', skip ? bar.skipLabels!.back : t('miniPrevious'));
+    this.el.next.setAttribute('aria-label', skip ? bar.skipLabels!.fwd : t('miniNext'));
+    setDisabled(this.el.prev, skip ? !bar.can.back15 : !bar.can.prev);
+    setDisabled(this.el.next, skip ? !bar.can.fwd15 : !bar.can.next);
     const liked = bar.liked === true;
     if (this.el.like.getAttribute('aria-pressed') !== String(liked)) {
       this.el.like.setAttribute('aria-pressed', String(liked));
       this.el.like.replaceChildren(icon(this.el.like.ownerDocument, liked ? 'liked' : 'like'));
     }
-    this.el.like.setAttribute('aria-label', liked ? t('miniLiked') : t('miniLike'));
+    // Spotify's own words for it (an episode's is "Add to Your Episodes").
+    this.el.like.setAttribute('aria-label', bar.likeLabel || (liked ? t('miniLiked') : t('miniLike')));
     // Liking only: a song already in Liked Songs is taken out in Spotify (the owner's call, 2026-12-20).
     setDisabled(this.el.like, bar.liked === null || (!liked && !bar.can.like), liked);
     this.el.like.style.visibility = bar.liked === null ? 'hidden' : '';
@@ -470,10 +519,21 @@ export class MiniPlayer {
     // A new song starts at its top (the last one may have been scrolled; compact can't scroll back).
     box.scrollTop = 0;
     this.userScrollAt = 0;
-    this.lineEls = (lyrics?.lines ?? []).map((l) => {
+    // Unsynced: said so above them, as Spotify's lyrics view does (there's no sung line to follow).
+    if (lyrics && !lyrics.starts) box.append(h(box.ownerDocument, 'div', 'note', t('miniUnsynced')));
+    const starts = lyrics?.starts;
+    this.lineEls = (lyrics?.lines ?? []).map((l, i) => {
       const el = box.ownerDocument.createElement('div');
       el.className = 'line';
       fill(el, l, false);
+      if (starts) {
+        el.addEventListener('click', () => {
+          if (!this.bar?.can.seek) return;
+          this.jumpTo(Math.max(0, starts[i]));
+          this.userScrollAt = 0;
+          this.soon();
+        });
+      }
       box.append(el);
       return el;
     });
@@ -488,11 +548,7 @@ export class MiniPlayer {
     if (bar.empty) { title = t('miniNothing'); text = t('miniPickSong'); }
     // Not a song (an ad, an episode): what Spotify's player bar says of it, as it says it, with its picture.
     else if (!bar.isTrack) { title = bar.title; text = bar.title === bar.subtitle ? '' : bar.subtitle; art = bar.cover; }
-    else if (!lyrics && notice?.found) {
-      // The reload that shows them also closes this window (a page's windows go with it).
-      title = t('miniFound');
-      text = notice.scheduled ? notice.caption : t('miniFoundReload');
-    } else if (!lyrics && notice) { title = t(notice.instrumental ? 'miniInstrumental' : 'miniNoLyrics'); text = notice.caption; }
+    else if (!lyrics && notice) { title = t(notice.instrumental ? 'miniInstrumental' : 'miniNoLyrics'); text = notice.caption; }
     const actions = bar.isTrack && notice ? notice.actions : [];
     const key = `${title}\n${text}\n${art}\n${actions.map((a) => `${a.label}${a.primary ? '*' : ''}${a.busy ? '…' : ''}`).join('|')}`;
     msg.hidden = !title;

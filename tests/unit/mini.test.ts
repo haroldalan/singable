@@ -95,5 +95,8 @@ describe('mini player: its size is the window’s', () => {
     expect(clockText(0)).toBe('0:00');
     expect(clockText(72_400)).toBe('1:12');
     expect(clockText(204_000)).toBe('3:24');
+    // A podcast an hour or more long: hours, as Spotify writes them.
+    expect(clockText(7_572_000)).toBe('2:06:12');
+    expect(clockText(3_600_000)).toBe('1:00:00');
   });
 });

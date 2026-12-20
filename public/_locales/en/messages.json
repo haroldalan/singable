@@ -399,6 +399,10 @@
     "message": "Next",
     "description": "Mini player button: next song."
   },
+  "miniUnsynced": {
+    "message": "These lyrics aren't synced to the song.",
+    "description": "Mini player: above lyrics that have no timing, so no line lights as it is sung."
+  },
   "miniLike": {
     "message": "Add to Liked Songs",
     "description": "Mini player button. Spotify's own words for its button, in Spotify's translation where known."
@@ -430,13 +434,5 @@
   "miniInstrumental": {
     "message": "Instrumental",
     "description": "Mini player: the song is an instrumental, so there are no lines to show"
-  },
-  "miniFound": {
-    "message": "Lyrics found",
-    "description": "Mini player: Search again found lyrics for the song"
-  },
-  "miniFoundReload": {
-    "message": "Spotify shows them after its page reloads, which stops the music and closes this window.",
-    "description": "Mini player: found lyrics show only after Spotify's page reloads"
   }
 }

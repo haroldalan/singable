@@ -205,23 +205,30 @@ export async function startContent(): Promise<void> {
    * Each track's lyrics as the page last gave them: where they came from, their credit, and for
    * the word sweep (sweep.ts) their lines with their start times and, when known, word times.
    */
-  const kinds = new Map<string, { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][] }>();
+  type Kind = { kind: LyricsKind; source: string; credit?: LyricsCredit; lines?: string[]; times?: number[]; words?: TimedWord[][] };
+  const kinds = new Map<string, Kind>();
   /**
    * Word timing (Unison's) for a song's lyrics that came without it (Spotify's own, most
    * often), while Word by word is on: kept with the lyrics it was laid onto, and dropped with
    * them when the page gives the song's lyrics again.
    */
-  const timeWords = (id: string) => {
-    const k = kinds.get(id);
+  const timeWords = (id: string, of: Map<string, Kind> = kinds) => {
+    const k = of.get(id);
     const meta = metas.get(id);
     if (!settings.wordSweep || !k?.times || !k.lines || k.words || !meta) return;
     const lines = k.lines.map((text, i) => ({ text, startMs: k.times![i] }));
     void call('wordTiming', { meta, lines, ...(DEVKIT && rawTiming ? { ownClock: true } : {}) }).then((r) => {
-      if (!r || kinds.get(id) !== k) return;
-      kinds.set(id, { ...k, words: r.words });
+      if (!r || of.get(id) !== k) return;
+      of.set(id, { ...k, words: r.words });
       render();
+      if (of !== kinds) mini.refresh();
     }).catch(() => {});
   };
+  /**
+   * Lyrics Search again found, which Spotify shows only after its page reloads: the mini
+   * player shows them now (that reload would close it).
+   */
+  const foundHere = new Map<string, Kind>();
   /** Dev kit (bench): Spotify's own lines and times for each track, as the page first gave them. */
   const spotifyRaw = new Map<string, { kind: string; lines: string[]; times?: number[] }>();
   /** Track id -> its lyrics in the store (for the popup's row). */
@@ -459,6 +466,15 @@ export async function startContent(): Promise<void> {
       // Spotify keeps its earlier "no lyrics" for this song until the page loads again
       // (reopening the lyrics view doesn't ask again: checked live 2026-11-09).
       notice = { id: meta.id, caption: '', found: true };
+      const lines = found.lines.map((l) => l.text);
+      foundHere.set(meta.id, {
+        kind: 'found', source: found.source, lines,
+        ...(found.synced ? { times: found.lines.map((l) => l.startMs) } : {}),
+        ...(found.words ? { words: found.words } : {}),
+      });
+      if (foundHere.size > 50) foundHere.delete(foundHere.keys().next().value!);
+      remember(meta.id, store.addSong(lines, meta.languages[0] ?? null));
+      timeWords(meta.id, foundHere);
       offerReload('found', meta.id);
     } else {
       notice = { id: meta.id, caption: t('stillNoLyrics') };
@@ -828,6 +844,7 @@ export async function startContent(): Promise<void> {
         missing.delete(id);
         finding.delete(id);
         kinds.delete(id);
+        foundHere.delete(id);
         bridge.setConfig(pageConfig());
         return toBackground('forget', { id });
       },
@@ -860,7 +877,7 @@ export async function startContent(): Promise<void> {
   let miniMemo: { sig: unknown[]; value: MiniLyrics | null } = { sig: [], value: null };
   const miniLyrics = (): MiniLyrics | null => {
     const meta = currentMeta();
-    const k = meta ? kinds.get(meta.id) : undefined;
+    const k = meta ? kinds.get(meta.id) ?? foundHere.get(meta.id) : undefined;
     const song = meta ? songOf.get(meta.id) : undefined;
     const sig = [meta?.id, k, song, storeVersion, settings];
     if (sig.length === miniMemo.sig.length && sig.every((x, i) => x === miniMemo.sig[i])) return miniMemo.value;
@@ -886,13 +903,12 @@ export async function startContent(): Promise<void> {
     lyrics: miniLyrics,
     notice: () => {
       const meta = currentMeta();
-      if (!meta || kinds.has(meta.id)) return null;
+      if (!meta || kinds.has(meta.id) || foundHere.has(meta.id)) return null;
       // Spotify has none and our search found none (or is still looking: Search again shows it).
       const none = missing.has(meta.id) || noLyrics.has(meta.id) || (notice?.id === meta.id);
       if (!none) return null;
       const n = noticeFor(meta) ?? { key: meta.id, caption: '', actions: [] };
-      const found = notice?.id === meta.id && !!notice.found && !!reload && reloadFor === meta.id;
-      return { ...n, instrumental: instrumental.has(meta.id) || meta.languages.includes('zxx'), found, scheduled: found && !!reload?.scheduled };
+      return { ...n, instrumental: instrumental.has(meta.id) || meta.languages.includes('zxx') };
     },
     palette: () => songPalette,
     clock: () => ({ ms: clockMs(document), playing: clockPlaying() }),

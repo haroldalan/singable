@@ -99,5 +99,7 @@ export function letterSizes(size: MiniSize, width: number, height: number): { cu
 /** m:ss, as Spotify writes a time. */
 export function clockText(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
+  // An hour or more (a podcast): as Spotify writes it, 2:06:12.
+  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
