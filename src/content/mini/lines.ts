@@ -84,6 +84,21 @@ export function sizeFor(width: number, height: number): MiniSize {
 }
 
 /**
+ * Wide: the cover, the song's name and the controls in a column on the left, the lines down the
+ * rest of the window at its full height. Measured against the stack (cover row on top, controls
+ * under the lines) across window sizes, with one-part and three-part lines: from 480 px wide and
+ * 1.4 times as wide as tall it shows more whole lines at the same or bigger letters (three-part
+ * lines: three where the stack shows one), and a real cover; narrower, its lines' column is too
+ * thin. A large square-ish window keeps the stack and its bigger letters.
+ */
+export function isWide(size: MiniSize, width: number, height: number): boolean {
+  return size !== 'strip' && width >= Math.max(480, height * 1.4);
+}
+
+/** The left column of a large wide window (px), as its CSS has it: clamp(240px, 30%, 360px). */
+export const largeColumn = (width: number) => Math.min(360, Math.max(240, width * 0.3));
+
+/**
  * The letter sizes for a window (px): the lines (every one the same size, as in Spotify's
  * lyrics view: the sung one is marked by its colour), a message's title, and the lines beneath.
  * They grow with the window, so a bigger window shows the lines bigger, not more empty space
@@ -94,7 +109,8 @@ export function letterSizes(size: MiniSize, width: number, height: number, wide 
   const line = size === 'strip'
     ? clamp(16, height * 0.13, 26)
     : size === 'large'
-      ? clamp(24, Math.min(width * 0.055, height * 0.05), 40)
+      // Large and wide: by the lines' column (the window less its padding, the left column and the gap).
+      ? clamp(24, Math.min((wide ? width - 48 - largeColumn(width) - 32 : width) * 0.055, height * 0.05), 40)
       // Wide: the lines have the whole height, and about 70% of the width.
       : wide
         ? clamp(18, Math.min(width * 0.7 * 0.05, height * 0.085), 30)

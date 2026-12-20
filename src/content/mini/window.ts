@@ -9,7 +9,7 @@ import { modeForKey } from '../keys';
 import type { Palette } from '../../shared/palette';
 import { t } from '../../shared/i18n';
 import type { Notice } from '../pill';
-import { betweenSongs, clockText, letterSizes, lineAt, litLength, sizeFor, songSeen, sungShare, type MiniLine, type MiniSize } from './lines';
+import { betweenSongs, clockText, isWide, letterSizes, lineAt, litLength, sizeFor, songSeen, sungShare, type MiniLine, type MiniSize } from './lines';
 import { press, readBar, seek, type BarState } from './player';
 
 /** The song's lines for the mini player. `key` changes whenever any of them does. */
@@ -61,6 +61,8 @@ const ICONS = {
 const SVG = 'http://www.w3.org/2000/svg';
 /** Under this height (px) the compact window leaves out the song's name and picture for more lines. */
 const SHORT = 260;
+/** A strip narrower than this shows no cover (px): the line has 130–270 px instead of 50–170. */
+const NARROW_STRIP = 420;
 
 function icon(doc: Document, name: keyof typeof ICONS): SVGSVGElement {
   const el = doc.createElementNS(SVG, 'svg');
@@ -206,7 +208,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp .ctl:disabled, .mp .ctl[aria-disabled="true"]:not([aria-pressed="true"]) { opacity: 0.35; cursor: default; transform: none; }
 .mp .spacer { flex: 0 1 36px; min-width: 0; }
 
-/* Wide and short (a band along the screen's edge): on the left, as Spotify's Now Playing panel,
+/* Wide (a band along the screen's edge, or any window half as wide again as tall): on the left, as Spotify's Now Playing panel,
    the cover as big as the height leaves it, the song's name under it, then the controls; the lines
    down the rest, the whole height. An episode or an ad (no song row) keeps the stack: its
    picture and title fill the window better than half of it. */
@@ -218,6 +220,10 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
   aspect-ratio: 1; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
 .mp[data-shape="wide"][data-head="song"] .meta { width: 100%; }
 .mp[data-shape="wide"] .controls { gap: clamp(4px, calc((100% - 182px) / 4), 8px); }
+/* Large and wide: the same, the column and the cover bigger (largeColumn() in lines.ts). */
+.mp[data-size="large"][data-shape="wide"][data-head="song"] { column-gap: 32px; grid-template-columns: clamp(240px, 30%, 360px) minmax(0, 1fr); }
+.mp[data-size="large"][data-shape="wide"][data-head="song"] .art { width: auto; height: auto; max-height: 360px; border-radius: 8px; }
+.mp[data-size="large"][data-shape="wide"] .controls { gap: clamp(4px, calc((100% - 228px) / 4), 12px); }
 
 /* Large: every line, the one being sung kept in view; bigger letters and controls. */
 .mp[data-size="large"] { padding: 20px 24px 20px; gap: 14px; }
@@ -237,6 +243,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
   grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "head lyrics controls"; }
 /* The cover grows with the strip's height (48 px at 90 px tall, 88 px from 160). */
+.mp[data-size="strip"][data-narrow] .head { display: none; }
+.mp[data-size="strip"][data-head="none"], .mp[data-size="strip"][data-narrow] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lyrics controls"; }
 .mp[data-size="strip"] .art { width: clamp(40px, 55vh, 88px); height: clamp(40px, 55vh, 88px); border-radius: 6px; }
 /* The window's height, not the lines' (unsynced lyrics scroll in it; a synced line stays centred). */
 .mp[data-size="strip"] .lyrics { align-self: stretch; }
@@ -488,10 +496,12 @@ export class MiniPlayer {
 
     const size: MiniSize = sizeFor(w.innerWidth, w.innerHeight);
     if (this.el.root.dataset.size !== size) { this.el.root.dataset.size = size; this.current = -2; }
-    const wide = size === 'compact' && w.innerWidth >= Math.max(560, w.innerHeight * 2);
+    const wide = isWide(size, w.innerWidth, w.innerHeight);
     if (this.el.root.dataset.shape !== (wide ? 'wide' : 'tall')) { this.el.root.dataset.shape = wide ? 'wide' : 'tall'; this.current = -2; }
     // A short window: the lines, not the song's name, get its height (the name is in Spotify's bar).
     const short = size === 'compact' && !wide && w.innerHeight < SHORT;
+    // A narrow strip: the cover would leave the line a column a word or two wide (52 px at 240).
+    const narrowStrip = size === 'strip' && w.innerWidth < NARROW_STRIP;
     const type = letterSizes(size, w.innerWidth, w.innerHeight, wide);
     const typeKey = `${type.cur}/${type.line}/${type.under}/${size}/${w.innerWidth}x${w.innerHeight}`;
     if (this.typeKey !== typeKey) {
@@ -510,6 +520,7 @@ export class MiniPlayer {
     this.el.where.hidden = !elsewhere;
     // Nothing playing, or not a song (an ad, an episode): the message takes the whole window.
     this.el.root.dataset.head = bar.empty || !bar.isTrack || short ? 'none' : 'song';
+    this.el.root.toggleAttribute('data-narrow', narrowStrip);
     // Nothing chosen: no time to show (the row keeps its place, so nothing jumps when a song starts).
     this.el.root.toggleAttribute('data-empty', bar.empty);
 

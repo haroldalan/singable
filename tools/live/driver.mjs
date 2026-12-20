@@ -437,6 +437,21 @@ const handlers = {
     if (!page) throw new Error(`no tab with ${match} in its address`);
     return page.evaluate(`(async () => { return (${js}); })()`);
   },
+  /**
+   * Captures another tab, one whose address contains match ({match, file, selector, index}):
+   * selector, just that element (e.g. "iframe", a layout lab's frame at a size the screen can't
+   * give the floating window). The tab is brought to the front (a background tab draws no frames).
+   */
+  async shotIn({ match, file, selector, index = 0 }) {
+    const page = (await browser.pages()).filter((p) => p.url().includes(match))[index];
+    if (!page) throw new Error(`no tab with ${match} in its address`);
+    await page.bringToFront();
+    const out = path.resolve(file || path.join(root, '.live/tab.png'));
+    const el = selector ? await page.$(selector) : null;
+    if (selector && !el) throw new Error(`no ${selector} in that tab`);
+    await (el || page).screenshot({ path: out });
+    return out;
+  },
   async newTab({ url = 'https://example.com/' }) {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });

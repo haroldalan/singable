@@ -2,7 +2,7 @@
 // placed by the song's time. Lines here are made up for the tests, never a real song's.
 import { describe, expect, it } from 'vitest';
 import { decoration } from '../../src/content/decorate';
-import { clockText, letterSizes, betweenSongs, lineAt, litLength, partsOf, sizeFor, songSeen, sungShare } from '../../src/content/mini/lines';
+import { clockText, isWide, letterSizes, betweenSongs, lineAt, litLength, partsOf, sizeFor, songSeen, sungShare } from '../../src/content/mini/lines';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/shared/types';
 
 const ORIGINAL = '오늘 밤 같이 노래해';
@@ -85,6 +85,27 @@ describe('mini player: its size is the window’s', () => {
     expect(sizeFor(520, 600)).toBe('large');
     // Tall but narrow: the lines would wrap word by word at large letters.
     expect(sizeFor(360, 600)).toBe('compact');
+  });
+
+  it('is wide from 480 px and half as wide again as tall, large or compact, never a strip', () => {
+    expect(isWide('compact', 755, 227)).toBe(true);
+    expect(isWide('compact', 480, 320)).toBe(true);
+    expect(isWide('compact', 600, 400)).toBe(true);
+    // Too narrow for a column of lines beside the cover.
+    expect(isWide('compact', 470, 260)).toBe(false);
+    expect(isWide('compact', 380, 260)).toBe(false);
+    // Square-ish: the stack.
+    expect(isWide('compact', 480, 400)).toBe(false);
+    expect(isWide('large', 760, 760)).toBe(false);
+    expect(isWide('large', 1000, 760)).toBe(false);
+    expect(isWide('large', 1000, 600)).toBe(true);
+    expect(isWide('strip', 1200, 180)).toBe(false);
+  });
+
+  it('gives a large wide window letters by its lines’ column, no smaller than a large stack’s', () => {
+    expect(letterSizes('large', 1000, 600, true).line).toBe(30);
+    expect(letterSizes('large', 760, 480, true).line).toBe(24);
+    expect(letterSizes('large', 1600, 900, true).line).toBe(40);
   });
 
   it('grows the letters with the window, within readable bounds', () => {

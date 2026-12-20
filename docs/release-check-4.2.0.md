@@ -202,3 +202,25 @@ line clicks (the same follow as a seek).
   gaps narrow first (to 6.5 px at 240, Chrome's narrowest window), then the spacer. Measured at
   240x440, 260x300, 300x220, 380x300, 682x212, 1000x320 (wide), 420x600 and 520x600 (large), and
   the strip: every button full size, the play button round and in the middle of its row.
+
+### F, eighth round: the layout for each shape of window (2026-12-21)
+
+Measured with a layout lab: the window's own page (a snapshot, one-part English and three-part
+Korean lines) in frames of any size, the screen being too small for the larger windows; then live
+at the sizes the screen allows, in Chrome and Firefox.
+
+- Three layouts compared at 72 sizes: the stack (song row, lines, progress, controls), the wide one
+  (cover, name and controls in a column on the left, the lines down the whole height on the right)
+  and cover-left with the progress and controls in one row under the lines. The last never showed
+  more whole lines at the same letter size than the wide one; it was dropped.
+- Wide was used only from twice as wide as tall (and 560 px). From 480 px and 1.4 times as wide as
+  tall it shows more lines at the same or bigger letters, and a real cover: 480x260, 2 three-part
+  lines beside a 115 px cover where the stack showed 1 under a 40 px one; 600x320, 7 lines (English)
+  where the stack showed 5. Now wide from there; narrower, the lines' column is under 200 px.
+- Large windows that wide (760x480, 1000x600, 1200x760) are wide too, with a 240-360 px column and
+  letters sized by the lines' column: the same letters as the large stack (30 at 1000x600, 38 at
+  1200x760), more lines, a 240-346 px cover where the stack had 56. A square-ish large window keeps
+  the stack and its bigger letters (760x760: 38 px).
+- A strip narrower than 420 px left the line 52 px (240 wide) to 170 px (380): words one to a row.
+  It now shows no cover there; the line has 130-270 px, whole at 240x120, 300x180 and 380x160.
+- Every size: nothing outside the window, the play button round, the title whole or with "…".
