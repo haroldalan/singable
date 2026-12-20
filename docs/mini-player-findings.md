@@ -330,3 +330,24 @@ view does there (Chrome about 150 to 200 ms a line, Firefox about 600). Kept fro
 lit on the audio clock (Spotify's are up to half a second late), following again 5 s after the
 listener's own scroll (no Sync button in a small window), and a jump for a move longer than the
 area.
+
+### How Spotify's lyrics view ends (measured 2026-12-21, Chrome, Super Shy, Now Playing view)
+
+- **No room below the last line.** Under it there is only the "provided by" credit (20 px padding,
+  20 px margin) and the hidden control row; nothing lets the last line rise to the middle. The
+  scroll reaches its bottom about three lines from the end, and the last lines light lower and
+  lower, the start in reverse: 66%, 66%, 74%, then the song's final line (a blank one, 2:31.97
+  of 2:34) at 88% of the view, with the credit at 93%.
+- **Next song: a jump.** When the next song starts, the view jumps to its top in one frame (no
+  glide). For about 0.8 s both songs' lines are drawn together, then only the new one's; its
+  first line lit straight away.
+- **Each glide settles the same in both.** The same browser call: Spotify 68 px in 183 ms, ours
+  72 px in 181 ms; both at about 80% of the way after 83 ms, then a long soft tail (the last 8%
+  takes about 80 ms).
+- Aside: the Now Playing view grows when Spotify hides its controls (594 to 730 px); the lit
+  line shifts with it (50% to 41%) without a scroll.
+
+Ours, the same end in a 380x300 window (after 8b9e49a): the last line rises to the middle, with
+half the area empty below it; when the song ends, the old song's lines jump to their top with
+nothing lit for about 0.5 s before the next song's lines replace them (the place resets to 0:00
+before the song's name changes).
