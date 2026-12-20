@@ -19,6 +19,7 @@ const mini = new MiniPlayer({
   clock: () => ({ ms: clockMs(), playing: document.querySelector('[data-testid="control-button-playpause"]')?.getAttribute('aria-label') === 'Pause' }),
   sung: () => {},
   lead: 0,
+  pick: () => {},
 });
 const button = installMiniButton(mini, (k) => (k === 'miniOpen' ? 'Open mini player' : 'Close mini player'), life.signal);
 w.__skProbe = { abort: () => life.abort() };

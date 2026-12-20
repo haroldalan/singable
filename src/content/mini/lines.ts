@@ -95,9 +95,9 @@ export function letterSizes(size: MiniSize, width: number, height: number, wide 
     ? clamp(16, height * 0.13, 26)
     : size === 'large'
       ? clamp(24, Math.min(width * 0.055, height * 0.05), 40)
-      // Wide: the lines have the whole height, and about 60% of the width.
+      // Wide: the lines have the whole height, and about 70% of the width.
       : wide
-        ? clamp(18, Math.min(width * 0.6 * 0.05, height * 0.085), 30)
+        ? clamp(18, Math.min(width * 0.7 * 0.05, height * 0.085), 30)
         : clamp(18, Math.min(width * 0.068, height * 0.06), 30);
   return { cur: line, line, under: Math.max(12, Math.round(line * 0.62)) };
 }

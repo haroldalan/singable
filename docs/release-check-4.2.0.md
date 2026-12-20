@@ -116,3 +116,16 @@ These supersede the "35%" and "0.3 s" in B3, B4, B37, D1 and D2.
 
 Not rechecked live this round: reduced motion (jumps, by the code: `behavior: 'instant'`) and
 line clicks (the same follow as a seek).
+
+### F, second round: the end of a song, O/R/T, wide and strip (2026-12-21)
+
+| # | Case | Result |
+|---|---|---|
+| F6 | Last lines, 380x300 | ✅ Chrome: the scroll stops at the bottom, the last lines light at 75% then 88% (Spotify's view: 74%, 88%); Firefox: 77%, 89% |
+| F7 | Song ending into the next | ✅ Chrome and Firefox: the old lines stay where they were until the next song's arrive, then one jump to its top. Cause of the old flash, recorded: Spotify's bar shows the next song's length a frame before its place goes to 0:00 |
+| F8 | O / R / T in the window, Spotify's lyrics view closed | ✅ Chrome and Firefox: O original, R romanized, T translated, each in the window at once; Shift+T ignored |
+| F9 | Wide 990x350, 1000x320, 720x280, 600x240 | ✅ cover 190, 173, 135, 95 px under the left column's height; lyrics column 656 px at 990 (was about 610); Firefox 1000x307: cover 162, lyrics 692 |
+| F10 | Strip 560x200, 560x160, 400x160, 560x120, 560x90 | ✅ the next line beneath the sung one at every height; before the first line, the first one; cover 50 to 88 px with the height; Firefox 560x157 the same |
+| F11 | Strip, playing | ✅ each line change: the sung line rises (sk-rise), the new next one rises in (sk-rise-next) |
+| F12 | Reduced motion, mid-song | ✅ each line change one single-frame jump |
+| F13 | Click on a line two below | ✅ lit at once, glides to the middle in about 320 ms |

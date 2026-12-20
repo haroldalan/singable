@@ -390,8 +390,8 @@ export async function startContent(): Promise<void> {
   let lastView: ViewState = { lineCount: 0, anchor: null, container: null, song: null };
 
   /** A mode picked on the page (switcher or key). */
-  function pick(mode: Mode) {
-    const sw = switchFor(lastView.song, settings);
+  function pick(mode: Mode, song = lastView.song) {
+    const sw = switchFor(song, settings);
     // On a Latin-script song "Original" means "not translated": back to the last such mode.
     const next = mode === 'original' && sw && !sw.modes.includes('romanized') ? lastPlain : mode;
     if (next !== settings.mode) void saveSettings({ mode: next });
@@ -899,6 +899,8 @@ export async function startContent(): Promise<void> {
     clock: () => ({ ms: clockMs(document), playing: clockPlaying() }),
     sung: (i) => { const m = currentMeta(); const song = m ? songOf.get(m.id) : undefined; if (song) store.playing(song, i); },
     lead: LEAD_MS,
+    // The window's song, which Spotify's lyrics view (closed, or on another song) may not show.
+    pick: (mode) => { const m = currentMeta(); pick(mode, (m && songOf.get(m.id)) ?? lastView.song); },
   });
   store.onChange(() => { storeVersion++; mini.refresh(); });
 

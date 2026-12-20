@@ -351,3 +351,9 @@ Ours, the same end in a 380x300 window (after 8b9e49a): the last line rises to t
 half the area empty below it; when the song ends, the old song's lines jump to their top with
 nothing lit for about 0.5 s before the next song's lines replace them (the place resets to 0:00
 before the song's name changes).
+
+Changed after this (2026-12-21): no room below the last line, so the last lines walk down as
+Spotify's do; the lines stay put through a song's end until the next song's arrive (one jump,
+as Spotify's). Spotify's bar shows the next song's length a frame before its place goes to 0:00,
+so a song's end is judged by the length shown before. Also: O / R / T in the window; the wide
+layout's cover fills its left column (as the Now Playing panel); the strip shows the next line.
