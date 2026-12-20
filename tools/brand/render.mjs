@@ -110,6 +110,23 @@ function shotPage(shot, locale) {
   const q = { img: `../../.live/brand/${name}.png`, h, s, chips, icons: shot.icons, foot: FOOT[locale], base: info.base, glow: info.glow, ...(from ? { from, to, arrow } : {}) };
   return `hero.html#${new URLSearchParams(q).toString().replace(/\+/g, '%20')}`;
 }
+// The mini player's screenshot, on mini.html: two real shapes of the window
+// (tools/brand/capture-mini.mjs, in .live/brand/mini-*.png, its song's colours in mini.json), the
+// same captures in every language (romanized with the Hangul beneath: no translation line).
+const MINI = {
+  file: 'screenshot-mini-player', icons: '⧉,↔,♥',
+  en: ['Keep singing,|*on top of everything.*', 'The mini player keeps every line beside you while you work, read or play, in any shape, down to a thin strip.', 'Stays on top of every window|Any shape, down to a strip|Play, skip and like from it'],
+  id: ['Tetap bernyanyi,|*di atas jendela lain.*', 'Pemutar mini menjaga setiap baris tetap terlihat saat kamu kerja, baca, atau main game, dalam bentuk apa saja, sampai strip tipis.', 'Selalu di atas jendela lain|Bentuk bebas, sampai strip tipis|Putar, lewati, dan suka dari sana'],
+  es: ['Sigue cantando,|*encima de todo.*', 'El minirreproductor deja cada línea a la vista mientras trabajas, lees o juegas, de cualquier forma, hasta una franja fina.', 'Siempre encima de tus ventanas|De cualquier forma, hasta una franja|Reproduce, salta y dale me gusta'],
+  pt_BR: ['Continue cantando,|*por cima de tudo.*', 'O miniplayer deixa cada linha à vista enquanto você trabalha, lê ou joga, em qualquer formato, até uma faixa fina.', 'Sempre por cima das janelas|Qualquer formato, até uma faixa|Toque, pule e curta dali'],
+};
+function miniPage(locale, bare = false) {
+  const info = capture('mini');
+  const [h, s, chips] = MINI[locale] ?? MINI.en;
+  const q = { h, s, chips, icons: MINI.icons, foot: FOOT[locale] ?? FOOT.en, base: info.ground, glow: info.mark,
+    wide: '../../.live/brand/mini-wide.png', strip: '../../.live/brand/mini-strip.png', ...(bare ? { bare: 1 } : {}) };
+  return `mini.html#${new URLSearchParams(q).toString().replace(/\+/g, '%20')}`;
+}
 // The README's pictures: each capture in a browser window on its song's colours (showcase.html),
 // no words. `node tools/brand/render.mjs readme` makes these alone. The GIFs are made by
 // tools/brand/gif.mjs, the popup by the harness (ctl popupShot), separately.
@@ -133,11 +150,16 @@ for (const [file, name] of ONLY ? [] : README_SHOTS) {
   const q = new URLSearchParams({ img: `../../.live/brand/${name}.png`, base: info.base, glow: info.glow }).toString().replace(/\+/g, '%20');
   render(`showcase.html#${q}`, 1600, 960, join(ROOT, 'assets', `${file}.jpg`));
 }
+if (!ONLY || ONLY === MINI.file) render(miniPage('en', true), 1280, 800, join(ROOT, 'assets/mini-player.jpg'), 2);
 if (process.argv[2] === 'readme') { rmSync(TMP, { recursive: true, force: true }); process.exit(0); }
 for (const [i, shot] of SHOTS.entries()) {
   if (ONLY && shot.file !== ONLY) continue;
   render(shotPage(shot, 'en'), 1280, 800, join(STORE, 'firefox', `${shot.file}.png`));
   if (i < 5) render(shotPage(shot, 'en'), 1280, 800, join(STORE, 'chrome-and-edge', `${shot.file}.png`));
+}
+if (!ONLY || ONLY === MINI.file) {
+  render(miniPage('en'), 1280, 800, join(STORE, 'firefox', `${MINI.file}.png`));
+  for (const locale of ['en', 'id', 'es', 'pt_BR']) render(miniPage(locale), 1280, 800, join(STORE, 'chrome-and-edge', locale === 'en' ? '' : locale, `${MINI.file}.png`));
 }
 for (const locale of ['id', 'es', 'pt_BR']) {
   for (const shot of SHOTS.slice(0, 5)) if (!ONLY || shot.file === ONLY) render(shotPage(shot, locale), 1280, 800, join(STORE, 'chrome-and-edge', locale, `${shot.file}.png`));

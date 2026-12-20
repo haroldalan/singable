@@ -267,3 +267,16 @@ at the sizes the screen allows, in Chrome and Firefox.
   does the same. Measured with dev-build stamps on each line (its start and the clock reading it
   lit at): 10 lines lit 3 to 5 ms after their start; the one line right after a resume 309 ms,
   before the clock had a fresh reading.
+
+## G. Release preparation (2026-12-21)
+| # | Case | Result |
+|---|---|---|
+| G1 | Version 4.2.0 in package.json, the lockfile and both release manifests | ✅ |
+| G2 | Type check, all unit tests | ✅ tsc clean; 41 files, 646 tests |
+| G3 | Release builds, Chrome and Firefox: no dev kit code | ✅ no `__skDev` in either |
+| G4 | Mozilla's checker on the Firefox build | ✅ 0 errors, 1 warning (the known `Function` in the Japanese analyzer) |
+| G5 | Store listing, four languages: the mini player paragraph, NetEase in the privacy paragraph; Chrome's five-repeat limit | ✅ "lyrics" 5, "K-pop" 4, "Spotify" 7 |
+| G6 | Store image of the mini player in en, id, es, pt_BR, and the README picture | ✅ real captures of the window (wide, strip), line half filled, no album cover |
+
+The capture script took a region of the screen at first and caught the desktop beside the
+window; those two files were deleted unused, and the script now takes only the window's own page.

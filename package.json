@@ -1,6 +1,6 @@
 {
   "name": "spotify-karaoke",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "private": true,
   "type": "module",
   "description": "Singable: romanized K-pop and J-pop lyrics, translated into your language, inside Spotify's web player",

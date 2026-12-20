@@ -31,11 +31,11 @@ You know the chorus by sound, not by letter. Singable shows every line of a K-po
 | | |
 | :--- | :--- |
 | **What it is** | A browser extension for Spotify's web player ([open.spotify.com](https://open.spotify.com)) |
-| **What it does** | Shows K-pop and J-pop lyrics romanized with their own script beneath, translated into your language, or all three at once. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, finds lyrics for songs Spotify has none for, and, on songs fans have timed, fills each line in word by word as it's sung |
+| **What it does** | Shows K-pop and J-pop lyrics romanized with their own script beneath, translated into your language, or all three at once. Also romanizes Chinese, Thai, Hindi, Tamil, Telugu, Punjabi and the other Indian languages, Arabic, Russian and more, restores the original script when Spotify shows romanized lyrics, finds lyrics for songs Spotify has none for, on songs fans have timed fills each line in word by word as it's sung, and puts the lyrics in a mini player that stays on top of your other windows |
 | **Works in** | Chrome, Edge, Brave and other Chromium browsers; Firefox 142+ — on the desktop. Not the Spotify desktop app or the mobile apps |
 | **Spotify account** | Free or Premium |
 | **Price** | Free, open source (MIT) |
-| **Privacy** | No account, no analytics, nothing about you sent to the developer. Lyric lines go to Google Translate and, for AI translations, to Singable's translation server. [What is sent where](PRIVACY_POLICY.md) |
+| **Privacy** | No account, no analytics, nothing about you sent to the developer. A song's details go to the lyrics sources, its lyric lines to Google Translate and, for AI translations, to Singable's translation server. [What is sent where](PRIVACY_POLICY.md) |
 
 ---
 
@@ -60,6 +60,12 @@ Turn on **All three lines** in the popup and every line shows its romanization, 
 On songs timed word by word, the line fills in as it's sung: the romanization, the Hangul and the translation together, right on the beat. Songs without word timing keep Spotify's line-by-line highlight. **Word by word** in the popup turns it off.
 
 <p align="center"><img src="assets/word-by-word.gif" alt="EXO's Tempo with all three lines: the romanized line, the Hangul and the English translation fill in together as each line is sung" width="800"></p>
+
+### Keep singing on top of everything
+
+Click the mini player button beside Spotify's full screen button, or press **Alt+Shift+M**, and the lyrics go into a small window that stays on top of your other windows: write, read or play with the song's lines beside you, romanized, in Hangul or in your language as you chose them, with play and pause, previous and next, the song's place and the heart. Make it any shape: a strip along the edge of the screen keeps the lines beside play and next; a wide window puts the cover beside them. Scroll back through the lines and **Sync** takes you back to the one being sung.
+
+<p align="center"><img src="assets/mini-player.jpg" alt="The mini player over another window, wide and as a thin strip: How You Like That romanized with the Hangul beneath, the line being sung half filled in" width="800"></p>
 
 ### In your language, not only English
 
@@ -126,6 +132,7 @@ Then open [open.spotify.com](https://open.spotify.com), play a song and click Sp
 
 - **The switcher** at the top of Spotify's lyrics: `Original` · `Romanized` · `Translated`. For a Latin-script song it offers Original and Translated; for a song already in your language it stays out of the way.
 - **Keys** with the lyrics open: `O`, `R`, `T`. From anywhere in the browser: `Alt+Shift+O`, `Alt+Shift+R`, `Alt+Shift+T` (change them on your browser's shortcuts page).
+- **The mini player**: the button beside Spotify's full screen button, or `Alt+Shift+M`, puts the lyrics in a small window on top of your other windows. Drag its edges to any shape.
 - **The popup** (click the extension's icon): the main line, the language to translate into, **Two lines**, **All three lines**, **Show the switcher**, the song playing with **Search again** or **Wrong lyrics?**, and storage.
 
 <br clear="right">
@@ -159,6 +166,9 @@ Yes: Spotify Karaoke is now called Singable. Same extension, same settings, upda
 **Can the lyrics fill in word by word as the song goes?**
 Yes, on songs timed word by word: each line fills in as it's sung, so you can follow a fast rap verse word for word. Not every song is timed yet; the rest keep Spotify's line-by-line highlight.
 
+**Can I keep the lyrics on screen while I use another app?**
+Yes: open the mini player (the button beside Spotify's full screen button, or Alt+Shift+M). It stays on top of your other windows, with the lyrics as you chose them and Spotify's controls, at any size from a thin strip to a big window. Chrome, Edge and Firefox on a computer.
+
 **How do I translate Spotify lyrics into English (or my own language)?**
 Pick **Translated** on the lyrics, and choose the language in the popup under **Translate into**.
 
@@ -175,7 +185,7 @@ No. It works in Spotify's web player in Chrome, Edge, Brave and other Chromium b
 No. Free and Premium both work.
 
 **Is it free? Is it safe?**
-Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics (and Unison for word timing), and lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
+Free and open source, under the MIT licence. No account, no analytics, nothing about you sent to the developer. Song titles go to LRCLIB, YouTube Music and Unison to find lyrics (and Unison for word timing), and, for a song none of them has, to Singable's server, which asks NetEase Cloud Music; lyric lines to Google Translate and Singable's translation server to translate them — see the [privacy policy](PRIVACY_POLICY.md).
 
 **Something's wrong. What can I try?**
 - *No lyrics showing:* open them with Spotify's Lyrics button (the microphone).
@@ -188,7 +198,7 @@ Free and open source, under the MIT licence. No account, no analytics, nothing a
 
 ## Privacy
 
-No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration (and its ISRC code) to LRCLIB, YouTube Music and Unison (to Unison also for word timing, while Word by word is on), and its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
+No account, no analytics, no ads, and nothing about you is ever sent to the developer. Settings sync through your browser; caches stay on your device. To do its job the extension sends a song's title, artist, album and duration (and its ISRC code) to LRCLIB, YouTube Music and Unison (to Unison also for word timing, while Word by word is on), and, for a song none of them has lyrics for, its title, artist and length to Singable's server, which asks NetEase Cloud Music; its lyric lines to Google Translate and, for AI translations, to Singable's translation server, which keeps the translations but not the lines. The [privacy policy](PRIVACY_POLICY.md) lists every request.
 
 Singable is an independent open-source project, not affiliated with or endorsed by Spotify AB. Spotify is a trademark of Spotify AB.
 

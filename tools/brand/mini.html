@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- A 1280 × 800 store screenshot of the mini player, in the song's own colours: the headline and
+     what a fan gets on the left (as hero.html); on the right the real window in two shapes
+     (tools/brand/capture-mini.mjs, in .live/brand/), each in a frame like Chrome's
+     picture-in-picture window, floating over a quiet page that stands for whatever else is open.
+     #h=<headline, | breaks a line, *words* lit> &s=<subline> &chips=<a|b|c> &icons=<the chips' icons>
+     &foot=<a line at the foot, *bold*> &base=<the song's colour> &glow=<its light colour>
+     &wide= &strip=<the captures> &bare=1 (no words, the scene centred: the README's picture) -->
+<meta charset="utf-8"><link rel="stylesheet" href="brand.css">
+<style>
+  :root { --base: #620d2e; --glow: #ffbbcd; }
+  body {
+    background:
+      radial-gradient(700px 520px at 78% 42%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%),
+      radial-gradient(620px 460px at 8% 100%, color-mix(in srgb, var(--glow) 20%, transparent), transparent 70%),
+      radial-gradient(900px 700px at 25% 15%, color-mix(in srgb, var(--base) 75%, #000), transparent 75%),
+      linear-gradient(160deg, color-mix(in srgb, var(--base) 60%, #000), color-mix(in srgb, var(--base) 22%, #000));
+  }
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay; z-index: 9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .brand { position: absolute; top: 40px; left: 64px; font-size: 24px; gap: 12px; z-index: 3; }
+  .copy { position: absolute; left: 64px; top: 150px; width: 440px; z-index: 3; }
+  h1 { color: #fff; font-size: 62px; font-weight: 850; letter-spacing: -0.035em; line-height: 1.02; }
+  h1 .lit { background: linear-gradient(90deg, #fff 0%, #fff 55%, color-mix(in srgb, var(--glow) 70%, #fff) 100%); -webkit-background-clip: text; color: transparent; }
+  .sub { margin-top: 22px; font-size: 21px; line-height: 1.42; color: rgba(255,255,255,0.78); }
+  .chips { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+  .chips span { display: inline-flex; align-items: center; gap: 12px; width: fit-content; padding: 10px 18px 10px 12px;
+    border-radius: 999px; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14);
+    backdrop-filter: blur(6px); font-size: 19px; font-weight: 600; color: #fff; }
+  .chips i { min-width: 26px; padding: 0 4px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px;
+    background: color-mix(in srgb, var(--glow) 85%, #fff); color: color-mix(in srgb, var(--base) 80%, #000); font-weight: 800; }
+  .foot { position: absolute; left: 64px; bottom: 44px; z-index: 3; font-size: 17px; color: rgba(255,255,255,0.6); }
+  .foot b { color: rgba(255,255,255,0.9); font-weight: 700; }
+
+  /* Whatever else is open: a quiet page, no words, bleeding off the right edge. */
+  .desk { position: absolute; left: 560px; top: 70px; width: 820px; height: 690px; border-radius: 16px; z-index: 1;
+    background: rgba(250, 248, 249, 0.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 40px 100px rgba(0,0,0,0.35); overflow: hidden; }
+  .desk .top { height: 40px; background: rgba(255,255,255,0.06); display: flex; align-items: center; gap: 8px; padding-left: 16px; }
+  .desk .top i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,0.18); }
+  .desk .text { padding: 46px 0 0 70px; display: flex; flex-direction: column; gap: 18px; }
+  .desk .text b { display: block; height: 12px; border-radius: 6px; background: rgba(255,255,255,0.09); }
+
+  /* The mini player's windows: a frame like Chrome's picture-in-picture window, the capture inside. */
+  .pip { position: absolute; z-index: 4; border-radius: 12px; overflow: hidden; background: #202124;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16), 0 0 120px color-mix(in srgb, var(--glow) 30%, transparent); }
+  .pip .bar { height: 30px; display: flex; align-items: center; gap: 9px; padding: 0 12px; font-size: 13px; color: rgba(255,255,255,0.62); }
+  .pip img { display: block; }
+  .wide { left: 556px; top: 118px; }  .wide img { width: 680px; }
+  .strip { left: 676px; top: 516px; } .strip img { width: 540px; }
+  /* bare (the README's picture): no words, the scene in the middle. */
+  .bare .brand, .bare .copy, .bare .foot { display: none; }
+  .bare .scene { position: absolute; inset: 0; transform: translateX(-262px); }
+  .spark { position: absolute; z-index: 5; width: 18px; height: 18px; background: #fff; filter: drop-shadow(0 0 8px var(--glow));
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+</style>
+<div class="brand"><i class="mark" data-size="38"></i>Singable</div>
+<div class="copy">
+  <h1 id="h"></h1>
+  <p class="sub" id="s"></p>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="scene">
+<div class="desk"><div class="top"><i></i><i></i><i></i></div><div class="text" id="text"></div></div>
+<div class="pip wide"><div class="bar">⚙︎ open.spotify.com</div><img id="wide" alt=""></div>
+<div class="pip strip"><div class="bar">⚙︎ open.spotify.com</div><img id="strip" alt=""></div>
+<i class="spark" style="left: 1196px; top: 500px; transform: scale(0.7)"></i>
+<i class="spark" style="left: 1222px; top: 528px; transform: scale(0.4)"></i>
+<i class="spark" style="left: 1210px; top: 96px; transform: scale(0.55)"></i>
+</div>
+<div class="foot" id="foot"></div>
+<script src="mark.js"></script>
+<script>
+  const q = new URLSearchParams(location.hash.slice(1));
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  document.getElementById('h').innerHTML = esc(q.get('h') ?? '').split('|').join('<br>').replace(/\*(.+?)\*/g, '<span class="lit">$1</span>');
+  document.getElementById('s').textContent = q.get('s') ?? '';
+  for (const k of ['wide', 'strip']) document.getElementById(k).src = q.get(k) ?? '';
+  for (const [i, c] of (q.get('chips') ?? '').split('|').filter(Boolean).entries()) {
+    const span = document.createElement('span');
+    span.innerHTML = `<i>${(q.get('icons') ?? '⧉,↔,♪').split(',')[i] ?? '✦'}</i>${esc(c)}`;
+    document.getElementById('chips').append(span);
+  }
+  // The quiet page's lines of "text": bars of varied length, no words.
+  const text = document.getElementById('text');
+  for (const w of [62, 88, 80, 91, 46, 0, 85, 90, 74, 83, 58, 0, 89, 77, 86, 64, 90, 70, 52]) text.insertAdjacentHTML('beforeend', w ? `<b style="width:${w * 6.4}px"></b>` : '<br>');
+  document.getElementById('foot').innerHTML = esc(q.get('foot') ?? '').replace(/\*(.+?)\*/g, '<b>$1</b>');
+  const h1 = document.getElementById('h');
+  for (let size = 62; h1.getBoundingClientRect().height > 3 * size * 1.05 && size > 40; size -= 2) h1.style.fontSize = size - 2 + 'px';
+  if (q.get('bare')) document.body.classList.add('bare');
+  if (q.get('base')) document.documentElement.style.setProperty('--base', q.get('base'));
+  if (q.get('glow')) document.documentElement.style.setProperty('--glow', q.get('glow'));
+</script>

@@ -42,6 +42,12 @@ Every surface says the same thing in the same order: who it is for, what they ge
 > Japanese, Korean, Chinese (simplified and traditional), Hindi, Tamil, Telugu, Malayalam and
 > Kannada.
 >
+> KEEP SINGING ON TOP OF EVERYTHING
+> The mini player keeps the song's lines in a small window on top of your other windows, with
+> play, next and the song's place: work, read or game with every line beside you. Any shape, from
+> a strip along the edge of the screen to a big window. Open it with the button beside the
+> player's full screen button, or Alt+Shift+M.
+>
 > TAMIL, HINDI AND EVERY OTHER SCRIPT
 > Tamil, Hindi, Telugu, Punjabi and the other Indian languages get the same three lines, and an
 > Indian song shown in English letters is found in its own script and shown in that instead.
@@ -60,7 +66,8 @@ Every surface says the same thing in the same order: who it is for, what they ge
 >
 > FREE AND PRIVATE
 > Free and open source. No account, no analytics, nothing about you sent to the developer. To find
-> lyrics and word timing, a song's details (title, artist) go to LRCLIB, YouTube Music and Unison. To translate, its lyric
+> lyrics and word timing, a song's details (title, artist) go to LRCLIB, YouTube Music and Unison,
+> and for a song none of them has, to Singable's server, which asks NetEase Cloud Music. To translate, its lyric
 > lines go to Google Translate and, for AI translations, to Singable's server, which keeps the
 > translation for the next listener and no IP address. AI translations can be switched off in the
 > popup. Every request is listed in the privacy policy.
@@ -75,7 +82,8 @@ Every surface says the same thing in the same order: who it is for, what they ge
 Chrome's spam policy asks that no keyword be repeated more than five times. In the name, summary
 and description together, "K-pop" appears 4 times and "romanized" 4; "Spotify" appears 8 times, 3
 of them in the two legal lines at the end, which is why the body says "the player" where it can.
-(Counted again after the user-test revision, 2026-11-27: unchanged.)
+(Counted again after the user-test revision, 2026-11-27, and after the mini player paragraph,
+2026-12-21: unchanged; "lyrics" 5.)
 
 The 20 languages the AI translates into are the translation server's `TARGETS`
 (`server/wrangler.jsonc`), named in all four descriptions: when `TARGETS` changes, change them
@@ -137,6 +145,12 @@ not checked by native speakers.
 > Prancis, Jerman, Italia, Vietnam, Turki, Rusia, Arab, Jepang, Korea, Mandarin (sederhana dan
 > tradisional), Hindi, Tamil, Telugu, Malayalam, dan Kannada.
 >
+> TETAP BERNYANYI DI ATAS JENDELA LAIN
+> Pemutar mini menampilkan lirik di jendela kecil yang selalu berada di atas jendela lain, dengan
+> tombol putar, lagu berikutnya, dan posisi lagu: kerja, baca, atau main game sambil liriknya tetap
+> terlihat. Bentuknya bebas, dari strip tipis di tepi layar sampai jendela besar. Buka lewat tombol
+> di samping tombol layar penuh, atau tekan Alt+Shift+M.
+>
 > TAMIL, HINDI, DAN AKSARA LAIN
 > Tamil, Hindi, Telugu, Punjabi, dan bahasa India lainnya juga tampil dalam tiga baris. Lagu India
 > yang tertulis dalam huruf Latin dicari dalam aksara aslinya, lalu ditampilkan dalam aksara itu.
@@ -145,7 +159,8 @@ not checked by native speakers.
 > GRATIS DAN MENJAGA PRIVASIMU
 > Gratis dan sumber terbuka (open source). Tanpa akun, tanpa analitik, tidak ada data tentang kamu
 > yang dikirim ke pengembang. Untuk mencari lirik dan sinkronisasi per kata, info lagu (judul, artis) dikirim ke LRCLIB,
-> YouTube Music, dan Unison. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
+> YouTube Music, dan Unison, dan untuk lagu yang tidak ada di sana, ke server Singable, yang
+> menanyakannya ke NetEase Cloud Music. Untuk menerjemahkan, baris liriknya dikirim ke Google Terjemahan dan, untuk
 > terjemahan AI, ke server Singable, yang menyimpan terjemahannya untuk pendengar berikutnya, tanpa
 > alamat IP. Terjemahan AI bisa dimatikan. Semua permintaan tercantum di kebijakan privasi.
 >
@@ -189,6 +204,12 @@ not checked by native speakers.
 > francés, alemán, italiano, indonesio, vietnamita, turco, ruso, árabe, japonés, coreano, chino
 > (simplificado y tradicional), hindi, tamil, telugu, malayalam y kannada.
 >
+> SIGUE CANTANDO ENCIMA DE TODO
+> El minirreproductor pone la letra en una ventana pequeña que queda encima de tus otras ventanas,
+> con reproducir, siguiente y el avance de la canción: trabaja, lee o juega con cada línea a la
+> vista. De la forma que quieras, desde una franja en el borde de la pantalla hasta una ventana
+> grande. Ábrelo con el botón junto al de pantalla completa, o con Alt+Shift+M.
+>
 > TAMIL, HINDI Y TODAS LAS DEMÁS ESCRITURAS
 > El tamil, el hindi, el telugu, el panyabí y las demás lenguas de la India también tienen sus tres
 > líneas, y una canción india mostrada en alfabeto latino se busca en su propia escritura y se
@@ -196,7 +217,8 @@ not checked by native speakers.
 >
 > GRATIS Y PRIVADO
 > Gratis y de código abierto. Sin cuenta, sin analíticas, nada sobre ti se envía al desarrollador.
-> Para encontrar letras y su sincronización por palabras, los datos de la canción (título, artista) van a LRCLIB, YouTube Music y Unison.
+> Para encontrar letras y su sincronización por palabras, los datos de la canción (título, artista) van a LRCLIB, YouTube Music y Unison
+> y, para una canción que no tengan, al servidor de Singable, que se la pide a NetEase Cloud Music.
 > Para traducir, las líneas de la letra van a Google Traductor y, con las traducciones con IA,
 > al servidor de Singable, que guarda la traducción para el siguiente oyente, sin tu dirección IP.
 > Las traducciones con IA se pueden desactivar. Cada envío figura en la política de privacidad.
@@ -241,6 +263,12 @@ not checked by native speakers.
 > francês, alemão, italiano, indonésio, vietnamita, turco, russo, árabe, japonês, coreano, chinês
 > (simplificado e tradicional), hindi, tâmil, télugo, malaiala e canarim.
 >
+> CONTINUE CANTANDO POR CIMA DE TUDO
+> O miniplayer coloca a letra numa janela pequena que fica por cima das suas outras janelas, com
+> tocar, próxima e o andamento da música: trabalhe, leia ou jogue com cada linha à vista. Do
+> formato que quiser, de uma faixa na borda da tela a uma janela grande. Abra com o botão ao lado
+> do de tela cheia, ou com Alt+Shift+M.
+>
 > TÂMIL, HINDI E TODAS AS OUTRAS ESCRITAS
 > Tâmil, hindi, télugo, panjabi e as outras línguas da Índia também têm as três linhas, e uma
 > música indiana que aparece no alfabeto latino é encontrada na escrita original e mostrada nela.
@@ -249,7 +277,8 @@ not checked by native speakers.
 > GRÁTIS E PRIVADO
 > Grátis e de código aberto. Sem conta, sem análise de uso, nada sobre você é enviado ao
 > desenvolvedor. Para achar a letra e a sincronização por palavra, os dados da música (título, artista) vão para o LRCLIB, o
-> YouTube Music e o Unison. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
+> YouTube Music e o Unison e, para uma música que eles não tenham, para o servidor do Singable,
+> que a pede ao NetEase Cloud Music. Para traduzir, as linhas da letra vão para o Google Tradutor e, nas traduções com
 > IA, para o servidor do Singable, que guarda a tradução para o próximo ouvinte, sem o seu
 > endereço IP. As traduções com IA podem ser desligadas. Cada envio está na política de
 > privacidade.
@@ -275,7 +304,7 @@ named, and where lyric lines go.
 In `../store-assets-singable/` (beside this repository): `chrome-and-edge/` (1280 × 800
 screenshots, of which the Chrome Web Store takes five; `marquee-1400x560.png`,
 `small-tile-440x280.png`), `chrome-and-edge/id/`, `es/` and `pt_BR/` (the localized sets, below),
-`firefox/` (seven screenshots) and `github-social-preview.png`. Earlier images are in each folder's
+`firefox/` (eight screenshots) and `github-social-preview.png`. Earlier images are in each folder's
 `previous/` (the grey set of 2026-11-27 in `previous/2026-11-29/`). Upload the screenshots in this
 order, replacing the old ones:
 
@@ -295,6 +324,20 @@ order, replacing the old ones:
 7. **"Lyrics Spotify doesn't have."** New Kids (Bear Ghost), found and synced (Firefox only;
    `screenshot-7-found-lyrics.png`).
 
+**The mini player** (4.2.0): **"Keep singing, on top of everything."** The real window in two
+shapes, wide and a thin strip, over a page standing for whatever else is open, How You Like That
+romanized with the Hangul beneath (`screenshot-mini-player.png`, in every folder). Where it goes:
+
+- **Chrome** takes five, so it replaces screenshot 5 (Tamil, Hindi and every script), the one
+  furthest from the K-pop fans the listing speaks to: upload 1, 2, 3, 4 and the mini player, in
+  the global set and in each localized set.
+- **Edge** takes up to ten: 1 to 5, then the mini player.
+- **Firefox**: 1 to 4, the mini player, then 5, 6 and 7.
+
+Same song and colours as screenshot 1: of the K-pop songs tried (Supernova, Super Shy, LOVE DIVE,
+TT, LEMONADE), only How You Like That has word times, and the line half filled is the point. The
+album cover is a plain square, as in the window while a cover loads (no cover in the store images).
+
 Each is a real capture of Singable on Spotify, staged in that song's own colours (the ones
 Spotify gives its lyrics view): the capture in a browser window turned towards the reader, the
 promise and three things a fan gets on the left, and a card turning the lit line's original into
@@ -311,8 +354,10 @@ hook first. Each has the words in its language, and its translation lines in tha
 How they're made: `node tools/brand/capture.mjs` takes each capture in the live harness (a song
 in a given view, paused partway through a line, the lyrics view only: never the player bar or the
 page's top bar, which show the account's picture and the cover) into `.live/brand/`, with the
-song's colours and the lit line's texts beside it. `node tools/brand/render.mjs` places them on
-`tools/brand/hero.html` with headless Chrome, in four languages, and renders the banner, the
+song's colours and the lit line's texts beside it. `node tools/brand/capture-mini.mjs "<song>" <seconds>` takes the mini
+player's (the window's own page at two shapes, never a region of the screen; it puts back the song
+playing, its place, the settings and the window's size afterwards). `node tools/brand/render.mjs`
+places them on `tools/brand/hero.html` (and `mini.html`) with headless Chrome, in four languages, and renders the banner, the
 marquee and social preview (`banner.html`, made-up lines, never a song's), the tile
 (`tile.html`) and the README's pictures (`showcase.html`; `render.mjs readme` for those alone).
 The README's GIFs come from `tools/brand/gif.mjs` (a recording of the harness, cropped to the
