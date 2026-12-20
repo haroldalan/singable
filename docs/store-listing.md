@@ -331,7 +331,8 @@ romanized with the Hangul beneath (`screenshot-mini-player.png`, in every folder
 - **Chrome** takes five, so it replaces screenshot 5 (Tamil, Hindi and every script), the one
   furthest from the K-pop fans the listing speaks to: upload 1, 2, 3, 4 and the mini player, in
   the global set and in each localized set.
-- **Edge** takes up to ten: 1 to 5, then the mini player.
+- **Edge** takes six: 1 to 5, then the mini player in place of screenshot 6 (Hindi in its own
+  script), in each of its four languages.
 - **Firefox**: 1 to 4, the mini player, then 5, 6 and 7.
 
 Same song and colours as screenshot 1: of the K-pop songs tried (Supernova, Super Shy, LOVE DIVE,
