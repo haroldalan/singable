@@ -56,24 +56,9 @@ const ICONS = {
   elsewhere: ['M6 2.75C6 1.78 6.78 1 7.75 1h8.5C17.22 1 18 1.78 18 2.75v18.5c0 .97-.78 1.75-1.75 1.75h-8.5C6.78 23 6 22.22 6 21.25zm1.75-.25a.25.25 0 0 0-.25.25v18.5c0 .14.11.25.25.25h8.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-7.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
-/** Where the sung line stands in the lines' area, from its top (a share of the area's height). */
-const SUNG_AT = 0.35;
-/** How long the lines take to glide to the next one (ms), as in Spotify's lyrics view. */
-const GLIDE_MS = 300;
 /** Under this height (px) the compact window leaves out the song's name and picture for more lines. */
 const SHORT = 260;
 
-/** CSS's `ease` (cubic-bezier(0.25, 0.1, 0.25, 1)) at time t, 0 to 1: the curve Spotify's lines glide on. */
-function ease(t: number): number {
-  const [x1, y1, x2, y2] = [0.25, 0.1, 0.25, 1];
-  const at = (a: number, b: number, u: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
-  let lo = 0, hi = 1, u = t;
-  for (let i = 0; i < 20; i++) {
-    u = (lo + hi) / 2;
-    if (at(x1, x2, u) < t) lo = u; else hi = u;
-  }
-  return at(y1, y2, u);
-}
 function icon(doc: Document, name: keyof typeof ICONS): SVGSVGElement {
   const el = doc.createElementNS(SVG, 'svg');
   el.setAttribute('viewBox', '0 0 24 24');
@@ -140,10 +125,11 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .lyrics::-webkit-scrollbar { display: none; }
 /* As Spotify's lyrics view: every line the same size; the one being sung white, those to come in
    the song's colour, those sung dimmer; each change of colour a tenth of a second (Spotify's own),
-   and the lines glide up to the next one. Room above the first line and below the last
-   (--pt, --pb) so either can stand where the sung line stands: spacers that scroll with the
-   lines (padding there would hold the area open past its row in a short window). */
-.lyrics:not(.plain)::before { content: ''; flex: none; height: var(--pt, 0); margin-bottom: calc(var(--line, 18px) * -0.5); }
+   and the lines glide up to the next one. The first line starts at the top (clear of the soft
+   edge) and the sung line walks down to the middle before the lines move; room below the last
+   (--pb) lets it rise to the middle too. Spacers that scroll with the lines (padding there would
+   hold the area open past its row in a short window). */
+.lyrics:not(.plain)::before { content: ''; flex: none; height: var(--edge, 0); margin-bottom: calc(var(--line, 18px) * -0.5); }
 .lyrics:not(.plain)::after { content: ''; flex: none; height: var(--pb, 0); margin-top: calc(var(--line, 18px) * -0.5); }
 .mp[data-size="strip"] .lyrics::before, .mp[data-size="strip"] .lyrics::after { display: none; }
 /* The lines run soft into the area's edges, not cut through their letters. */
@@ -293,8 +279,6 @@ export class MiniPlayer {
   /** Where the listener just moved the song to, and when. */
   private jump: { ms: number; at: number } | null = null;
   private frame = 0;
-  /** The lines gliding to the sung one: its animation frame. */
-  private glideFrame = 0;
   private tick: number | undefined;
   private listeners = new Set<(open: boolean) => void>();
 
@@ -343,7 +327,6 @@ export class MiniPlayer {
     this.w = null;
     w.clearInterval(this.tick);
     w.cancelAnimationFrame(this.frame);
-    w.cancelAnimationFrame(this.glideFrame);
     // A new window starts from nothing: its letter sizes, lines and message are set afresh.
     this.lyricsKey = this.noticeKey = this.typeKey = '';
     this.lineEls = [];
@@ -690,57 +673,34 @@ export class MiniPlayer {
     for (let px = start - 1; px >= 14 && cur.offsetHeight > box.clientHeight + 1; px--) cur.style.fontSize = `${px}px`;
   }
 
-  /**
-   * Room above the first line and below the last, from the lines' area's own height, so the
-   * first can stand where the sung line stands and the last can rise to it.
-   */
+  /** Room below the last line, from the lines' area's own height, so it can rise to the middle. */
   private room() {
     const box = this.el.lyrics;
     if (box.hidden || box.classList.contains('plain') || this.el.root.dataset.size === 'strip') return;
-    const h = box.clientHeight;
-    const pt = `${Math.round(h * SUNG_AT)}px`;
-    const pb = `${Math.round(h * (1 - SUNG_AT))}px`;
-    if (box.style.getPropertyValue('--pt') === pt && box.style.getPropertyValue('--pb') === pb) return;
-    box.style.setProperty('--pt', pt);
+    const pb = `${Math.round(box.clientHeight / 2)}px`;
+    if (box.style.getPropertyValue('--pb') === pb) return;
     box.style.setProperty('--pb', pb);
     // Everything moved: the sung line is put back in its place at once.
     this.current = -2;
   }
 
+  /**
+   * As Spotify's lyrics view: the sung line to the middle of the lines' area (never above the
+   * first line), on the browser's own smooth scroll, which Spotify's uses too. A listener's own
+   * scroll stops it, and leaves the lines where they put them for a while.
+   */
   private follow(el: HTMLElement | undefined, jump = false) {
     if (!el || this.el.root.dataset.size === 'strip' || Date.now() - this.userScrollAt < 5000) return;
     const box = this.el.lyrics;
-    // Both measured from the window's top: the line's top goes where the sung line stands.
-    const top = el.offsetTop - box.offsetTop - box.clientHeight * SUNG_AT;
+    // Both measured from the window's top: the line's middle goes to the area's middle.
+    const mid = el.offsetTop - box.offsetTop + el.offsetHeight / 2 - box.clientHeight / 2;
+    const to = Math.round(Math.max(0, Math.min(mid, box.scrollHeight - box.clientHeight)));
+    if (Math.abs(to - box.scrollTop) < 1) return;
     const reduce = this.w?.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // A line change glides there; a size change (everything moved) jumps, and so does a move of
     // more than the area's height (a seek, a song starting again): a long glide is only a blur.
-    const to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
     const far = Math.abs(to - box.scrollTop) > box.clientHeight;
-    this.glide(to, reduce || jump || far ? 0 : GLIDE_MS);
-  }
-
-  /**
-   * Scrolls the lines to `top` over `ms`, on Spotify's curve (its lyrics view takes about 0.3 s
-   * from line to line, whatever the distance; the browser's own smooth scroll is quicker over a
-   * short way). The listener's own scroll stops it.
-   */
-  private glide(top: number, ms: number) {
-    const w = this.w;
-    const box = this.el.lyrics;
-    if (!w) return;
-    w.cancelAnimationFrame(this.glideFrame);
-    const from = box.scrollTop;
-    if (!ms || Math.abs(top - from) < 1) { box.scrollTop = top; return; }
-    const t0 = w.performance.now();
-    const started = this.userScrollAt;
-    const step = () => {
-      if (this.userScrollAt !== started) return;
-      const t = Math.min(1, (w.performance.now() - t0) / ms);
-      box.scrollTop = from + (top - from) * ease(t);
-      if (t < 1) this.glideFrame = w.requestAnimationFrame(step);
-    };
-    this.glideFrame = w.requestAnimationFrame(step);
+    box.scrollTo({ top: to, behavior: reduce || jump || far ? 'instant' : 'smooth' });
   }
 
   private sweepFrame(lyrics: MiniLyrics) {

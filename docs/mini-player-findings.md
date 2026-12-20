@@ -320,3 +320,13 @@ frame recording in Chrome 159 (NewJeans "Super Shy", line synced, view 594 px ta
   SYLLABLE_SYNCED, the web view doesn't use it).
 - **A click on a line** seeks there, glides it to the centre, and resumes playback if paused.
 - The Now Playing sidebar's card ("card" format) always follows, with no zone and no Sync button.
+
+### What the mini window took from it (2026-12-21)
+
+The lines start at the top and the sung line walks down to the middle before they move (Spotify's
+page pads a quarter of the screen above, a third of a small window); the sung line then stays in
+the middle; the glide is `scrollTo({ behavior: 'smooth' })`, so each browser moves as Spotify's
+view does there (Chrome about 150 to 200 ms a line, Firefox about 600). Kept from before: lines
+lit on the audio clock (Spotify's are up to half a second late), following again 5 s after the
+listener's own scroll (no Sync button in a small window), and a jump for a move longer than the
+area.

@@ -98,3 +98,21 @@ Found and fixed:
 - Spotify's page renamed our window when its own closed: ours keeps "Singable".
 
 Not a bug: Spotify's video window showing its Premium prompt at 425×244. Chrome's "Claude started debugging" bar takes 60 px of the window while Claude in Chrome is attached; listeners get 300.
+
+## F. Lines as in Spotify's lyrics view (2026-12-21)
+
+After reading Spotify's lyrics code (docs/mini-player-findings.md), three changes to the mini
+window: the lines start at the top (no empty band at a song's start), the sung line goes to the
+middle (was 35%), and the glide is the browser's own smooth scroll, as Spotify's view uses.
+These supersede the "35%" and "0.3 s" in B3, B4, B37, D1 and D2.
+
+| # | Case | Result |
+|---|---|---|
+| F1 | Song start, 380×300, Chrome | ✅ first line just under the edge fade; lit line walks down (20%, 48%), then the lines glide with it at 49–50% |
+| F2 | Sizes 300×220, 380×300, 292×421, 520×600, 600×240, 720×280, 1000×320, 560×160 (strip): start, a seek mid-song, the end | ✅ start at the top; after a seek the lit line at 49–51%; the last line rises to the middle; the strip unchanged |
+| F3 | Glide length, Chrome | ✅ 130–180 ms for 42–63 px (Spotify's view: 183 ms for 68 px) |
+| F4 | Firefox, 380×300 | ✅ same placement; glides 550–585 ms, Firefox's own: the same call times the same in Spotify's page and in our window (606 ms for 60 px, 650 ms for 115 px) |
+| F5 | O / R / T | ✅ pressed in Spotify's tab with its lyrics open, the window follows; pressed in the window, nothing (only Space and Alt+Shift+M are handled there) |
+
+Not rechecked live this round: reduced motion (jumps, by the code: `behavior: 'instant'`) and
+line clicks (the same follow as a seek).
