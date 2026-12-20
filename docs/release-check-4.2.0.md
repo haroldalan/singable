@@ -129,3 +129,15 @@ line clicks (the same follow as a seek).
 | F11 | Strip, playing | ✅ each line change: the sung line rises (sk-rise), the new next one rises in (sk-rise-next) |
 | F12 | Reduced motion, mid-song | ✅ each line change one single-frame jump |
 | F13 | Click on a line two below | ✅ lit at once, glides to the middle in about 320 ms |
+
+### F, third round: the wide layout tried four ways, and all three lines (2026-12-21)
+
+- Wide, at 682x212 (the owner's), 600x225, 760x250, 720x280, 996x318 and 951x335, four versions
+  captured and measured: as built; letters at 10% of the height; a 56 px cover beside the name;
+  a cover beside the name filling the height. Kept as built: the small cover beside the name
+  left 62 to 185 px empty between the name and the controls, the filling one cut the song's
+  name at all six sizes, and the bigger letters showed one whole line fewer (3, not 4).
+- All three lines (translated, the Korean and the romanization beneath), TWICE "Dance The Night
+  Away": the sung line in the middle, nothing clipped, at 682x212, 380x300, 300x220, 520x600 and
+  996x318. The strip always dropped the third line: it now shows it wherever it fits (560x200,
+  560x160 with the next line beneath too, 400x160, 400x130, 560x100); 300x100 keeps two at 14 px.

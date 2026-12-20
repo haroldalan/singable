@@ -244,7 +244,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .like, .mp[data-size="strip"] .prev, .mp[data-size="strip"] .spacer { display: none; }
 .mp[data-size="strip"] .controls { gap: 4px; }
 
-.mp[data-size="strip"] .line.cur .u + .u { display: none; }
+/* The sung line's second line beneath only where the strip has the height for it (fit()). */
+.mp[data-size="strip"] .line.cur:not(.whole) .u + .u { display: none; }
 .mp[data-size="strip"] .lyrics:not(.plain) .line:not(.cur):not(.next) { display: none; }
 /* The next line beneath the sung one when the strip has the height for both (fit()), its main
    line only, in the colour of the lines to come; it rises in as the sung line does (a keyframes
@@ -707,7 +708,11 @@ export class MiniPlayer {
     const box = this.el.lyrics;
     for (const el of this.lineEls) if (el.style.fontSize) el.style.fontSize = '';
     const cur = this.lineEls[this.current];
+    for (const el of this.lineEls) if (el !== cur) el.classList.remove('whole');
     if (this.el.root.dataset.size === 'strip' && !box.classList.contains('plain') && cur) {
+      // Every line beneath it first, as chosen, where they fit; then the next line, where it fits too.
+      cur.classList.add('whole');
+      if (cur.offsetHeight > box.clientHeight + 1) cur.classList.remove('whole');
       const start = parseFloat(getComputedStyle(cur).fontSize) || 18;
       for (let px = start - 1; px >= 14 && cur.offsetHeight > box.clientHeight + 1; px--) cur.style.fontSize = `${px}px`;
     }
