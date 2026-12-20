@@ -191,8 +191,11 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .seek:hover::-webkit-slider-runnable-track { background: linear-gradient(90deg, #1ed760 var(--p), rgba(255,255,255,0.3) var(--p)); }
 .seek:hover::-moz-range-track { background: linear-gradient(90deg, #1ed760 var(--p), rgba(255,255,255,0.3) var(--p)); }
 .seek:disabled { cursor: default; }
-.controls { grid-area: controls; display: flex; align-items: center; justify-content: center; gap: 14px; }
-.mp .ctl { width: 36px; height: 36px; color: rgba(255,255,255,0.85); }
+/* The buttons keep their size and shape (the play button a circle) at any width: the gaps narrow
+   first, down to 4px, then the spacer that keeps the play button in the middle. 182px: the four
+   buttons and the spacer (large: 228px). */
+.controls { grid-area: controls; display: flex; align-items: center; justify-content: center; gap: clamp(4px, calc((100% - 182px) / 4), 14px); }
+.mp .ctl { flex: none; width: 36px; height: 36px; color: rgba(255,255,255,0.85); }
 .mp .ctl:hover { color: #fff; }
 .mp .ctl svg { width: 18px; height: 18px; }
 .mp .ctl svg.skip { width: 22px; height: 22px; }
@@ -201,7 +204,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp .ctl.play:hover { transform: scale(1.04); }
 .mp .ctl.like[aria-pressed="true"] { color: #1ed760; cursor: default; }
 .mp .ctl:disabled, .mp .ctl[aria-disabled="true"]:not([aria-pressed="true"]) { opacity: 0.35; cursor: default; transform: none; }
-.mp .spacer { width: 36px; }
+.mp .spacer { flex: 0 1 36px; min-width: 0; }
 
 /* Wide and short (a band along the screen's edge): on the left, as Spotify's Now Playing panel,
    the cover as big as the height leaves it, the song's name under it, then the controls; the lines
@@ -214,7 +217,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-shape="wide"][data-head="song"] .art { flex: 1 1 0; min-height: 0; width: auto; height: auto; max-width: 100%; max-height: 220px;
   aspect-ratio: 1; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
 .mp[data-shape="wide"][data-head="song"] .meta { width: 100%; }
-.mp[data-shape="wide"] .controls { gap: 8px; }
+.mp[data-shape="wide"] .controls { gap: clamp(4px, calc((100% - 182px) / 4), 8px); }
 
 /* Large: every line, the one being sung kept in view; bigger letters and controls. */
 .mp[data-size="large"] { padding: 20px 24px 20px; gap: 14px; }
@@ -226,7 +229,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="large"] .ctl svg.skip { width: 26px; height: 26px; }
 .mp[data-size="large"] .ctl.play { width: 52px; height: 52px; }
 .mp[data-size="large"] .ctl.play svg { width: 20px; height: 20px; }
-.mp[data-size="large"] .spacer { width: 44px; }
+.mp[data-size="large"] .spacer { flex-basis: 44px; }
+.mp[data-size="large"] .controls { gap: clamp(4px, calc((100% - 228px) / 4), 14px); }
 
 /* Strip: the line being sung, play and next; the song's place as a hairline along the bottom. */
 .mp[data-size="strip"] { padding: 0 8px 3px 12px; gap: 12px; align-items: center;

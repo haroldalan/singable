@@ -193,3 +193,12 @@ line clicks (the same follow as a seek).
   with the next one beneath. Between songs, five recordings, one jump each. Firefox showed the
   next song's length while the clock still read 0:18 and 0:42: a new length late in a song now
   counts as a correction only once it has stayed 2 s.
+
+### F, seventh round: the buttons in a narrow window (2026-12-21)
+
+- At the owner's 240x440 the play button was an oval (31.7 x 38 px) and the others 30 px wide: the
+  four buttons, the play button and the spacer that keeps it in the middle, with 14 px gaps, need
+  238 px; the row had 208, and the browser shrank every button. Now the buttons never shrink: the
+  gaps narrow first (to 6.5 px at 240, Chrome's narrowest window), then the spacer. Measured at
+  240x440, 260x300, 300x220, 380x300, 682x212, 1000x320 (wide), 420x600 and 520x600 (large), and
+  the strip: every button full size, the play button round and in the middle of its row.
