@@ -256,3 +256,14 @@ at the sizes the screen allows, in Chrome and Firefox.
 - Checked live at 330x99, 380x300, 755x227 and 520x600: Sync shown once scrolled away, hidden
   while the sung line is in view; pressed, the lines glided back (the sung line at the middle in
   0.8 s) and Sync went; left alone, back in about 5 s between lines.
+
+### F, eleventh round: how quickly the window keeps up (2026-12-21)
+
+- Frames: 61 a second in the window and in Spotify's page alike (16.7 ms apart, the longest 17.7),
+  nothing throttled. The word sweep and the glide between lines run every frame; a line with word
+  times changes on the frame it starts (measured: letters lit at the singing pace, frame by frame).
+- A line with no word times changed only on the window's 250 ms tick: up to 250 ms late, 125 on
+  average, where the page's own lyrics view aims a timer at the next line's start. The window now
+  does the same. Measured with dev-build stamps on each line (its start and the clock reading it
+  lit at): 10 lines lit 3 to 5 ms after their start; the one line right after a resume 309 ms,
+  before the clock had a fresh reading.

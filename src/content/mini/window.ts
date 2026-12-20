@@ -8,6 +8,7 @@ import type { Mode, TimedWord } from '../../shared/types';
 import { modeForKey } from '../keys';
 import type { Palette } from '../../shared/palette';
 import { t } from '../../shared/i18n';
+import { DEVKIT } from '../../devkit/protocol';
 import type { Notice } from '../pill';
 import { betweenSongs, clockText, isWide, letterSizes, lineAt, litLength, sizeFor, songSeen, sungShare, type MiniLine, type MiniSize } from './lines';
 import { press, readBar, seek, type BarState } from './player';
@@ -312,6 +313,8 @@ export class MiniPlayer {
   /** The lines shown are the last song's: left as they were (see stale()). */
   private held = false;
   private frame = 0;
+  /** The next line change by the song's clock, for a line with no word times (the sweep's frames catch the others). */
+  private lineTimer: number | undefined;
   private tick: number | undefined;
   private listeners = new Set<(open: boolean) => void>();
 
@@ -360,6 +363,7 @@ export class MiniPlayer {
     this.w = null;
     w.clearInterval(this.tick);
     w.cancelAnimationFrame(this.frame);
+    w.clearTimeout(this.lineTimer);
     // A new window starts from nothing: its letter sizes, lines and message are set afresh.
     this.lyricsKey = this.noticeKey = this.typeKey = '';
     this.lineEls = [];
@@ -587,7 +591,16 @@ export class MiniPlayer {
     // The sweep runs every frame while the song plays here and the line has word times: one loop,
     // so the last one is cancelled in the window that runs it (the page's own ids are other ones).
     w.cancelAnimationFrame(this.frame);
-    if (playing && clock.ms != null && !this.held && lyrics?.words?.[this.current]?.length) this.frame = w.requestAnimationFrame(() => this.sweepFrame(lyrics));
+    w.clearTimeout(this.lineTimer);
+    const sweeping = playing && clock.ms != null && !this.held && !!lyrics?.words?.[this.current]?.length;
+    if (sweeping) this.frame = w.requestAnimationFrame(() => this.sweepFrame(lyrics!));
+    // A line with no word times: the next one lights on time, not at the next tick (up to 250 ms
+    // late), as the page's own lyrics view does.
+    else if (playing && clock.ms != null && !this.held && lyrics?.starts) {
+      const next = lyrics.starts[this.current + 1];
+      const wait = next == null ? Infinity : next - this.src.lead - clock.ms + 2;
+      if (wait < 250) this.lineTimer = w.setTimeout(() => this.update(), Math.max(0, wait));
+    }
   }
 
   private drawLyrics(lyrics: MiniLyrics | null) {
@@ -695,6 +708,8 @@ export class MiniPlayer {
       });
       if (this.lineEls[before]) fill(this.lineEls[before], lyrics.lines[before], false);
       const el = this.lineEls[j];
+      // Dev builds: when each line lit by the song's clock, and when it starts, for the harness to time.
+      if (DEVKIT && el) Object.assign(el.dataset, { start: String(lyrics.starts![j] - this.src.lead), litAt: String(Math.round(ms)), swept: String(!!lyrics.words?.[j]?.length) });
       // On another device Spotify's place moves a second at a time, late: the line lights whole.
       if (el) fill(el, lyrics.lines[j], here && !!lyrics.words?.[j]?.length);
       this.sweepParts = el ? [...el.querySelectorAll<HTMLElement>('[data-part]')].map((p) => ({ el: p, text: p.dataset.part! })) : [];
