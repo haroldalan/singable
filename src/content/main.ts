@@ -890,7 +890,9 @@ export async function startContent(): Promise<void> {
       });
       const timed = !!k.times && k.times.length === k.lines.length;
       value = {
-        key: `${meta.id}\n${storeVersion}\n${lines.map((l) => `${l.main}\t${l.under.join('\t')}`).join('\n')}\n${timed}`,
+        // The lines as drawn, not the store's version: a change elsewhere in the store (the next
+        // song translated ahead) would redraw every line and lose the listener's place.
+        key: `${meta.id}\n${lines.map((l) => `${l.main}\t${l.under.join('\t')}`).join('\n')}\n${timed}`,
         lines,
         starts: timed ? startsOf(k) : null,
         words: timed && settings.wordSweep && k.words ? k.words : null,

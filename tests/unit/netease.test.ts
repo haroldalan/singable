@@ -94,10 +94,12 @@ describe('NetEase in the search', () => {
     expect((await searchLyrics(meta, { lrclib: lrPlain, netease: async () => found })).found?.source).toBe('NetEase');
   });
 
-  it('having none is a complete answer; failing is not', async () => {
+  it('having none is a complete answer, and so is failing: never worse than without it', async () => {
     expect(await searchLyrics(meta, { lrclib: async () => null, netease: async () => null })).toMatchObject({ found: null, complete: true });
-    expect(await searchLyrics(meta, { lrclib: async () => null, netease: async () => { throw new Error('HTTP 502'); } })).toMatchObject({ found: null, complete: false });
+    expect(await searchLyrics(meta, { lrclib: async () => null, netease: async () => { throw new Error('HTTP 502'); } })).toMatchObject({ found: null, complete: true });
     // A plain copy is still shown while NetEase can't be reached.
-    expect(await searchLyrics(meta, { lrclib: lrPlain, netease: async () => { throw new Error('HTTP 502'); } })).toMatchObject({ found: { source: 'LRCLIB', synced: false }, complete: false });
+    expect(await searchLyrics(meta, { lrclib: lrPlain, netease: async () => { throw new Error('HTTP 502'); } })).toMatchObject({ found: { source: 'LRCLIB', synced: false }, complete: true });
+    // The other sources failing still makes it incomplete, as before.
+    expect(await searchLyrics(meta, { lrclib: async () => { throw new Error('HTTP 503'); }, netease: async () => null })).toMatchObject({ complete: false });
   });
 });

@@ -130,8 +130,6 @@ export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch 
     .slice(0, MAX_CANDIDATES)
     .map((x) => x.s);
   const lyrics = await Promise.all(near.map((s) => getJson<LyricAnswer>(`${BASE}/song/lyric?id=${s.id}&lv=1`, fetchImpl).catch(() => null)));
-  // Every lyrics request failed: NetEase is down, not without the song.
-  if (near.length && lyrics.every((l) => l === null)) throw new UpstreamFailed('NetEase lyrics unreachable');
   const out: Candidate[] = [];
   near.forEach((s, i) => {
     const l = lyrics[i];
@@ -139,6 +137,9 @@ export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch 
     if (!l || l.nolyric || l.uncollected || l.pureMusic || lrc.length > MAX_LRC || !hasTimedWords(lrc)) return;
     out.push({ title: s.name, artist: (s.ar ?? []).map((a) => a.name ?? '').filter(Boolean).join(' / '), durationS: Math.round((s.dt ?? 0) / 1000), lrc });
   });
+  // A lyrics request failed and none of the others has the song: NetEase is down, or the one that
+  // failed was the song, not "NetEase has none" (that answer is kept a day).
+  if (!out.length && lyrics.some((l) => l === null)) throw new UpstreamFailed('NetEase lyrics unreachable');
   return out;
 }
 

@@ -74,11 +74,13 @@ export async function searchLyrics(meta: TrackMeta, sources: Sources = DEFAULT_S
     ...(un?.synced && hasWords(un.lines) ? [fromUnison(true)] : []),
     ...(lrSynced && hasWords(lrSynced) ? [{ lines: lrSynced, synced: true, source: 'LRCLIB' }] : []),
   ];
-  // None of them has the song in time: the last place to look.
+  // None of them has the song in time: the last place to look. Its failure (our server can't reach
+  // it, or is busy) leaves the search as complete as it was without it: a listener whose server
+  // location NetEase refuses would otherwise have every song without lyrics searched again every
+  // half hour, for good. At worst, as before NetEase was asked.
   if (!synced.length && sources.netease) {
-    const ne = await sources.netease(meta).then((v) => v, () => undefined);
-    if (ne === undefined) complete = false;
-    else if (ne?.synced && hasWords(ne.lines)) synced.push({ lines: ne.lines, synced: true, source: ne.source });
+    const ne = await sources.netease(meta).catch(() => null);
+    if (ne?.synced && hasWords(ne.lines)) synced.push({ lines: ne.lines, synced: true, source: ne.source });
   }
   const plain: FoundLyrics[] = [
     ...(yt && hasWords(yt.lines) ? [{ lines: yt.lines, synced: false, source: yt.source }] : []),

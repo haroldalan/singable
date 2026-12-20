@@ -154,7 +154,10 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
    unsung part in the song's colour) stands apart from them at the same size; still easy to read ahead. */
 .line { flex: none; font-size: var(--line, 18px); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em;
   color: color-mix(in srgb, var(--mark, #fff) 76%, var(--ground, #121212));
-  overflow-wrap: anywhere; unicode-bidi: plaintext; transition: color 0.1s ease-out, opacity 0.1s ease-out; }
+  overflow-wrap: anywhere; transition: color 0.1s ease-out, opacity 0.1s ease-out; }
+/* Each part keeps its own characters in order; a line with right-to-left text in it (dir) aligns
+   every part by its main line's direction, as the lyrics view does. */
+.line > span { unicode-bidi: plaintext; text-align: match-parent; text-align: -webkit-match-parent; }
 .line.past { color: rgba(255,255,255,0.7); opacity: 0.6; }
 /* A line of synced lyrics is a place in the song: clicked, the song goes there (as in Spotify's lyrics view). */
 .lyrics:not(.plain) .line { cursor: pointer; }
@@ -292,7 +295,7 @@ export class MiniPlayer {
   private frame = 0;
   /** The lines gliding to the sung one: its animation frame. */
   private glideFrame = 0;
-  private tick: ReturnType<typeof setInterval> | undefined;
+  private tick: number | undefined;
   private listeners = new Set<(open: boolean) => void>();
 
   constructor(private src: MiniSource) {}
@@ -309,7 +312,8 @@ export class MiniPlayer {
   async toggle(): Promise<void> {
     if (this.w) return this.close();
     const api = pipApi();
-    if (!api) return;
+    // Already opening (a double click, or the button and the shortcut together): one window.
+    if (!api || opening) return;
     // Another picture-in-picture window of this page (only one at a time): ours replaces it.
     opening = true;
     let w: Window;
@@ -337,7 +341,7 @@ export class MiniPlayer {
   private closed(w: Window) {
     if (this.w !== w) return;
     this.w = null;
-    clearInterval(this.tick);
+    w.clearInterval(this.tick);
     w.cancelAnimationFrame(this.frame);
     w.cancelAnimationFrame(this.glideFrame);
     // A new window starts from nothing: its letter sizes, lines and message are set afresh.
@@ -347,6 +351,7 @@ export class MiniPlayer {
     this.here = true;
     this.skip = false;
     this.jump = null;
+    this.dragging = false;
     this.expect = null;
     this.barPos = { ms: null, movedAt: 0 };
     for (const fn of this.listeners) fn(false);
@@ -424,7 +429,10 @@ export class MiniPlayer {
       if (e.code === 'Space' && !e.repeat && !(tgt && /^(BUTTON|INPUT|A)$/.test(tgt.tagName))) { e.preventDefault(); this.playPause(); }
     });
     w.addEventListener('resize', () => this.update());
-    this.tick = setInterval(() => this.update(), 250);
+    // The window's own timer: Chrome slows a hidden tab's timers to one a minute when it plays no
+    // sound (the music on another device), never those of a window on screen.
+    w.clearInterval(this.tick);
+    this.tick = w.setInterval(() => this.update(), 250);
     this.update();
   }
 
@@ -651,8 +659,9 @@ export class MiniPlayer {
       // On another device Spotify's place moves a second at a time, late: the line lights whole.
       if (el) fill(el, lyrics.lines[j], here && !!lyrics.words?.[j]?.length);
       this.sweepParts = el ? [...el.querySelectorAll<HTMLElement>('[data-part]')].map((p) => ({ el: p, text: p.dataset.part! })) : [];
-      this.src.sung(j >= 0 ? j : null);
       this.follow(el ?? this.lineEls[0], before === -2);
+      // Last: the store may answer at once with a redraw of the window (a translation pulled back).
+      this.src.sung(j >= 0 ? j : null);
     }
     this.fit();
     if (!sweeping && here) {
@@ -698,8 +707,11 @@ export class MiniPlayer {
     // Both measured from the window's top: the line's top goes where the sung line stands.
     const top = el.offsetTop - box.offsetTop - box.clientHeight * SUNG_AT;
     const reduce = this.w?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // A line change glides there; a size change (everything moved) jumps.
-    this.glide(Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)), reduce || jump ? 0 : GLIDE_MS);
+    // A line change glides there; a size change (everything moved) jumps, and so does a move of
+    // more than the area's height (a seek, a song starting again): a long glide is only a blur.
+    const to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+    const far = Math.abs(to - box.scrollTop) > box.clientHeight;
+    this.glide(to, reduce || jump || far ? 0 : GLIDE_MS);
   }
 
   /**
@@ -761,6 +773,8 @@ export class MiniPlayer {
 function fill(el: HTMLElement, line: MiniLine, swept: boolean) {
   const doc = el.ownerDocument;
   el.replaceChildren();
+  if (line.dir) el.dir = line.dir;
+  else el.removeAttribute('dir');
   const part = (text: string, cls: string | null) => {
     const span = doc.createElement('span');
     if (cls) span.className = cls;

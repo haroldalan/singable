@@ -485,6 +485,21 @@ const handlers = {
     await p.mouse.wheel({ deltaY: dy });
     return 'scrolled';
   },
+  /** {reduce}: the mini player's window as if the system asked for reduced motion (false: as it was). */
+  async pipMedia({ reduce = true }) {
+    const p = await pipPage();
+    await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }]);
+    return p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
+  /** A real key press in the mini player's window ({"key": "Space"}; {"keys": [...]} for a chord). */
+  async pipKey({ key, keys }) {
+    const p = await pipPage();
+    if (keys) {
+      for (const k of keys) await p.keyboard.down(k);
+      for (const k of [...keys].reverse()) await p.keyboard.up(k);
+    } else await p.keyboard.press(key);
+    return 'pressed';
+  },
   async pipClick({ selector, x, y }) {
     const page = await pipPage();
     if (selector) await page.click(selector);

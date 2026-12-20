@@ -31,6 +31,16 @@ describe('mini player: the lines, as the lyrics view shows them', () => {
     expect(parts({ mode: 'romanized', allLines: true }, true, 'oneul bam gachi norae hae')).toEqual({ main: ROM, under: [ORIGINAL, TR] });
   });
 
+  it("gives a line with right-to-left text its main line's direction, for every part (as the lyrics view)", () => {
+    const AR = '\u062a\u0645\u0644\u064a \u0645\u0639\u0627\u0643';
+    const arInfo = { romanized: "tamalli ma'ak", translated: { en: 'Always with you' } };
+    const ar = (o: Partial<Settings>) => partsOf(AR, decoration(AR, arInfo, s(o), false));
+    expect(ar({ mode: 'original', twoLines: true, allLines: true })).toMatchObject({ main: AR, dir: 'rtl' });
+    expect(ar({ mode: 'romanized', twoLines: true })).toMatchObject({ main: "tamalli ma'ak", under: [AR], dir: 'ltr' });
+    // No right-to-left text: no direction set, the window's own.
+    expect(parts({ mode: 'romanized', twoLines: true }).dir).toBeUndefined();
+  });
+
   it('leaves a line without words as it is', () => {
     expect(partsOf('♪', decoration('♪', undefined, s({})))).toEqual({ main: '♪', under: [] });
   });

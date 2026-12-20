@@ -114,6 +114,11 @@ describe('NetEase', () => {
     await expect(neteaseCandidates(ask, fetchImpl)).rejects.toThrow(/unreachable/);
   });
 
+  it('fails when a lyrics request fails and no other has the song (never kept as none)', async () => {
+    const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204), song(2, 'Yume Oyogi', 'JELEE', 204)], { 1: new TypeError('network'), 2: { nolyric: true } });
+    await expect(neteaseCandidates(ask, fetchImpl)).rejects.toThrow(/unreachable/);
+  });
+
   it('keeps the others when one lyrics request fails', async () => {
     const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204), song(2, 'Yume Oyogi', 'JELEE', 204)], { 1: new TypeError('network') });
     expect(await neteaseCandidates(ask, fetchImpl)).toHaveLength(1);

@@ -1,0 +1,71 @@
+# Release check for 4.2.0 (mini player, NetEase, Unison fix)
+
+What 4.2.0 adds over 4.1.1 (`git log main..mini-player`): the floating mini player, NetEase as
+the last lyrics source (through our server, deployed 2026-12-20 as dd6df445), the Unison
+link-only fix. Everything below was run in the test harness (tools/live), real songs, the free
+test account. Result column: ✅ passed, ❌ failed (then fixed, see notes), ➖ not possible here.
+
+## A. Builds and static checks
+| # | Case | Result |
+|---|------|--------|
+| A1 | Type check, all unit tests | ✅ tsc clean; 41 files, 631 tests; server tsc clean, 118 tests |
+| A2 | Release builds for Chrome, Firefox, Edge: no dev kit code inside | ✅ chrome, firefox, edge: no `__skDev` in any file |
+| A3 | Mozilla's checker on the Firefox build (0 errors, the known warning only) | ✅ 0 errors, 1 warning (the known `Function` in the Japanese analyzer) |
+| A4 | Manifests: no new permission, host or data-collection change against 4.1.1 | ✅ identical to 4.1.1 key for key |
+| A5 | Locales: every new message in en, es, id, pt_BR | ✅ 109 keys, the same in all four; every `mini*` key present |
+
+## B. Mini player, Chrome (release build unless the case needs the dev kit)
+| # | Case | Result |
+|---|------|--------|
+| B1 | Button beside full screen; label and shortcut in its tooltip; green while open | ✅ beside `fullscreen-mode-button`; "Close mini player (⌥⇧M)"; green while open |
+| B2 | Opens by the button and by Alt+Shift+M; closes by both, by its own ✕, and Alt+Shift+M inside it | ✅ button, page shortcut, the window closing itself, Alt+Shift+M inside the window |
+| B3 | Opened mid-song: lines already at the sung line, no glide from the top | ✅ opened 20 s in: lines placed in the first frame, sung line at 35%, no movement |
+| B4 | Synced song: sung line white, glide 0.3 s per line, colours 0.1 s | ✅ glide 0.3 s on `ease`; colours `color 0.1s ease-out`; a move longer than the area jumps (seek, restart) |
+| B5 | Word by word sweep on a song with word times; paused holds | ✅ LEMONADE: the lit part grows 17→65 of 67 letters in 2 s; paused, it holds (40 then 40) |
+| B6 | Korean song, romanized + Hangul beneath; mode changed on the big screen follows in the window | ✅ one Korean line through original (Hangul), translated, romanized, all three, one line |
+| B7 | Unsynced lyrics: note above, free scroll, lines take no clicks | ✅ Iga Nana 今だけ: note, no sung line, wheel scrolls, lines not clickable |
+| B8 | No lyrics → notice; Search again finds them; window shows them without reload | ✅ WENDY after seedNone: Searching… then 57 lines within 2 s, no reload |
+| B9 | Instrumental | ✅ Yann Tiersen: "Instrumental", its caption, Search again |
+| B10 | Podcast episode: title, show, ±15 s, time over an hour | ✅ Huberman episode: 1:02:06, ±15 s land at once, Spotify's labels |
+| B11 | Ad (free account): what Spotify's bar says, controls as Spotify allows | ✅ an ad after 15 skips: "Spotify", "Advertisement • 1 of 2", 0:30; previous, next and seek greyed as on Spotify's bar; no lyrics area, no song row. The song after it is fine wide and as a strip |
+| B12 | Nothing playing (fresh page) | ➖ not reachable on demand (Spotify restores the last song on load); seen in the second pass: "Nothing playing" and how to pick a song |
+| B13 | Another device (Firefox playing, Chrome remote): label, play/pause, line click | ✅ Firefox playing, Chrome the remote with Spotify's tab hidden: "elsewhere" label; window within 1 s of Firefox for 4.5 min, across a song change (LEMONADE → TT) |
+| B14 | Controls: play/pause, previous, next, seek drag, like (then undone), Space | ✅ previous: once to the start, twice to the song before (as Spotify); Space plays and pauses inside the window; like reaches Spotify's bar, then undone through Spotify's menu and the window's heart followed back |
+| B15 | Line click forward and back: lands on the line, lights at once | ✅ forward and back; far ones jump, near ones glide |
+| B16 | Wheel scroll holds 5 s, then follows again | ✅ wheel holds, following resumes with the next line |
+| B17 | Song changes: next in queue, pick from search, end of song to next, repeat one | ✅ next (lines with the title), song end to next, seek to 0 (as a repeat; repeat itself is refused on the free account) |
+| B18 | Sizes: strip, compact tall, compact short, wide, large; resize while playing | ✅ strip, compact tall and short, wide, large, in Chrome and Firefox; resizing while playing keeps the sung line at 35% |
+| B19 | Tab hidden (another tab in front) for minutes: lines keep time | ✅ 7 min behind example.com, three songs: window clock 30 s per 30 s, lines in step |
+| B20 | Navigation inside Spotify (search, album, lyrics view) keeps the window | ✅ search, Liked Songs, a track page, home: window stays (a track page starts its song on this account, with no extension too: Spotify's) |
+| B21 | Spotify tab reloaded or closed: window closes, button state resets | ✅ page reload closes the window; one button, not pressed |
+| B22 | Extension updated/reloaded with the window open: no errors left on the page | ✅ chrome.runtime.reload() with the window open: it keeps working until the page reloads; no errors |
+| B23 | Reduced motion: no glide, no rise, colours change at once | ✅ jump instead of glide, transitions 0 s, no rise in the strip |
+| B24 | Arabic or Hebrew song: lines read right to left | ✅ Amr Diab "Tamally Maak": original mode all parts right-aligned, romanized mode left (fixed: parts beneath used to align by their own script) |
+| B25 | All three lines on: three parts per line, still readable in compact | ✅ three parts per line at 292×421, readable |
+| B26 | Script cost with the window open (cpu) | ✅ 17 ms of script a second in the page (hidden, window open), 0 in the window |
+| B27 | Interface languages es, id, pt_BR: window text fits | ✅ Spanish at 300×220, 560×160 and 300×260: no lyrics, its two buttons, unsynced note, all fit. Spanish is the longest or within a few letters of the longest for every message the window shows, so id and pt_BR fit too |
+
+## C. Main extension, regressions (release build)
+| # | Case | Result |
+|---|------|--------|
+| C1 | sweep-release-check.mjs on its songs | ✅ 6/6 on the release build (sweep p90 7 ms from the audio, pause holds) |
+| C2 | A song only NetEase has: found, synced, credit lines stripped | ✅ JELEE 重力級拘束ラブ (only NetEase has it): 48 lines, synced, no credit lines; in the window too, in Chrome and Firefox |
+| C3 | Popup opens, settings change, star card, Discord link | ✅ draws as before; Original/Romanized chosen in the popup reaches the window at once |
+| C4 | Users who never open the mini player: no button where Document PiP is missing | ✅ by the code: the button is placed only where `documentPictureInPicture` exists, and toggle and the shortcut return without it |
+
+## D. Firefox
+| # | Case | Result |
+|---|------|--------|
+| D1 | Release build: lyrics view, romanization, popup | ✅ release build: no dev kit; romanized lines with the Japanese beneath, synced, lit line white at 35% |
+| D2 | Mini player: opens, synced glide, strip, wide, podcast, line click | ✅ opens at 380×300; glide 0.3 s and sweep as in Chrome; wide, strip, large; line click; Firefox keeps the size between openings (430×360 after reopening) |
+| D3 | Remote of Chrome (B13 from the other side) | ➖ Firefox was the playing side in B13, not the remote; its window runs the same code, and as the remote it was not opened |
+
+## Found and fixed in this round
+- A move longer than the lyrics area (a seek, a song's lines restarting) glided 4,700 px: it now jumps.
+- Arabic: the lines beneath a right-to-left line took their own script's direction; each line now carries one.
+- Review: the lines were redrawn whenever any song's translation arrived (the key held the store's version); a redraw nested inside placing the sung line; a double open left a timer running; the tick ran on the Spotify tab's timer; a drag wasn't reset on close; a NetEase failure marked a search incomplete; the server cached a half-failed NetEase answer as "none" (the server fix needs a deploy).
+
+## Looked like bugs, weren't
+- First click on the button "doing nothing": Spotify's full page Now Playing view was open over the bar (its hidden control row takes the click). Alt+Shift+M opens the window from there.
+- A track page starting its song on navigation: Spotify's own, the same with no extension.
+- Repeat not responding: Spotify refuses it on the free account.

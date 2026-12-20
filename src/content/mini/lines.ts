@@ -7,6 +7,8 @@ import type { Decoration } from '../decorate';
 export interface MiniLine {
   main: string;
   under: string[];
+  /** A line with right-to-left text in it: the direction all its parts read and align by, its main line's (as in the lyrics view). */
+  dir?: 'ltr' | 'rtl';
 }
 
 /**
@@ -18,7 +20,8 @@ export interface MiniLine {
  * The mini player shows the same lines as the lyrics view, in the mode chosen there.
  */
 export function partsOf(text: string, d: Decoration): MiniLine {
-  if (!d.big) return { main: text, under: [] };
+  const dir = d.dir ? { dir: d.dir } : {};
+  if (!d.big) return { main: text, under: [], ...dir };
   const slots: { key: 'a' | 'b' | 'c'; text: string | null; order: number }[] = [
     { key: 'c', text: d.hide ? null : text, order: d.alias ? 2 : 1 },
     { key: 'a', text: d.a, order: d.alias ? 1 : 2 },
@@ -31,7 +34,7 @@ export function partsOf(text: string, d: Decoration): MiniLine {
     ...rest,
     ...slots.filter((s) => s !== big).sort((x, y) => x.order - y.order).flatMap((s) => lines(s.text)),
   ];
-  return { main, under };
+  return { main, under, ...dir };
 }
 
 /** The line being sung at `ms`: the last one started (by `starts`, `lead` ms early), -1 before the first. */
