@@ -216,3 +216,35 @@ lower the contrast measured above), lock and click-through (a picture-in-picture
 - Chrome keeps the window's size and place across closing and Spotify reloads: nothing to store.
 - A song picked cold leaves the lines area empty for about 0.4 s; queued songs' lines arrive with
   their title.
+
+## Fourth pass: lines that move as Spotify's do, and every window shape (2026-12-20)
+
+The owner, from their own 292×421 window: the lines didn't animate as in Spotify's lyrics panel,
+and the layout used the window badly (six lines in a band, wide empty strips above and below).
+
+Spotify's lyrics panel, measured live (computed styles, and its scroller read every frame):
+- every line the same size and weight (48 px, 700); the sung line is told by its colour alone;
+- colour changes take 0.1 s, ease-out; lines sung are dimmed (opacity 0.5);
+- the column glides to the next line in about 0.3 s on an ease curve, whatever the distance.
+
+What changed:
+- Compact and large both scroll a column of every line, as Spotify's panel does, with the sung
+  line a third of the way down. No more swapping a handful of lines with a bigger sung one.
+- The glide is our own (0.3 s, CSS `ease`): Chrome's smooth scroll covered a mini-sized step in
+  0.1 s, which read as a jump. The listener's wheel stops it and following waits 5 s.
+- Room above the first line and below the last is spacers, not padding: padding can't shrink,
+  and held the lines' area taller than its row in short windows (lines drawn over the controls).
+- Lines run soft into the area's top and bottom edges (a short mask) instead of being cut
+  through their letters.
+- The lines to come are the song's colour moved a quarter toward the ground: at one size, white
+  against #c7ced6 (a grey song) was too close to tell the sung line.
+- Wide and short windows (at least 560 px and twice as wide as tall) put the song and controls
+  on the left and the lines down the right, with bigger letters. Episodes and ads keep the stack.
+- Compact under 260 px tall leaves out the song row, so 300×220 shows three lines, not one and
+  a half.
+- The strip's next line rises into place (0.3 s). Reduced motion turns every movement off.
+
+Checked live in Chrome: 300×220, 380×300, 292×421, 520×600, 560×160, 600×240, 720×280,
+1000×320; an English song, a Korean song with two lines beneath, an episode; glide timings read
+per frame (0.3 s, matching Spotify's); wheel scroll held, then following resumed with the sung
+line at 35%. Not checked in Firefox this pass.

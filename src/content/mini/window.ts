@@ -56,9 +56,24 @@ const ICONS = {
   elsewhere: ['M6 2.75C6 1.78 6.78 1 7.75 1h8.5C17.22 1 18 1.78 18 2.75v18.5c0 .97-.78 1.75-1.75 1.75h-8.5C6.78 23 6 22.22 6 21.25zm1.75-.25a.25.25 0 0 0-.25.25v18.5c0 .14.11.25.25.25h8.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-7.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
-/** Compact shows up to this many lines before the sung one and after it, as many as fit. */
-const NEAR_BEFORE = 2;
-const NEAR_AFTER = 3;
+/** Where the sung line stands in the lines' area, from its top (a share of the area's height). */
+const SUNG_AT = 0.35;
+/** How long the lines take to glide to the next one (ms), as in Spotify's lyrics view. */
+const GLIDE_MS = 300;
+/** Under this height (px) the compact window leaves out the song's name and picture for more lines. */
+const SHORT = 260;
+
+/** CSS's `ease` (cubic-bezier(0.25, 0.1, 0.25, 1)) at time t, 0 to 1: the curve Spotify's lines glide on. */
+function ease(t: number): number {
+  const [x1, y1, x2, y2] = [0.25, 0.1, 0.25, 1];
+  const at = (a: number, b: number, u: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 20; i++) {
+    u = (lo + hi) / 2;
+    if (at(x1, x2, u) < t) lo = u; else hi = u;
+  }
+  return at(y1, y2, u);
+}
 function icon(doc: Document, name: keyof typeof ICONS): SVGSVGElement {
   const el = doc.createElementNS(SVG, 'svg');
   el.setAttribute('viewBox', '0 0 24 24');
@@ -120,18 +135,35 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .where { grid-area: where; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #1ed760; }
 .where svg { width: 14px; height: 14px; flex: none; }
 .where[hidden], .msg[hidden], .lyrics[hidden] { display: none; }
-.lyrics { grid-area: lyrics; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-.line { flex: none; font-size: var(--line, 15px); line-height: 1.25; font-weight: 700; color: var(--mark, rgba(255,255,255,0.6)); overflow-wrap: anywhere; unicode-bidi: plaintext; }
-.line.past { color: rgba(255,255,255,0.7); }
+.lyrics { grid-area: lyrics; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start;
+  gap: calc(var(--line, 18px) * 0.5); overflow-y: auto; scrollbar-width: none; }
+.lyrics::-webkit-scrollbar { display: none; }
+/* As Spotify's lyrics view: every line the same size; the one being sung white, those to come in
+   the song's colour, those sung dimmer; each change of colour a tenth of a second (Spotify's own),
+   and the lines glide up to the next one. Room above the first line and below the last
+   (--pt, --pb) so either can stand where the sung line stands: spacers that scroll with the
+   lines (padding there would hold the area open past its row in a short window). */
+.lyrics:not(.plain)::before { content: ''; flex: none; height: var(--pt, 0); margin-bottom: calc(var(--line, 18px) * -0.5); }
+.lyrics:not(.plain)::after { content: ''; flex: none; height: var(--pb, 0); margin-top: calc(var(--line, 18px) * -0.5); }
+.mp[data-size="strip"] .lyrics::before, .mp[data-size="strip"] .lyrics::after { display: none; }
+/* The lines run soft into the area's edges, not cut through their letters. */
+.mp:not([data-size="strip"]) .lyrics:not(.plain) { --edge: min(18px, 12%);
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); }
+/* The lines to come: the song's colour a little toward the ground, so the sung line (white, its
+   unsung part in the song's colour) stands apart from them at the same size; still easy to read ahead. */
+.line { flex: none; font-size: var(--line, 18px); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--mark, #fff) 76%, var(--ground, #121212));
+  overflow-wrap: anywhere; unicode-bidi: plaintext; transition: color 0.1s ease-out, opacity 0.1s ease-out; }
+.line.past { color: rgba(255,255,255,0.7); opacity: 0.6; }
 /* A line of synced lyrics is a place in the song: clicked, the song goes there (as in Spotify's lyrics view). */
 .lyrics:not(.plain) .line { cursor: pointer; }
 .lyrics:not(.plain) .line:not(.cur):hover { color: #fff; }
 .lyrics .note { flex: none; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.72); margin-bottom: 4px; }
 .mp[data-size="strip"] .lyrics .note { display: none; }
-.line.cur { color: #fff; font-size: var(--cur, 21px); font-weight: 800; letter-spacing: -0.01em; }
-.line .u { display: block; font-size: var(--under, 13px); line-height: 1.35; font-weight: 600; margin-top: 2px; opacity: 0.85; }
+.line.cur { color: #fff; }
+.line .u { display: block; font-size: var(--under, 13px); line-height: 1.35; font-weight: 600; letter-spacing: 0; margin-top: 2px; opacity: 0.85; }
 .line .u + .u { font-weight: 400; }
-.mp:not([data-size="large"]) .line.cur .u { font-size: max(0.62em, 12px); }
 .mp[data-head="none"] .head { display: none; }
 .mp[data-head="none"] { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "where" "lyrics" "progress" "controls"; }
 .msg-art { width: min(40%, 42vh); aspect-ratio: 1; border-radius: 6px; object-fit: cover; flex: none; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
@@ -142,13 +174,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .msg-words { display: contents; }
 .line .lit { color: #fff; }
 .line.cur .unlit { color: var(--mark, rgba(255,255,255,0.6)); }
-.mp:not([data-size="large"]) .lyrics:not(.plain) .line:not(.near), .line.cut { display: none; }
-.mp:not([data-size="large"]) .lyrics:not(.plain) .line:not(.cur) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp:not([data-size="large"]) .lyrics:not(.plain) .line:not(.cur) .u { display: none; }
-/* The next line is the one about to be sung: whole, on up to two lines, not cut short with "…". */
-.mp[data-size="compact"] .lyrics:not(.plain) .line.cur + .line:not(.cut) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.lyrics.plain { justify-content: flex-start; overflow-y: auto; color: #fff; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; }
-.mp[data-size="large"] .lyrics.plain { scrollbar-width: thin; padding: 0 !important; }
+.lyrics.plain { color: #fff; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; }
+.lyrics.plain::-webkit-scrollbar { display: initial; }
 .lyrics.plain .line { color: #fff; }
 .msg { grid-area: lyrics; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; min-height: 0; }
 .msg-title { font-size: var(--cur, 21px); line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
@@ -183,14 +210,20 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp .ctl:disabled, .mp .ctl[aria-disabled="true"]:not([aria-pressed="true"]) { opacity: 0.35; cursor: default; transform: none; }
 .mp .spacer { width: 36px; }
 
+/* Wide and short (a band along the screen's edge): the song and its controls on the left, the
+   lines down the right, the whole height. An episode or an ad (no song row) keeps the stack: its
+   picture and title fill the window better than half of it. */
+.mp[data-shape="wide"][data-head="song"] { column-gap: 24px;
+  grid-template-columns: minmax(220px, 36%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head lyrics" "where lyrics" ". lyrics" "progress lyrics" "controls lyrics"; }
+.mp[data-shape="wide"] .art { width: 56px; height: 56px; }
+.mp[data-shape="wide"] .controls { gap: 8px; }
+
 /* Large: every line, the one being sung kept in view; bigger letters and controls. */
 .mp[data-size="large"] { padding: 20px 24px 20px; gap: 14px; }
 .mp[data-size="large"] .art { width: 56px; height: 56px; }
 .mp[data-size="large"] .title { font-size: 17px; }
 .mp[data-size="large"] .sub { font-size: 14px; }
-.mp[data-size="large"] .lyrics { justify-content: flex-start; overflow-y: auto; scrollbar-width: none; gap: 16px; }
-.mp[data-size="large"] .lyrics::-webkit-scrollbar { display: none; }
-.mp[data-size="large"] .line { font-weight: 800; }
 .mp[data-size="large"] .ctl { width: 44px; height: 44px; }
 .mp[data-size="large"] .ctl svg { width: 22px; height: 22px; }
 .mp[data-size="large"] .ctl svg.skip { width: 26px; height: 26px; }
@@ -205,6 +238,10 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .art { width: 48px; height: 48px; }
 /* The window's height, not the lines' (unsynced lyrics scroll in it; a synced line stays centred). */
 .mp[data-size="strip"] .lyrics { align-self: stretch; }
+.mp[data-size="strip"] .lyrics:not(.plain) { justify-content: center; overflow: hidden; }
+/* One line at a time: the next one rises into its place, as the lines glide up in the other sizes. */
+.mp[data-size="strip"] .lyrics:not(.plain) .line.cur { animation: sk-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes sk-rise { from { transform: translateY(70%); } to { transform: none; } }
 .mp[data-size="strip"] .meta, .mp[data-size="strip"] .where, .mp[data-size="strip"] .progress span,
 .mp[data-size="strip"] .like, .mp[data-size="strip"] .prev, .mp[data-size="strip"] .spacer { display: none; }
 .mp[data-size="strip"] .controls { gap: 4px; }
@@ -219,7 +256,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .seek { height: 3px; }
 .mp[data-size="strip"] .seek::-webkit-slider-runnable-track { height: 3px; border-radius: 0; }
 .mp[data-size="strip"] .seek::-moz-range-track { height: 3px; border-radius: 0; }
-@media (prefers-reduced-motion: reduce) { .mp { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mp, .line { transition: none; } .mp .line.cur { animation: none !important; } }
 `;
 
 /** Our own windows: the page's handler for Spotify's mini player leaves them alone. */
@@ -253,6 +290,8 @@ export class MiniPlayer {
   /** Where the listener just moved the song to, and when. */
   private jump: { ms: number; at: number } | null = null;
   private frame = 0;
+  /** The lines gliding to the sung one: its animation frame. */
+  private glideFrame = 0;
   private tick: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<(open: boolean) => void>();
 
@@ -300,6 +339,7 @@ export class MiniPlayer {
     this.w = null;
     clearInterval(this.tick);
     w.cancelAnimationFrame(this.frame);
+    w.cancelAnimationFrame(this.glideFrame);
     // A new window starts from nothing: its letter sizes, lines and message are set afresh.
     this.lyricsKey = this.noticeKey = this.typeKey = '';
     this.lineEls = [];
@@ -376,7 +416,7 @@ export class MiniPlayer {
       this.jumpTo(Number(range.value));
       this.soon();
     });
-    // Scrolled by the listener (large size): left where they put it for a while.
+    // Scrolled by the listener: left where they put it for a while.
     for (const type of ['wheel', 'touchmove', 'keydown'] as const) this.el.lyrics.addEventListener(type, () => { this.userScrollAt = Date.now(); }, { passive: true });
     w.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.close(); return; }
@@ -423,19 +463,15 @@ export class MiniPlayer {
 
     const size: MiniSize = sizeFor(w.innerWidth, w.innerHeight);
     if (this.el.root.dataset.size !== size) { this.el.root.dataset.size = size; this.current = -2; }
-    const type = letterSizes(size, w.innerWidth, w.innerHeight);
+    const wide = size === 'compact' && w.innerWidth >= Math.max(560, w.innerHeight * 2);
+    if (this.el.root.dataset.shape !== (wide ? 'wide' : 'tall')) { this.el.root.dataset.shape = wide ? 'wide' : 'tall'; this.current = -2; }
+    // A short window: the lines, not the song's name, get its height (the name is in Spotify's bar).
+    const short = size === 'compact' && !wide && w.innerHeight < SHORT;
+    const type = letterSizes(size, w.innerWidth, w.innerHeight, wide);
     const typeKey = `${type.cur}/${type.line}/${type.under}/${size}/${w.innerWidth}x${w.innerHeight}`;
     if (this.typeKey !== typeKey) {
       this.typeKey = typeKey;
       for (const [k, v] of Object.entries(type)) this.el.root.style.setProperty(`--${k}`, `${v}px`);
-      // Large: room above the first line and below the last, so either can sit a third of the
-      // way down, from the area's own height (a share of its width overflowed a wide window).
-      const box = this.el.lyrics;
-      box.style.padding = '';
-      if (size === 'large') {
-        const h = box.clientHeight;
-        box.style.padding = `${Math.round(h * 0.35)}px 0 ${Math.round(h * 0.5)}px`;
-      } else box.scrollTop = 0;
       this.current = -2;
     }
     const palette = bar.isTrack ? this.src.palette() : null;
@@ -448,7 +484,7 @@ export class MiniPlayer {
     if ((this.el.art as HTMLImageElement).getAttribute('src') !== bar.cover) (this.el.art as HTMLImageElement).setAttribute('src', bar.cover);
     this.el.where.hidden = !elsewhere;
     // Nothing playing, or not a song (an ad, an episode): the message takes the whole window.
-    this.el.root.dataset.head = bar.empty || !bar.isTrack ? 'none' : 'song';
+    this.el.root.dataset.head = bar.empty || !bar.isTrack || short ? 'none' : 'song';
     // Nothing chosen: no time to show (the row keeps its place, so nothing jumps when a song starts).
     this.el.root.toggleAttribute('data-empty', bar.empty);
 
@@ -457,6 +493,7 @@ export class MiniPlayer {
     const notice = bar.isTrack && !lyrics ? this.src.notice() : null;
     this.drawLyrics(lyrics);
     this.drawMessage(bar, lyrics, notice);
+    this.room();
     if (lyrics?.starts) this.place(lyrics, posMs, playing && clock.ms != null, clock.ms != null);
 
     // Controls: Spotify's own, as they stand.
@@ -605,13 +642,9 @@ export class MiniPlayer {
       this.current = j;
       this.here = here;
       this.lit = -1;
-      // Before the first line: the first two are the ones to come.
-      const focus = Math.max(j, 0);
       this.lineEls.forEach((el, i) => {
         el.classList.toggle('cur', i === j);
         el.classList.toggle('past', i < j);
-        // The lines that may show in compact: fit() keeps as many as the window has room for.
-        el.classList.toggle('near', j < 0 ? i <= NEAR_AFTER : i >= focus - NEAR_BEFORE && i <= focus + NEAR_AFTER);
       });
       if (this.lineEls[before]) fill(this.lineEls[before], lyrics.lines[before], false);
       const el = this.lineEls[j];
@@ -630,53 +663,66 @@ export class MiniPlayer {
   }
 
   /**
-   * Compact: the lines either side of the one being sung show while they fit whole; in a short
-   * window the one before goes first, then the one after. Never half a line cut off.
+   * Strip: one line at a time; a line too long for the window's height gets smaller letters,
+   * down to a size still easy to read. The other sizes scroll, so every line keeps its size.
    */
   private fit() {
     const box = this.el.lyrics;
-    const size = this.el.root.dataset.size;
-    if (size === 'large' || box.classList.contains('plain')) return;
-    for (const el of this.lineEls) {
-      el.classList.remove('cut');
-      if (el.style.fontSize) el.style.fontSize = '';
-    }
-    const focus = Math.max(this.current, 0);
-    const gap = parseFloat(getComputedStyle(box).rowGap) || 0;
-    const fits = () => {
-      const shown = this.lineEls.filter((el) => el.offsetHeight > 0);
-      return shown.reduce((sum, el) => sum + el.offsetHeight, 0) + gap * Math.max(0, shown.length - 1) <= box.clientHeight + 1;
-    };
-    if (size === 'compact') {
-      // Farthest first; of two as far, the line already sung goes before the one to come.
-      const order: number[] = [];
-      for (let d = NEAR_AFTER; d >= 1; d--) {
-        if (this.current < 0) { order.push(d); continue; }
-        if (d <= NEAR_BEFORE) order.push(focus - d);
-        order.push(focus + d);
-      }
-      if (this.current >= 0) order.sort((a, b) => Math.abs(b - focus) - Math.abs(a - focus) || a - b);
-      for (const i of order) {
-        if (fits()) break;
-        this.lineEls[i]?.classList.add('cut');
-      }
-    }
-    // Still too long for the window (a long line in the strip, a small window): the line being
-    // sung gets smaller letters, down to a size still easy to read, before anything is cut.
+    for (const el of this.lineEls) if (el.style.fontSize) el.style.fontSize = '';
     const cur = this.lineEls[this.current];
-    if (!cur) return;
+    if (this.el.root.dataset.size !== 'strip' || box.classList.contains('plain') || !cur) return;
     const start = parseFloat(getComputedStyle(cur).fontSize) || 18;
-    for (let px = start - 1; px >= 14 && !fits(); px--) cur.style.fontSize = `${px}px`;
+    for (let px = start - 1; px >= 14 && cur.offsetHeight > box.clientHeight + 1; px--) cur.style.fontSize = `${px}px`;
+  }
+
+  /**
+   * Room above the first line and below the last, from the lines' area's own height, so the
+   * first can stand where the sung line stands and the last can rise to it.
+   */
+  private room() {
+    const box = this.el.lyrics;
+    if (box.hidden || box.classList.contains('plain') || this.el.root.dataset.size === 'strip') return;
+    const h = box.clientHeight;
+    const pt = `${Math.round(h * SUNG_AT)}px`;
+    const pb = `${Math.round(h * (1 - SUNG_AT))}px`;
+    if (box.style.getPropertyValue('--pt') === pt && box.style.getPropertyValue('--pb') === pb) return;
+    box.style.setProperty('--pt', pt);
+    box.style.setProperty('--pb', pb);
+    // Everything moved: the sung line is put back in its place at once.
+    this.current = -2;
   }
 
   private follow(el: HTMLElement | undefined, jump = false) {
-    if (!el || this.el.root.dataset.size !== 'large' || Date.now() - this.userScrollAt < 5000) return;
+    if (!el || this.el.root.dataset.size === 'strip' || Date.now() - this.userScrollAt < 5000) return;
     const box = this.el.lyrics;
-    // Both measured from the window's top: the line goes a third of the way down the lines.
-    const top = el.offsetTop - box.offsetTop - box.clientHeight * 0.35;
+    // Both measured from the window's top: the line's top goes where the sung line stands.
+    const top = el.offsetTop - box.offsetTop - box.clientHeight * SUNG_AT;
     const reduce = this.w?.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // A line change glides there; a size change (everything moved) jumps.
-    box.scrollTo({ top, behavior: reduce || jump ? 'auto' : 'smooth' });
+    this.glide(Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)), reduce || jump ? 0 : GLIDE_MS);
+  }
+
+  /**
+   * Scrolls the lines to `top` over `ms`, on Spotify's curve (its lyrics view takes about 0.3 s
+   * from line to line, whatever the distance; the browser's own smooth scroll is quicker over a
+   * short way). The listener's own scroll stops it.
+   */
+  private glide(top: number, ms: number) {
+    const w = this.w;
+    const box = this.el.lyrics;
+    if (!w) return;
+    w.cancelAnimationFrame(this.glideFrame);
+    const from = box.scrollTop;
+    if (!ms || Math.abs(top - from) < 1) { box.scrollTop = top; return; }
+    const t0 = w.performance.now();
+    const started = this.userScrollAt;
+    const step = () => {
+      if (this.userScrollAt !== started) return;
+      const t = Math.min(1, (w.performance.now() - t0) / ms);
+      box.scrollTop = from + (top - from) * ease(t);
+      if (t < 1) this.glideFrame = w.requestAnimationFrame(step);
+    };
+    this.glideFrame = w.requestAnimationFrame(step);
   }
 
   private sweepFrame(lyrics: MiniLyrics) {

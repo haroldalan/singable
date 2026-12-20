@@ -82,10 +82,14 @@ describe('mini player: its size is the window’s', () => {
     const bigCompact = letterSizes('compact', 600, 400);
     expect(bigCompact.cur).toBeGreaterThan(compact.cur);
     expect(letterSizes('compact', 200, 210).cur).toBe(18);
-    expect(letterSizes('large', 2000, 2000).cur).toBe(44);
+    expect(letterSizes('large', 2000, 2000).cur).toBe(40);
+    // Wide and short: the lines have the whole height, so bigger letters than a tall window's.
+    expect(letterSizes('compact', 720, 280, true).line).toBeGreaterThan(letterSizes('compact', 720, 280).line);
     expect(letterSizes('strip', 380, 150).cur).toBeGreaterThanOrEqual(16);
     for (const sz of [compact, bigCompact, letterSizes('large', 520, 600), letterSizes('strip', 300, 120)]) {
-      expect(sz.line).toBeLessThan(sz.cur);
+      // Every line the same size, as in Spotify's lyrics view (the sung one is told by its colour).
+      expect(sz.line).toBe(sz.cur);
+      expect(sz.under).toBeLessThan(sz.line);
       expect(sz.under).toBeGreaterThanOrEqual(12);
       expect(sz.line).toBeGreaterThanOrEqual(14);
     }

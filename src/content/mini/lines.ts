@@ -81,19 +81,22 @@ export function sizeFor(width: number, height: number): MiniSize {
 }
 
 /**
- * The letter sizes for a window (px): the line being sung, the others, and the lines beneath.
- * They grow with the window, so a bigger window shows the lines bigger, not more empty space;
- * the same for every line of a song (a long line may still be made smaller to fit: window.ts).
+ * The letter sizes for a window (px): the lines (every one the same size, as in Spotify's
+ * lyrics view: the sung one is marked by its colour), a message's title, and the lines beneath.
+ * They grow with the window, so a bigger window shows the lines bigger, not more empty space
+ * (a long line in the strip may still be made smaller to fit: window.ts).
  */
-export function letterSizes(size: MiniSize, width: number, height: number): { cur: number; line: number; under: number } {
+export function letterSizes(size: MiniSize, width: number, height: number, wide = false): { cur: number; line: number; under: number } {
   const clamp = (lo: number, x: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, x)));
-  const cur = size === 'strip'
+  const line = size === 'strip'
     ? clamp(16, height * 0.13, 26)
     : size === 'large'
-      ? clamp(26, Math.min(width * 0.06, height * 0.05), 44)
-      : clamp(18, Math.min(width * 0.058, height * 0.085), 34);
-  const line = size === 'large' ? Math.round(cur * 0.8) : Math.max(14, Math.round(cur * 0.7));
-  return { cur, line, under: Math.max(12, Math.round(cur * (size === 'large' ? 0.55 : 0.62))) };
+      ? clamp(24, Math.min(width * 0.055, height * 0.05), 40)
+      // Wide: the lines have the whole height, and about 60% of the width.
+      : wide
+        ? clamp(18, Math.min(width * 0.6 * 0.05, height * 0.085), 30)
+        : clamp(18, Math.min(width * 0.068, height * 0.06), 30);
+  return { cur: line, line, under: Math.max(12, Math.round(line * 0.62)) };
 }
 
 /** m:ss, as Spotify writes a time. */
