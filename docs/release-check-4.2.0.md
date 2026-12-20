@@ -163,3 +163,16 @@ line clicks (the same follow as a seek).
   install starts the storage afresh), three times while the owner was testing. `install()` now
   reads them first, puts them back, and keeps a copy in .live/kept-settings.json; Spotify's page
   is tried four times at start on a poor connection.
+
+### F, fifth round: Spotify's Queue and Connect panels (2026-12-21, Chrome)
+
+- With the Queue or Connect panel in the Now Playing card's place, Spotify loads no lyrics: the
+  window was blank, with no word, from the second song on (0 lyrics requests across Next presses;
+  the first song had lines Spotify had loaded ahead while the card showed). Sidebar hidden
+  altogether: Spotify still loads them (1 request a song), as noted before.
+- Fixed: the window asks the page for the song's lyrics, and the page asks Spotify as it last did.
+  Queue open: Next, one request (200), 49 lines. Queue open since the page loaded: the address
+  built from Spotify's details request, 200, 66 lines for the song playing (the first ask came
+  before the page had anything to go by; the second, 4 s later, did it). Connect open: Next, the
+  new song's 68 lines. Spotify's lyrics view, opened after, shows the same song's lines (65 with
+  words and 3 empty, the window 66).

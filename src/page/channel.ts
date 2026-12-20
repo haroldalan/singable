@@ -30,7 +30,9 @@ export type Up =
 export type Down =
   | { tag: typeof TAG; dir: 'down'; kind: 'ready'; data: PageConfig }
   | { tag: typeof TAG; dir: 'down'; kind: 'config'; data: PageConfig }
-  | { tag: typeof TAG; dir: 'down'; kind: 'reply'; id: number; data: unknown };
+  | { tag: typeof TAG; dir: 'down'; kind: 'reply'; id: number; data: unknown }
+  /** Load a song's lyrics as Spotify last asked for some (the mini player, when Spotify hasn't). */
+  | { tag: typeof TAG; dir: 'down'; kind: 'load-lyrics'; data: { id: string } };
 
 /** What the page script needs to know from the extension. */
 export interface PageConfig {

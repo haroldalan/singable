@@ -360,3 +360,53 @@ describe('page hook: the song clock', () => {
     expect(times).not.toContain(1100);
   });
 });
+
+describe('page hook: lyrics Spotify has not loaded (the mini player asks)', () => {
+  const OTHER_ID = '4cOdK2wGLETKBW3PvgPWqT';
+  const SIGNED = { authorization: 'Bearer t', 'client-token': 'c', 'app-platform': 'WebPlayer', 'spotify-app-version': '1', accept: 'application/json', 'x-other': 'x' };
+  const lyricsPage = () => {
+    const native = fixture('color-lyrics-romanized-hindi.json');
+    return fakePage({ routes: { 'metadata/4': () => json(fixture('metadata-hindi.json')), 'color-lyrics': () => json(native) } });
+  };
+  const lyricsAsks = (page: ReturnType<typeof fakePage>) => page.requests.filter((r) => r.url.includes('color-lyrics'));
+
+  it("asks as Spotify last did, for the song named, and reports what comes as Spotify's own", async () => {
+    const page = lyricsPage();
+    await page.fetch(HINDI_META);
+    await page.fetch(lyricsUrl(HINDI_ID), { headers: SIGNED });
+    page.loadLyrics(OTHER_ID);
+    // The hook waits a little (metaWaitMs) for the song's details, which never come here.
+    await new Promise((r) => setTimeout(r, 300));
+    const asked = lyricsAsks(page);
+    expect(asked).toHaveLength(2);
+    expect(asked[1].url).toBe(lyricsUrl(OTHER_ID));
+    expect(asked[1].headers).toEqual(SIGNED);
+    expect(page.events.filter((e) => e.type === 'lyrics').map((e) => e.data.id)).toContain(OTHER_ID);
+  });
+
+  it("before any, builds the address on the server Spotify asks for song details, with that request's sign-in alone", async () => {
+    const page = lyricsPage();
+    await page.fetch(HINDI_META, { headers: SIGNED });
+    page.loadLyrics(OTHER_ID);
+    await tick();
+    const asked = lyricsAsks(page);
+    expect(asked.map((r) => r.url)).toEqual([`https://spclient.wg.spotify.com/color-lyrics/v2/track/${OTHER_ID}?format=json&vocalRemoval=false&market=from_token`]);
+    expect(asked[0].headers).toEqual({ authorization: 'Bearer t', 'client-token': 'c', 'app-platform': 'WebPlayer', 'spotify-app-version': '1', accept: 'application/json' });
+  });
+
+  it('asks once a song, never for one Spotify asked for itself, and never with nothing to go by', async () => {
+    const none = lyricsPage();
+    none.loadLyrics(OTHER_ID);
+    await tick();
+    expect(lyricsAsks(none)).toHaveLength(0);
+
+    const page = lyricsPage();
+    await page.fetch(lyricsUrl(HINDI_ID), { headers: SIGNED });
+    page.loadLyrics(HINDI_ID);
+    page.loadLyrics(OTHER_ID);
+    page.loadLyrics(OTHER_ID);
+    page.loadLyrics('not a track id');
+    await tick();
+    expect(lyricsAsks(page).map((r) => r.url)).toEqual([lyricsUrl(HINDI_ID), lyricsUrl(OTHER_ID)]);
+  });
+});

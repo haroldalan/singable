@@ -41,6 +41,11 @@ export class Bridge {
     window.removeEventListener('message', this.onMessage);
   }
 
+  /** Asks the page to load a song's lyrics (PageConfig's sibling, Down 'load-lyrics'). */
+  loadLyrics(id: string) {
+    this.send({ tag: TAG, dir: 'down', kind: 'load-lyrics', data: { id } });
+  }
+
   setConfig(config: PageConfig) {
     this.config = config;
     this.send({ tag: TAG, dir: 'down', kind: 'config', data: config });

@@ -858,8 +858,26 @@ export async function startContent(): Promise<void> {
 
   // ── The mini player: a floating window of the song's lines and Spotify's controls ──
   let miniMemo: { sig: unknown[]; value: MiniLyrics | null } = { sig: [], value: null };
+  // A song with lyrics that Spotify hasn't loaded (its Queue or Connect panel in its Now Playing
+  // card's place): asked for a moment after the song starts (hook.ts, loadLyrics), and again
+  // twice, 4 s apart, in case the page had no request of Spotify's to go by yet. The page asks
+  // Spotify once a song.
+  let songSeen = { id: '', at: 0 };
+  const askedLyrics = new Map<string, { n: number; at: number }>();
+  const askLyrics = (meta: TrackMeta) => {
+    const now = Date.now();
+    if (songSeen.id !== meta.id) songSeen = { id: meta.id, at: now };
+    if (!meta.hasLyrics || now - songSeen.at < 1500 || spotifyOnly.has(meta.id)) return;
+    if (kinds.has(meta.id) || foundHere.has(meta.id) || missing.has(meta.id) || noLyrics.has(meta.id)) return;
+    const asked = askedLyrics.get(meta.id);
+    if (asked && (asked.n >= 3 || now - asked.at < 4000)) return;
+    askedLyrics.set(meta.id, { n: (asked?.n ?? 0) + 1, at: now });
+    if (askedLyrics.size > 300) askedLyrics.delete(askedLyrics.keys().next().value!);
+    bridge.loadLyrics(meta.id);
+  };
   const miniLyrics = (): MiniLyrics | null => {
     const meta = currentMeta();
+    if (meta) askLyrics(meta);
     const k = meta ? kinds.get(meta.id) ?? foundHere.get(meta.id) : undefined;
     const song = meta ? songOf.get(meta.id) : undefined;
     const sig = [meta?.id, k, song, storeVersion, settings];

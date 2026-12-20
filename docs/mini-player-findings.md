@@ -150,8 +150,14 @@ it only likes (unliking stays in Spotify). Code in `src/content/mini/`.
   modes, two lines and all three lines carry over. Word by word fills the line letter by letter
   at the words' pace, every part at once.
 - Like uses Spotify's own icons (plus, then a green tick), as its player bar does.
-- Spotify loads the current and next song's lyrics with its sidebar and lyrics view closed, so the
-  window always has them.
+- Spotify loads the current and next song's lyrics with its sidebar and lyrics view closed (its
+  Now Playing card stays in the page, out of sight). Not so with its Queue or Connect panel open
+  in the card's place (found 2026-12-21): it loads none, and the window was blank, with no word,
+  from the second song on. The page hook now asks for them as Spotify last did (its own request,
+  sign-in and all, in its own page, with the song changed), once a song, when the window is
+  open and the song has none 1.5 s in; before Spotify has asked for any lyrics since the page
+  loaded, the address is built on the server it asks for song details, with that request's
+  sign-in. The answer goes the usual way, so it is romanized and translated as ever.
 
 Found on the way: Spotify's Canvas (the looping video behind the Now Playing view) is a media
 element the page hook took for the song, and the song's clock jumped back to 0 every 7 seconds

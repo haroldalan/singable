@@ -235,6 +235,8 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
       // (Spotify just opened, nothing played yet) from a page this script isn't in.
       if (msg.kind === 'ready') win.postMessage({ tag: TAG, dir: 'up', kind: 'event', type: 'alive', data: null } satisfies Up, win.location.origin);
       if (msg.kind === 'ready') sendClock();
+    } else if (msg.kind === 'load-lyrics') {
+      loadLyrics(msg.data?.id);
     } else if (msg.kind === 'reply') {
       replies.get(msg.id)?.(msg.data);
       replies.delete(msg.id);
@@ -387,12 +389,54 @@ export function installHook(win: Window & typeof globalThis = window, timing: Ho
   }
 
   const realFetch = win.fetch;
+  /**
+   * Spotify's last request for lyrics, to ask for another song's the same way. Spotify loads a
+   * song's lyrics only for its lyrics view or its Now Playing card; with its Queue or Connect
+   * panel in that card's place it loads none (seen 2026-12-21), and the mini player has nothing
+   * to show. Its request (its own sign-in, in its own page) is made again for that song, once,
+   * and the answer goes the usual way (onColorLyrics). Nothing is kept beyond this page.
+   */
+  let lyricsAsk: { url: string; headers: [string, string][] } | null = null;
+  // Before any (the Queue open since the page loaded): the address built on the server Spotify
+  // asks for a song's details, with that request's sign-in.
+  let detailsAsk: { origin: string; headers: [string, string][] } | null = null;
+  const lyricsAsked = new Set<string>();
+  const headersOf = (input: unknown, init: RequestInit | undefined) => {
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    if (init?.headers) new Headers(init.headers).forEach((v, k) => headers.set(k, v));
+    return headers;
+  };
+  const SIGN_IN = /^(authorization|client-token|app-platform|spotify-app-version)$/i;
+  const remember = (kind: 'lyrics' | 'metadata', url: string, input: unknown, init: RequestInit | undefined) => {
+    const headers = headersOf(input, init);
+    if (kind === 'lyrics') lyricsAsk = { url, headers: [...headers] };
+    else if (headers.has('authorization')) detailsAsk = { origin: new URL(url).origin, headers: [...headers].filter(([k]) => SIGN_IN.test(k)) };
+  };
+  function loadLyrics(id: unknown) {
+    if (typeof id !== 'string' || !/^[0-9A-Za-z]{22}$/.test(id) || lyricsAsked.has(id)) return;
+    let url: string;
+    let headers: [string, string][];
+    if (lyricsAsk) {
+      url = lyricsAsk.url.replace(/(\/color-lyrics\/v2\/track\/)[0-9A-Za-z]{22}/, `$1${id}`);
+      headers = lyricsAsk.headers;
+      if (!url.includes(id)) return;
+    } else if (detailsAsk) {
+      url = `${detailsAsk.origin}/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`;
+      headers = [...detailsAsk.headers, ['accept', 'application/json']];
+    } else return;
+    lyricsAsked.add(id);
+    note(`lyrics asked for ${id}${lyricsAsk ? '' : ' (built)'}`);
+    void win.fetch(url, { headers, credentials: 'include' }).catch(() => {});
+  }
   win.fetch = async function (this: unknown, ...args: Parameters<typeof fetch>) {
-    const res = await realFetch.apply(this, args);
     const input = args[0];
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+    const asked = classify(url);
+    if (asked?.kind === 'lyrics') lyricsAsked.add(asked.id);
+    if (asked?.kind === 'lyrics' || asked?.kind === 'metadata') try { remember(asked.kind, url, input, args[1]); } catch { /* not ours to break */ }
+    const res = await realFetch.apply(this, args);
     try {
-      const req = classify(url);
+      const req = asked;
       if (req?.kind === 'metadata') return (await onMetadata(res)) ?? res;
       if (req?.kind === 'lyrics') return (await onColorLyrics(res, req.id)) ?? res;
       if (req?.kind === 'graphql') onGraphql(res);

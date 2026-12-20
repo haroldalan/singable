@@ -26,6 +26,8 @@ export function fakePage(o: FakePageOptions) {
   const listeners: ((e: { source: unknown; data: unknown }) => void)[] = [];
   const events: { type: string; data: any }[] = [];
   const calls: { type: string; data: any }[] = [];
+  /** Every request that reached Spotify's servers (past the hook), with its headers. */
+  const requests: { url: string; headers: Record<string, string> }[] = [];
   const config: PageConfig = { spotifyOnly: [], ...o.config };
   let contentListening = !o.contentLate;
   let playing = o.playing;
@@ -39,8 +41,9 @@ export function fakePage(o: FakePageOptions) {
     postMessage: (data: unknown) => {
       queueMicrotask(() => { for (const fn of [...listeners]) fn({ source: win, data }); });
     },
-    fetch: async (input: RequestInfo | URL) => {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+      requests.push({ url, headers: Object.fromEntries(new Headers(init?.headers)) });
       for (const [key, route] of Object.entries(o.routes)) if (url.includes(key)) return route(url);
       return new Response('not routed', { status: 599 });
     },
@@ -67,6 +70,11 @@ export function fakePage(o: FakePageOptions) {
     win,
     events,
     calls,
+    requests,
+    /** The content script asks the page to load a song's lyrics (the mini player). */
+    loadLyrics(id: string) {
+      send({ tag: TAG, dir: 'down', kind: 'load-lyrics', data: { id } });
+    },
     /** Spotify's fetch, as wrapped by the hook. */
     fetch: (url: string, init?: RequestInit) => win.fetch(url, init) as Promise<Response>,
     /** The content script starts late: it now listens and announces itself. */
