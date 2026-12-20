@@ -9,7 +9,7 @@ import { modeForKey } from '../keys';
 import type { Palette } from '../../shared/palette';
 import { t } from '../../shared/i18n';
 import type { Notice } from '../pill';
-import { clockText, letterSizes, lineAt, litLength, sizeFor, sungShare, type MiniLine, type MiniSize } from './lines';
+import { betweenSongs, clockText, letterSizes, lineAt, litLength, sizeFor, songSeen, sungShare, type MiniLine, type MiniSize } from './lines';
 import { press, readBar, seek, type BarState } from './player';
 
 /** The song's lines for the mini player. `key` changes whenever any of them does. */
@@ -294,10 +294,10 @@ export class MiniPlayer {
   private skip = false;
   /** Where the listener just moved the song to, and when. */
   private jump: { ms: number; at: number } | null = null;
-  /** The place last drawn, and when: to tell a song ending from a move to its start. */
-  private drawn = { key: '', ms: 0, at: 0, dur: 0 };
-  /** A song just ended: its lines stay as they were until the next one's come (or a moment passes). */
-  private ended: { key: string; until: number } | null = null;
+  /** What was last seen of the song whose lines are shown (see betweenSongs). */
+  private seen = songSeen();
+  /** The lines shown are the last song's: left as they were (see stale()). */
+  private held = false;
   private frame = 0;
   private tick: number | undefined;
   private listeners = new Set<(open: boolean) => void>();
@@ -449,23 +449,6 @@ export class MiniPlayer {
     this.update();
   }
 
-  /**
-   * Whether a song has just ended: its place went from its last seconds back to the start, which
-   * Spotify does a moment before it names the next song. Its lines are left as they were until the
-   * next one's lines replace them, so the window jumps once, to the new song's top, as Spotify's
-   * lyrics view does. The same song again (on repeat) goes back to its top after 2 s.
-   */
-  private ending(key: string, ms: number, durationMs: number | null, now: number): boolean {
-    const was = this.drawn;
-    // The length as it was: Spotify's bar may show the next song's a moment before its name.
-    this.drawn = { key, ms, at: now, dur: durationMs ?? 0 };
-    if (this.ended && (this.ended.key !== key || now > this.ended.until)) this.ended = null;
-    // Not a move of the listener's own (a seek or a click on a line from here).
-    if (!this.ended && !this.jump && was.key === key && now - was.at < 1500 && was.dur
-      && was.ms > was.dur - 3000 && ms < 3000) this.ended = { key, until: now + 2000 };
-    return !!this.ended;
-  }
-
   /** Moves the song (Spotify's bar), and shows the new place now. */
   private jumpTo(ms: number) {
     if (seek(ms)) this.jump = { ms, at: Date.now() };
@@ -531,7 +514,8 @@ export class MiniPlayer {
     const notice = bar.isTrack && !lyrics ? this.src.notice() : null;
     this.drawLyrics(lyrics);
     this.drawMessage(bar, lyrics, notice);
-    if (lyrics?.starts && !this.ending(lyrics.key, posMs, bar.durationMs, now)) this.place(lyrics, posMs, playing && clock.ms != null, clock.ms != null);
+    this.held = !!lyrics?.starts && betweenSongs(this.seen, lyrics.key, posMs, bar.durationMs, now, !!this.jump);
+    if (lyrics?.starts && !this.held) this.place(lyrics, posMs, playing && clock.ms != null, clock.ms != null);
 
     // Controls: Spotify's own, as they stand.
     const range = this.el.seek as HTMLInputElement;
@@ -577,7 +561,7 @@ export class MiniPlayer {
     // The sweep runs every frame while the song plays here and the line has word times: one loop,
     // so the last one is cancelled in the window that runs it (the page's own ids are other ones).
     w.cancelAnimationFrame(this.frame);
-    if (playing && clock.ms != null && !this.ended && lyrics?.words?.[this.current]?.length) this.frame = w.requestAnimationFrame(() => this.sweepFrame(lyrics));
+    if (playing && clock.ms != null && !this.held && lyrics?.words?.[this.current]?.length) this.frame = w.requestAnimationFrame(() => this.sweepFrame(lyrics));
   }
 
   private drawLyrics(lyrics: MiniLyrics | null) {

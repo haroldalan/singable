@@ -2,7 +2,7 @@
 // placed by the song's time. Lines here are made up for the tests, never a real song's.
 import { describe, expect, it } from 'vitest';
 import { decoration } from '../../src/content/decorate';
-import { clockText, letterSizes, lineAt, litLength, partsOf, sizeFor, sungShare } from '../../src/content/mini/lines';
+import { clockText, letterSizes, betweenSongs, lineAt, litLength, partsOf, sizeFor, songSeen, sungShare } from '../../src/content/mini/lines';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/shared/types';
 
 const ORIGINAL = '오늘 밤 같이 노래해';
@@ -112,5 +112,45 @@ describe('mini player: its size is the window’s', () => {
     // A podcast an hour or more long: hours, as Spotify writes them.
     expect(clockText(7_572_000)).toBe('2:06:12');
     expect(clockText(3_600_000)).toBe('1:00:00');
+  });
+});
+
+describe('mini player: between songs', () => {
+  // Each step: the lines' song, the song's place, the bar's length, the time, a move from the window.
+  const run = (steps: [string, number, number | null, number, boolean?][]) => {
+    const seen = songSeen();
+    return steps.map(([key, pos, dur, now, own]) => betweenSongs(seen, key, pos, dur, now, !!own));
+  };
+
+  it("keeps the last song's lines while the bar already shows the next song's length", () => {
+    // Song A (3:00) plays; Next: the bar turns to 2:53 and 0:00 before the name; then B's lines come.
+    expect(run([['A', 13000, 180000, 0], ['A', 13250, 180000, 250], ['A', 0, 173000, 500], ['A', 0, 173000, 3000],
+      ['A', 300, 173000, 6000], ['B', 400, 173000, 6100]])).toEqual([false, false, true, true, true, false]);
+  });
+
+  it("keeps them when the song ends and its clock goes back to the start before the bar changes", () => {
+    expect(run([['A', 178500, 180000, 0], ['A', 179500, 180000, 250], ['A', 0, 180000, 500], ['A', 0, 173000, 750],
+      ['A', 0, 173000, 1500], ['B', 200, 173000, 1700]])).toEqual([false, false, true, true, true, false]);
+  });
+
+  it('never waits on the same song from its start (Previous, a seek back)', () => {
+    expect(run([['A', 90000, 180000, 0], ['A', 0, 180000, 250], ['A', 100, 180000, 500]])).toEqual([false, false, false]);
+  });
+
+  it('on repeat, the same song goes back to its top after 2 s', () => {
+    expect(run([['A', 179500, 180000, 0], ['A', 0, 180000, 250], ['A', 1500, 180000, 1750], ['A', 2300, 180000, 2550]]))
+      .toEqual([false, true, true, false]);
+  });
+
+  it("doesn't wait on a move of the listener's own from the window, from the end to the start", () => {
+    expect(run([['A', 179000, 180000, 0], ['A', 0, 180000, 250, true]])).toEqual([false, false]);
+  });
+
+  it("takes a new length later in a song as the song's own (Spotify correcting it)", () => {
+    expect(run([['A', 60000, 180000, 0], ['A', 60250, 181000, 250], ['A', 60500, 181000, 500]])).toEqual([false, false, false]);
+  });
+
+  it('does not wait when the bar has no length, or on the first song seen', () => {
+    expect(run([['A', 0, null, 0], ['A', 100, 180000, 250], ['A', 200, null, 500]])).toEqual([false, false, false]);
   });
 });

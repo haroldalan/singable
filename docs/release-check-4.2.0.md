@@ -141,3 +141,25 @@ line clicks (the same follow as a seek).
   Away": the sung line in the middle, nothing clipped, at 682x212, 380x300, 300x220, 520x600 and
   996x318. The strip always dropped the third line: it now shows it wherever it fits (560x200,
   560x160 with the next line beneath too, 400x160, 400x130, 560x100); 300x100 keeps two at 14 px.
+
+### F, fourth round: between songs, recorded frame by frame (2026-12-21, Chrome, 682x212)
+
+- Next from the window, five times: Spotify's bar shows the next song's length and 0:00 0.6 s
+  after the press, but its name only 0.7 s to 6 s later (the long waits on a poor connection).
+  The window used to jump the old song's lines to their top in between, then to the new song's.
+  Now the old lines stay where they were (line 20, line 7 in the recordings) until the new
+  song's come, then one jump to its top.
+- A song ending by itself (from 2:57 of 3:02): the old lines stay on the last line until the next
+  song's come, then one jump. The earlier fix (F7) is kept: the song's clock goes back to 0:00 a
+  moment before the bar changes at all.
+- Previous mid-song (0:16): the same song from its start, no wait; the lines glide to the top.
+- Both rules are one function now (`betweenSongs` in lines.ts), with tests: a new length later
+  than 15 s into a song is the song's own, corrected; on repeat the same song goes to its top
+  after 2 s; a seek from the window is never taken for a song change.
+- Seen on the way, not ours: Spotify's player stuck at 0:00 or 0:35 with the Pause button on,
+  Next doing nothing, and a seek that undid itself, all while the connection lost 25 to 67% of
+  its packets (Cloudflare WARP and Tailscale running). The window followed the bar throughout.
+- Harness: the test browser's settings were lost on every extension reload and every start (an
+  install starts the storage afresh), three times while the owner was testing. `install()` now
+  reads them first, puts them back, and keeps a copy in .live/kept-settings.json; Spotify's page
+  is tried four times at start on a poor connection.

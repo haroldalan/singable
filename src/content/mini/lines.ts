@@ -109,3 +109,34 @@ export function clockText(ms: number): string {
   if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** What the window last saw of the song whose lines it shows (see betweenSongs). */
+export interface SongSeen { key: string; ms: number; at: number; dur: number; length: number; endedUntil: number }
+export const songSeen = (): SongSeen => ({ key: '', ms: 0, at: 0, dur: 0, length: 0, endedUntil: 0 });
+
+/**
+ * Whether the lines shown belong to a song that has just ended, or been skipped (updates `seen`).
+ * Meanwhile they stay as they were, so the window jumps once, to the new song's top, when the new
+ * lines come, as Spotify's lyrics view does. Spotify gives the change away before the new song's
+ * name, which the lines follow, in two ways (seen 2026-12-21):
+ * - its bar shows the next song's length, and 0:00, 0.15 to 1.2 s before the name (over 4 s on a
+ *   poor connection). The same song from its start (repeat, Previous, a seek) keeps its length,
+ *   and a new length later than 15 s into a song is the song's own, corrected;
+ * - at a song's end the song's clock goes back to the start before the bar changes at all. A move
+ *   of the listener's own from here (`ownMove`) is not that; the same song again (on repeat) goes
+ *   back to its top after 2 s.
+ */
+export function betweenSongs(seen: SongSeen, key: string, posMs: number, durationMs: number | null, now: number, ownMove: boolean): boolean {
+  const dur = durationMs ?? 0;
+  if (key !== seen.key) { Object.assign(seen, { key, ms: posMs, at: now, dur, length: dur, endedUntil: 0 }); return false; }
+  let next = false;
+  if (!seen.length) seen.length = dur;
+  else if (dur && dur !== seen.length) {
+    if (posMs > 15000) seen.length = dur;
+    else next = true;
+  }
+  if (seen.endedUntil && now > seen.endedUntil) seen.endedUntil = 0;
+  if (!seen.endedUntil && !ownMove && now - seen.at < 1500 && seen.dur && seen.ms > seen.dur - 3000 && posMs < 3000) seen.endedUntil = now + 2000;
+  Object.assign(seen, { ms: posMs, at: now, dur });
+  return next || seen.endedUntil > 0;
+}

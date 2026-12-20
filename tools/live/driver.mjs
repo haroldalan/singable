@@ -84,11 +84,25 @@ const browser = FIREFOX
     });
 
 let extId = null;
+// Installing starts the extension's storage afresh, so the settings (the owner's, when they are
+// testing) are read first and put back, and kept on disk for the next start (lost three times
+// before this, 2026-12-21). Chrome only.
+const KEPT = path.join(root, '.live/kept-settings.json');
+const readKept = () => { try { return JSON.parse(fs.readFileSync(KEPT, 'utf8')); } catch { return null; } };
+const some = (o) => !!o && typeof o === 'object' && Object.keys(o).length > 0;
 async function install() {
+  const onDisk = readKept();
+  const known = extId ?? onDisk?.extId;
+  let kept = known ? await inExtensionPage(() => chrome.storage.sync.get(null), undefined, known).catch(() => null) : null;
+  if (!some(kept)) kept = onDisk?.settings ?? null;
   if (extId) await browser.uninstallExtension(extId).catch(() => {});
   // SK_NO_EXT=1: Spotify alone, to tell what is Spotify's behaviour from what is ours.
   if (process.env.SK_NO_EXT === '1') return (extId = null);
   extId = await browser.installExtension(extDir);
+  if (some(kept)) {
+    await inExtensionPage((v) => chrome.storage.sync.set(v), kept).catch((e) => console.log(`settings not put back: ${e.message}`));
+    fs.writeFileSync(KEPT, JSON.stringify({ extId, settings: kept }));
+  }
   return extId;
 }
 // Twice: a first install over the copy a previous run left in the profile was seen, in Chrome and
@@ -130,8 +144,12 @@ async function spotifyPage() {
   if (!page.__watched) { watch(page); page.__watched = true; }
   return page;
 }
-// A tab restored at startup loaded before the extension: reload it.
-await (await spotifyPage()).reload({ waitUntil: 'domcontentloaded' });
+// A tab restored at startup loaded before the extension: reload it. A slow connection has kept
+// Spotify's page from loading in time (2026-12-21): try again rather than give up.
+for (let i = 1; ; i++) {
+  try { await (await spotifyPage()).reload({ waitUntil: 'domcontentloaded', timeout: 45000 }); break; }
+  catch (e) { if (i >= 4) throw e; console.log(`Spotify's page didn't load (${e.message}); trying again`); }
+}
 await muteTabs();
 if (!FIREFOX) {
   // SK_WINDOW=w,h: the test window's size (default 1400,950).
@@ -148,6 +166,18 @@ async function pipPage() {
     if (await p.evaluate(() => matchMedia('(display-mode: picture-in-picture)').matches).catch(() => false)) return p;
   }
   throw new Error('no picture-in-picture window open');
+}
+
+/** Runs `fn(arg)` in a page of the extension's own (its popup's address), then closes it. Chrome only. */
+async function inExtensionPage(fn, arg, id = extId) {
+  if (FIREFOX || !id) return null;
+  const p = await browser.newPage();
+  try {
+    await p.goto(`chrome-extension://${id}/popup.html`, { waitUntil: 'load', timeout: 10000 });
+    return await p.evaluate(fn, arg);
+  } finally {
+    await p.close();
+  }
 }
 
 async function workerTarget() {
@@ -321,6 +351,7 @@ const handlers = {
     return page.url();
   },
   async reload({ ext }) {
+    // install() keeps the settings.
     if (ext) await install();
     const page = await spotifyPage();
     // With the mini player open, a reload's load event has been seen never to come: go to the
