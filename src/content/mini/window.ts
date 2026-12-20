@@ -137,9 +137,8 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
    (padding there would hold the area open past its row in a short window). */
 .lyrics:not(.plain)::before { content: ''; flex: none; height: var(--edge, 0); margin-bottom: calc(var(--line, 18px) * -0.5); }
 .lyrics:not(.plain)::after { content: ''; flex: none; height: var(--edge, 0); margin-top: calc(var(--line, 18px) * -0.5); }
-.mp[data-size="strip"]:not([data-scroll]) .lyrics::before, .mp[data-size="strip"]:not([data-scroll]) .lyrics::after { display: none; }
 /* The lines run soft into the area's edges, not cut through their letters. */
-.mp:not([data-size="strip"]) .lyrics:not(.plain), .mp[data-scroll] .lyrics:not(.plain) { --edge: min(18px, 12%);
+.mp .lyrics:not(.plain) { --edge: min(18px, 12%);
   -webkit-mask-image: linear-gradient(transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); }
 /* The lines to come: the song's colour a little toward the ground, so the sung line (white, its
@@ -248,25 +247,13 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .art { width: clamp(40px, 55vh, 88px); height: clamp(40px, 55vh, 88px); border-radius: 6px; }
 /* The window's height, not the lines' (unsynced lyrics scroll in it; a synced line stays centred). */
 .mp[data-size="strip"] .lyrics { align-self: stretch; }
-.mp[data-size="strip"]:not([data-scroll]) .lyrics:not(.plain) { justify-content: center; overflow: hidden; }
-/* Scrolled by the listener (stripScroll()): every line, scrolled as in the other sizes, until 5 s
-   after the last scroll; then the lines glide back to the sung one and the strip is one line again. */
-/* One line at a time: the next one rises into its place, as the lines glide up in the other sizes. */
-.mp[data-size="strip"]:not([data-scroll]) .lyrics:not(.plain) .line.cur { animation: sk-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
-@keyframes sk-rise { from { transform: translateY(70%); } to { transform: none; } }
 .mp[data-size="strip"] .meta, .mp[data-size="strip"] .where, .mp[data-size="strip"] .progress span,
 .mp[data-size="strip"] .like, .mp[data-size="strip"] .prev, .mp[data-size="strip"] .spacer { display: none; }
 .mp[data-size="strip"] .controls { gap: 4px; }
 
-/* The sung line's second line beneath only where the strip has the height for it (fit()). */
-.mp[data-size="strip"]:not([data-scroll]) .line.cur:not(.whole) .u + .u { display: none; }
-.mp[data-size="strip"]:not([data-scroll]) .lyrics:not(.plain) .line:not(.cur):not(.next) { display: none; }
-/* The next line beneath the sung one when the strip has the height for both (fit()), its main
-   line only, in the colour of the lines to come; it rises in as the sung line does (a keyframes
-   name of its own, so the sung line's rise starts again when it takes its place). */
-.mp[data-size="strip"]:not([data-scroll]) .lyrics:not(.plain) .line.next .u { display: none; }
-.mp[data-size="strip"]:not([data-scroll]) .lyrics:not(.plain) .line.next { animation: sk-rise-next 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
-@keyframes sk-rise-next { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+/* The lines as in the other sizes, the sung one in the middle; a sung line too tall for the
+   strip keeps its last part only where the height allows (fit()). */
+.mp[data-size="strip"] .line.cur:not(.whole) .u + .u { display: none; }
 .mp[data-size="strip"] .msg-text { display: none; }
 /* An ad's or episode's second line says what it is ("Advertisement • 1 of 2"): kept. */
 .mp[data-size="strip"][data-head="none"]:not([data-empty]) .msg-text { display: block; font-size: 12px; }
@@ -275,7 +262,7 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp[data-size="strip"] .seek { height: 3px; }
 .mp[data-size="strip"] .seek::-webkit-slider-runnable-track { height: 3px; border-radius: 0; }
 .mp[data-size="strip"] .seek::-moz-range-track { height: 3px; border-radius: 0; }
-@media (prefers-reduced-motion: reduce) { .mp, .line { transition: none; } .mp .line.cur, .mp .line.next { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mp, .line { transition: none; } }
 `;
 
 /** Our own windows: the page's handler for Spotify's mini player leaves them alone. */
@@ -304,9 +291,6 @@ export class MiniPlayer {
   private barPos: { ms: number | null; movedAt: number } = { ms: null, movedAt: 0 };
   private dragging = false;
   private userScrollAt = 0;
-  /** Strip: where the sung line sat in the strip (px from the lines' top), kept for the glide back. */
-  private stripTop = 0;
-  private leaving = false;
   /** Podcast: 15 seconds back and forward in place of previous and next. */
   private skip = false;
   /** Where the listener just moved the song to, and when. */
@@ -449,8 +433,6 @@ export class MiniPlayer {
     });
     // Scrolled by the listener: left where they put it for a while.
     for (const type of ['wheel', 'touchmove', 'keydown'] as const) this.el.lyrics.addEventListener(type, () => { this.userScrollAt = Date.now(); }, { passive: true });
-    this.el.lyrics.addEventListener('wheel', (e) => this.stripScroll(e), { passive: false });
-    this.el.lyrics.addEventListener('touchstart', (e) => this.stripScroll(e), { passive: true });
     w.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.close(); return; }
       const tgt = e.target as HTMLElement | null;
@@ -694,12 +676,12 @@ export class MiniPlayer {
       // On another device Spotify's place moves a second at a time, late: the line lights whole.
       if (el) fill(el, lyrics.lines[j], here && !!lyrics.words?.[j]?.length);
       this.sweepParts = el ? [...el.querySelectorAll<HTMLElement>('[data-part]')].map((p) => ({ el: p, text: p.dataset.part! })) : [];
+      // Fitted first: in a strip the sung line's height may change, and it's centred by its height.
+      this.fit();
       this.follow(el ?? this.lineEls[0], before === -2);
       // Last: the store may answer at once with a redraw of the window (a translation pulled back).
       this.src.sung(j >= 0 ? j : null);
     }
-    if (this.el.root.hasAttribute('data-scroll') && !this.leaving
-      && (this.el.root.dataset.size !== 'strip' || Date.now() - this.userScrollAt > 5000)) this.leaveScroll();
     this.fit();
     if (!sweeping && here) {
       // Paused: the current line stays as far as it got.
@@ -709,75 +691,21 @@ export class MiniPlayer {
   }
 
   /**
-   * Strip: one line at a time; a line too long for the window's height gets smaller letters,
-   * down to a size still easy to read. The other sizes scroll, so every line keeps its size.
+   * Strip: a sung line too tall for the window's height loses its last part, then gets smaller
+   * letters, down to a size still easy to read; the other sizes have the height for every line.
    */
   private fit() {
     const box = this.el.lyrics;
     for (const el of this.lineEls) if (el.style.fontSize) el.style.fontSize = '';
     const cur = this.lineEls[this.current];
     for (const el of this.lineEls) if (el !== cur) el.classList.remove('whole');
-    if (this.el.root.dataset.size === 'strip' && !box.classList.contains('plain') && !this.el.root.hasAttribute('data-scroll') && cur) {
-      // Every line beneath it first, as chosen, where they fit; then the next line, where it fits too.
+    if (this.el.root.dataset.size === 'strip' && !box.classList.contains('plain') && cur) {
+      // Every part of it, as chosen, where they fit.
       cur.classList.add('whole');
       if (cur.offsetHeight > box.clientHeight + 1) cur.classList.remove('whole');
       const start = parseFloat(getComputedStyle(cur).fontSize) || 18;
       for (let px = start - 1; px >= 14 && cur.offsetHeight > box.clientHeight + 1; px--) cur.style.fontSize = `${px}px`;
     }
-    this.showNext(cur, box);
-  }
-
-  /**
-   * Strip: the next line beneath the sung one, when both fit at their own size (before the first
-   * line, the first one, what's coming).
-   */
-  private showNext(cur: HTMLElement | undefined, box: HTMLElement) {
-    const strip = this.el.root.dataset.size === 'strip' && !box.classList.contains('plain') && !this.el.root.hasAttribute('data-scroll');
-    const next = strip && this.current >= -1 && !cur?.style.fontSize ? this.lineEls[this.current + 1] : undefined;
-    for (const el of this.lineEls) if (el !== next) el.classList.remove('next');
-    if (!next) return;
-    // Added where it isn't yet (left alone where it is, so its rise isn't started again); taken
-    // off at once if the two don't fit, before anything is drawn.
-    next.classList.add('next');
-    const gap = cur ? parseFloat(getComputedStyle(box).rowGap) || 0 : 0;
-    if ((cur?.offsetHeight ?? 0) + gap + next.offsetHeight > box.clientHeight + 1) next.classList.remove('next');
-  }
-
-  /**
-   * Strip, scrolled: every line comes into it and scrolls as in the other sizes (the browser's own
-   * scroll), the sung line staying where it was, so nothing jumps; the first wheel move is applied
-   * here, the rest scroll by themselves.
-   */
-  private stripScroll(e: WheelEvent | TouchEvent) {
-    const box = this.el.lyrics, root = this.el.root;
-    if (root.dataset.size !== 'strip' || box.classList.contains('plain') || root.hasAttribute('data-scroll') || !this.lineEls.length) return;
-    // By its type: the window is a page of its own, its events not the opener's WheelEvent.
-    const wheel = e.type === 'wheel' ? e as WheelEvent : null;
-    if (wheel && !wheel.deltaY) return;
-    const cur = this.lineEls[this.current] ?? this.lineEls[0];
-    this.stripTop = cur.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    root.setAttribute('data-scroll', '');
-    this.fit();
-    box.scrollTop = cur.offsetTop - box.offsetTop - this.stripTop;
-    if (wheel) {
-      wheel.preventDefault();
-      box.scrollTop += wheel.deltaMode === 1 ? wheel.deltaY * 40 : wheel.deltaY;
-    }
-  }
-
-  /** Strip: the lines glide back to the sung one, where it sits in the strip, and it's one line again. */
-  private leaveScroll() {
-    const box = this.el.lyrics, root = this.el.root;
-    const cur = this.lineEls[this.current];
-    const done = () => { root.removeAttribute('data-scroll'); box.scrollTop = 0; this.fit(); };
-    if (root.dataset.size !== 'strip' || !cur || this.w?.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
-    this.leaving = true;
-    box.scrollTo({ top: cur.offsetTop - box.offsetTop - this.stripTop, behavior: 'smooth' });
-    setTimeout(() => {
-      this.leaving = false;
-      // Scrolled again meanwhile: left as it is.
-      if (Date.now() - this.userScrollAt > 5000 || root.dataset.size !== 'strip') done();
-    }, 450);
   }
 
   /**
@@ -786,7 +714,7 @@ export class MiniPlayer {
    * scroll stops it, and leaves the lines where they put them for a while.
    */
   private follow(el: HTMLElement | undefined, jump = false) {
-    if (!el || this.el.root.dataset.size === 'strip' || Date.now() - this.userScrollAt < 5000) return;
+    if (!el || Date.now() - this.userScrollAt < 5000) return;
     const box = this.el.lyrics;
     // Both measured from the window's top: the line's middle goes to the area's middle.
     const mid = el.offsetTop - box.offsetTop + el.offsetHeight / 2 - box.clientHeight / 2;

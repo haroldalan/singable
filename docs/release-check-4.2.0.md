@@ -225,16 +225,20 @@ at the sizes the screen allows, in Chrome and Firefox.
   It now shows no cover there; the line has 130-270 px, whole at 240x120, 300x180 and 380x160.
 - Every size: nothing outside the window, the play button round, the title whole or with "…".
 
-### F, ninth round: scrolling in a strip (2026-12-21)
+### F, ninth round: the strip, the same lines as every size (2026-12-21)
 
-- The owner couldn't scroll the lines in a strip (330x99): it shows only the sung line (and the next
-  where there is height), so the wheel had nothing to move. A first fix stepped one line at a time
-  with the wheel; the owner found it nothing like the scroll in the other sizes, and it was taken
-  out. Now a scroll in a strip brings every line into it, the sung line staying where it was, and
-  the browser's own scroll moves them, momentum and all, as in the other sizes, with the same soft
-  edges; 5 s after the last scroll the lines glide back to the sung line and the strip is one line
-  again; a click on a line takes the song there.
+- The owner couldn't scroll the lines in a strip (330x99), and then asked why its sung line sat at
+  the top, not in the middle as in the other sizes. Both came from the strip's own one-line view:
+  the sung line alone, or with the next beneath it (the pair centred, so the sung line above the
+  middle), every other line hidden. Two fixes on top of it (wheel steps, then a scroll mode that
+  brought the lines in while scrolling) were not the scroll of the other sizes, and are out.
+- Now the strip has the lines of every other size: the sung line in the middle, the ones before and
+  after it fading into the soft edges, the same glide from line to line, the browser's own scroll,
+  and back to the sung line once 5 s have passed since the last scroll. It keeps only its row
+  layout and the fit of a sung line too tall for it (its last part, then smaller letters).
+- Checked live at 330x99: the sung line at 49% three times running, the lines before and after it
+  showing; a 60 px wheel move scrolled 60 px, -200 px scrolled back 200; after 5 s the next line
+  change brought the sung line back to 49%. A sung line with two more (made-up) parts kept all three
+  at 76-96 px in the 96 px strip.
 - Found on the way: the window is a page of its own, so its events are not the opener's
-  WheelEvent (instanceof false); checked by type instead. Without that the first wheel move was lost.
-- Checked live at 330x99: a 60 px move moved the line 60 px, eight 15 px moves another 120, the
-  glide back put the sung line at its place in the strip, then one line again.
+  WheelEvent (instanceof false); anything checking an event's class must check its type.
