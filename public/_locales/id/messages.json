@@ -394,6 +394,10 @@
     "message": "Berikutnya",
     "description": "Mini player button: next song."
   },
+  "miniSync": {
+    "message": "Sinkronkan",
+    "description": "Mini player button, shown after scrolling away from the line being sung: back to it (Spotify's own word on its lyrics view)."
+  },
   "miniUnsynced": {
     "message": "Lirik ini tidak disinkronkan dengan lagu.",
     "description": "Mini player: above lyrics that have no timing, so no line lights as it is sung."

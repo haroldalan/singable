@@ -56,6 +56,8 @@ const ICONS = {
   next: ['M16.8 4H19v16h-2.2zM4.8 4.6v14.8a.7.7 0 0 0 1.1.6l9.5-7.4a.7.7 0 0 0 0-1.2L5.9 4a.7.7 0 0 0-1.1.6z'],
   like: ['M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM1 12a11 11 0 1 1 22 0 11 11 0 0 1-22 0z', 'M12.75 7v4.25H17v1.5h-4.25V17h-1.5v-4.25H7v-1.5h4.25V7z'],
   liked: ['M1 12a11 11 0 1 1 22 0 11 11 0 0 1-22 0zm16.5-3.6-1.1-1-6.1 6.3-2.8-2.9-1.1 1.1 3.9 3.9z'],
+  // Spotify's own, on its lyrics view's Sync button.
+  sync: ['M12 0a1 1 0 0 1 1 1v22a1 1 0 1 1-2 0V1a1 1 0 0 1 1-1m5 4a1 1 0 0 1 1 1v14a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1M1 9v6a1 1 0 1 0 2 0V9a1 1 0 1 0-2 0m20 6V9a1 1 0 1 1 2 0v6a1 1 0 1 1-2 0M8 5a1 1 0 0 0-2 0v14a1 1 0 1 0 2 0z'],
   elsewhere: ['M6 2.75C6 1.78 6.78 1 7.75 1h8.5C17.22 1 18 1.78 18 2.75v18.5c0 .97-.78 1.75-1.75 1.75h-8.5C6.78 23 6 22.22 6 21.25zm1.75-.25a.25.25 0 0 0-.25.25v18.5c0 .14.11.25.25.25h8.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-7.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -206,6 +208,16 @@ html, body { margin: 0; height: 100%; background: var(--ground, #121212); overfl
 .mp .ctl.like[aria-pressed="true"] { color: #1ed760; cursor: default; }
 .mp .ctl:disabled, .mp .ctl[aria-disabled="true"]:not([aria-pressed="true"]) { opacity: 0.35; cursor: default; transform: none; }
 .mp .spacer { flex: 0 1 36px; min-width: 0; }
+/* Sync: Spotify's (a white pill, the sound-wave icon before the word, at the foot of the lines,
+   in the middle), at the window's button size: 32 px, 48 as Spotify's in a large window. */
+.mp .sync { grid-area: lyrics; align-self: end; justify-self: center; z-index: 1; margin-bottom: 10px; gap: 6px;
+  height: 32px; padding: 0 16px 0 12px; border-radius: 9999px; background: #fff; color: #000; font-size: 14px; font-weight: 700; }
+.mp .sync[hidden] { display: none; }
+.mp .sync svg { width: 16px; height: 16px; flex: none; }
+.mp .sync:hover { transform: scale(1.04); }
+.mp[data-size="large"] .sync { height: 48px; padding: 0 32px 0 24px; gap: 8px; font-size: 16px; margin-bottom: 16px; }
+.mp[data-size="large"] .sync svg { width: 24px; height: 24px; }
+.mp[data-size="strip"] .sync { height: 28px; font-size: 13px; margin-bottom: 8px; }
 
 /* Wide (a band along the screen's edge, or any window half as wide again as tall): on the left, as Spotify's Now Playing panel,
    the cover as big as the height leaves it, the song's name under it, then the controls; the lines
@@ -272,7 +284,7 @@ export const isOurWindow = (w: Window) => opening || ours.has(w);
 
 export class MiniPlayer {
   private w: Window | null = null;
-  private el!: Record<'root' | 'art' | 'title' | 'sub' | 'where' | 'lyrics' | 'msg' | 'pos' | 'dur' | 'seek' | 'play' | 'prev' | 'next' | 'like', HTMLElement>;
+  private el!: Record<'root' | 'art' | 'title' | 'sub' | 'where' | 'lyrics' | 'msg' | 'sync' | 'pos' | 'dur' | 'seek' | 'play' | 'prev' | 'next' | 'like', HTMLElement>;
   private lyricsKey = '';
   private noticeKey = '';
   private lineEls: HTMLElement[] = [];
@@ -397,17 +409,20 @@ export class MiniPlayer {
     msg.hidden = true;
     const like = btn('like', 'like');
     like.setAttribute('aria-pressed', 'false');
+    const sync = h(doc, 'button', 'sync', icon(doc, 'sync'), h(doc, 'span', '', t('miniSync')));
+    (sync as HTMLButtonElement).type = 'button';
+    sync.hidden = true;
     const spacer = h(doc, 'span', 'spacer');
     spacer.setAttribute('aria-hidden', 'true');
     this.el = {
-      root: h(doc, 'div', 'mp'), art, title: h(doc, 'div', 'title'), sub: h(doc, 'div', 'sub'), where, lyrics: h(doc, 'div', 'lyrics'), msg,
+      root: h(doc, 'div', 'mp'), art, title: h(doc, 'div', 'title'), sub: h(doc, 'div', 'sub'), where, lyrics: h(doc, 'div', 'lyrics'), msg, sync,
       pos: h(doc, 'span', 'pos', '0:00'), dur: h(doc, 'span', 'dur', '0:00'), seek: seekBar, play: btn('play', 'play'), prev: btn('prev', 'prev'), next: btn('next', 'next'), like,
     };
     const e = this.el;
     e.root.dataset.size = 'compact';
     e.root.append(
       h(doc, 'div', 'head', art, h(doc, 'div', 'meta', e.title, e.sub)),
-      where, e.lyrics, msg,
+      where, e.lyrics, msg, sync,
       h(doc, 'div', 'progress', e.pos, seekBar, e.dur),
       h(doc, 'div', 'controls', like, e.prev, e.play, e.next, spacer),
     );
@@ -433,6 +448,13 @@ export class MiniPlayer {
     });
     // Scrolled by the listener: left where they put it for a while.
     for (const type of ['wheel', 'touchmove', 'keydown'] as const) this.el.lyrics.addEventListener(type, () => { this.userScrollAt = Date.now(); }, { passive: true });
+    // Scrolled away from the sung line: Sync takes the lines back to it at once, gliding, as
+    // Spotify's lyrics view does (they go back by themselves 5 s after the last scroll too).
+    this.el.sync.addEventListener('click', () => {
+      this.userScrollAt = 0;
+      this.el.sync.hidden = true;
+      this.follow(this.lineEls[this.current] ?? this.lineEls[0], false, true);
+    });
     w.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.close(); return; }
       const tgt = e.target as HTMLElement | null;
@@ -683,6 +705,11 @@ export class MiniPlayer {
       this.src.sung(j >= 0 ? j : null);
     }
     this.fit();
+    if (this.userScrollAt && Date.now() - this.userScrollAt >= 5000) {
+      this.userScrollAt = 0;
+      this.follow(this.lineEls[this.current] ?? this.lineEls[0], false, true);
+    }
+    this.showSync();
     if (!sweeping && here) {
       // Paused: the current line stays as far as it got.
       const words = lyrics.words?.[j];
@@ -708,12 +735,24 @@ export class MiniPlayer {
     }
   }
 
+  /** Sync, while the listener has scrolled the sung line out of the lines' area. */
+  private showSync() {
+    const cur = this.lineEls[this.current];
+    let away = false;
+    if (cur && this.userScrollAt) {
+      const b = this.el.lyrics.getBoundingClientRect(), q = cur.getBoundingClientRect();
+      const mid = (q.top + q.bottom) / 2;
+      away = mid < b.top || mid > b.bottom;
+    }
+    if (this.el.sync.hidden === away) this.el.sync.hidden = !away;
+  }
+
   /**
    * As Spotify's lyrics view: the sung line to the middle of the lines' area (never above the
    * first line), on the browser's own smooth scroll, which Spotify's uses too. A listener's own
    * scroll stops it, and leaves the lines where they put them for a while.
    */
-  private follow(el: HTMLElement | undefined, jump = false) {
+  private follow(el: HTMLElement | undefined, jump = false, glide = false) {
     if (!el || Date.now() - this.userScrollAt < 5000) return;
     const box = this.el.lyrics;
     // Both measured from the window's top: the line's middle goes to the area's middle.
@@ -724,7 +763,8 @@ export class MiniPlayer {
     // A line change glides there; a size change (everything moved) jumps, and so does a move of
     // more than the area's height (a seek, a song starting again): a long glide is only a blur.
     const far = Math.abs(to - box.scrollTop) > box.clientHeight;
-    box.scrollTo({ top: to, behavior: reduce || jump || far ? 'instant' : 'smooth' });
+    // Glide: back from the listener's own scroll (Sync, or 5 s on), however far, as Spotify's Sync does.
+    box.scrollTo({ top: to, behavior: reduce || (!glide && (jump || far)) ? 'instant' : 'smooth' });
   }
 
   private sweepFrame(lyrics: MiniLyrics) {

@@ -394,6 +394,10 @@
     "message": "Siguiente",
     "description": "Mini player button: next song."
   },
+  "miniSync": {
+    "message": "Sincronizar",
+    "description": "Mini player button, shown after scrolling away from the line being sung: back to it (Spotify's own word on its lyrics view)."
+  },
   "miniUnsynced": {
     "message": "Esta letra no está sincronizada con la canción.",
     "description": "Mini player: above lyrics that have no timing, so no line lights as it is sung."

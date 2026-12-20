@@ -242,3 +242,17 @@ at the sizes the screen allows, in Chrome and Firefox.
   at 76-96 px in the 96 px strip.
 - Found on the way: the window is a page of its own, so its events are not the opener's
   WheelEvent (instanceof false); anything checking an event's class must check its type.
+
+### F, tenth round: Sync (2026-12-21)
+
+- The owner asked how to get back after scrolling far from the sung line. There was no way but to
+  wait: the lines went back 5 s after the last scroll, and only at the next line change (a long
+  gap between lines kept them away). Spotify's lyrics view has a Sync button for it (read from its
+  page: a white pill, its sound-wave icon before the word, centred 16 px above the foot of the
+  lines, 48 px tall); the window now has it, at its own button size (32 px; 28 in a strip; 48 in
+  a large window), shown while the sung line is out of the lines' area after the listener's scroll.
+  Sync glides back however far, as Spotify's does. The lines also go back 5 s after the last
+  scroll now without waiting for a line change.
+- Checked live at 330x99, 380x300, 755x227 and 520x600: Sync shown once scrolled away, hidden
+  while the sung line is in view; pressed, the lines glided back (the sung line at the middle in
+  0.8 s) and Sync went; left alone, back in about 5 s between lines.

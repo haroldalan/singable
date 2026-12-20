@@ -334,7 +334,7 @@ page pads a quarter of the screen above, a third of a small window); the sung li
 the middle; the glide is `scrollTo({ behavior: 'smooth' })`, so each browser moves as Spotify's
 view does there (Chrome about 150 to 200 ms a line, Firefox about 600). Kept from before: lines
 lit on the audio clock (Spotify's are up to half a second late), following again 5 s after the
-listener's own scroll (no Sync button in a small window), and a jump for a move longer than the
+listener's own scroll, and a jump for a move longer than the
 area.
 
 ### How Spotify's lyrics view ends (measured 2026-12-21, Chrome, Super Shy, Now Playing view)
@@ -363,3 +363,7 @@ Spotify's do; the lines stay put through a song's end until the next song's arri
 as Spotify's). Spotify's bar shows the next song's length a frame before its place goes to 0:00,
 so a song's end is judged by the length shown before. Also: O / R / T in the window; the wide
 layout's cover fills its left column (as the Now Playing panel); the strip shows the next line.
+
+Later (2026-12-21): the window has Spotify's Sync button too, at its own size, shown while the
+listener has scrolled the sung line out of view; the 5 s return stays, now without waiting for the
+next line.
