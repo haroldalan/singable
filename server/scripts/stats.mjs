@@ -108,6 +108,17 @@ async function analyticsEngine() {
   console.log('\nNew songs per pair of languages, 7 days (failed tries: unusable answers and AI errors):');
   console.table(Object.values(p).sort((a, b) => b.queued - a.queued).slice(0, 30));
 
+  const failures = await sql(acct, tok, `SELECT blob7 AS why, blob2 AS what, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'request' AND blob3 = 'lyrics' AND (blob7 != '' OR blob2 = 'upstream-failed') AND ${since(7)} GROUP BY why, what`);
+  if (failures.length) {
+    const f = {};
+    for (const r of failures) {
+      const t = (f[r.why] ??= { why: r.why || '(not recorded)', failed: 0, 'answered all the same': 0 });
+      t[r.what === 'upstream-failed' ? 'failed' : 'answered all the same'] += n(r.n);
+    }
+    console.log('\nNetEase requests that failed, 7 days, and why (each is asked once more when it fails quickly):');
+    console.table(Object.values(f).sort((a, b) => b.failed - a.failed));
+  }
+
   const speed = await sql(acct, tok, `SELECT blob2 AS what, SUM(_sample_interval) AS n, SUM(_sample_interval * double2) / SUM(_sample_interval) AS ms FROM ${DATASET} WHERE blob1 = 'request' AND ${since(1)} GROUP BY what ORDER BY n DESC`);
   console.log('\nHow requests were answered, last 24 hours, and how fast on average:');
   console.table(speed.map((r) => ({ what: r.what, n: n(r.n), 'avg ms': n(r.ms) })));

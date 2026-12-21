@@ -17,7 +17,7 @@ import { LIMITS, cacheKey, keyOf, parseRequest, utcDay, visitorAddress, visitorI
 import { readTranslation } from './d1';
 import { configFrom, type Env } from './env';
 import { serves } from './languages';
-import { UpstreamFailed, askKey, cloudflareLyricsEdge, neteaseCandidates, parseAsk, type Candidate, type LyricsAsk, type LyricsEdge } from './lyrics';
+import { UpstreamFailed, askKey, cloudflareLyricsEdge, neteaseCandidates, parseAsk, type Candidate, type LyricsAsk, type LyricsEdge, type OnFailure } from './lyrics';
 import { analytics, type Outcome, type Point, type Recorder } from './stats';
 
 /**
@@ -117,7 +117,7 @@ export interface Overrides {
   /** The data centre's cache of NetEase answers; null: none. */
   lyricsEdge?: LyricsEdge | null;
   /** Asks NetEase (lyrics.ts neteaseCandidates); tests pass their own. */
-  netease?: (ask: LyricsAsk) => Promise<Candidate[]>;
+  netease?: (ask: LyricsAsk, onFailure: OnFailure) => Promise<Candidate[]>;
 }
 
 /** Runs work after the answer is sent, when the platform allows it. */
@@ -203,7 +203,7 @@ async function lyrics(request: Request, url: URL, env: Env, o: Overrides, header
   }
   let candidates: Candidate[];
   try {
-    candidates = await (o.netease ?? ((a) => neteaseCandidates(a)))(ask);
+    candidates = await (o.netease ?? ((a, failed) => neteaseCandidates(a, fetch, failed)))(ask, (why) => { note.why = why; });
   } catch (e) {
     note.what = 'upstream-failed';
     if (!(e instanceof UpstreamFailed)) console.error(`lyrics: ${String((e as Error)?.message || e)}`);

@@ -31,6 +31,7 @@ extension (a song no other source has synced lyrics for)
 Worker (src/lyrics.ts) the data centre's cache, else NetEase: songs within 3 s, no instrumentals,
                        the singer's own first, lyrics of up to 3 -> 200 {candidates}
                        (kept in the data centre a week, "none" a day; never in D1;
+                        a request that fails within 2 s is asked once more;
                         NetEase unreachable -> 502, nothing kept)
 ```
 
@@ -148,8 +149,9 @@ A dev build of the extension can use it: `WXT_AI_SERVER=http://localhost:8787 np
   centre's cache, the database, the AI, queued, refused, and why), the song's language and
   the one it is read in, its lines and how long it took. Never who asked. So do the backlog's
   events (queued, translated, busy, failed, dropped, gave-up), per pair of languages, with the
-  AI's tokens. The script shows the cache's hit rate per language, new songs per pair, and
-  every outcome by day. It reads Analytics Engine with a read-only API token you make once
+  AI's tokens. The script shows the cache's hit rate per language, new songs per pair, why
+  requests to NetEase failed (`search http 503`, `lyrics timeout`...), and every
+  outcome by day. It reads Analytics Engine with a read-only API token you make once
   (Account Analytics: Read) and keep out of the repo: `export CLOUDFLARE_STATS_TOKEN=...`, or
   a line in `server/.dev.vars.stats` (ignored by git). Without one it shows only D1: the AI's
   tokens per day, the songs cached, and the events D1 held before 2026-11-30.

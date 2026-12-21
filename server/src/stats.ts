@@ -20,6 +20,9 @@
 //   blob5   the language translated into ('en', 'zh-CN'), or '' when the request didn't say
 //   blob6   the model that translated (backlog 'translated'), or the AI resting (provider:
 //           'workers-ai', 'gemini-3'); '' otherwise
+//   blob7   lyrics only: why a NetEase request failed ('search http 503', 'lyrics timeout'), the
+//           last one that did; with blob2 'found' or 'none', the question was answered all the
+//           same (asking again worked, or another song had the lyrics). '' otherwise
 //   double1 lines in the song (translate requests and backlog events)
 //   double2 milliseconds the request took (requests only)
 //   double3 AI input tokens, double4 AI output tokens (backlog 'translated' and failures)
@@ -49,6 +52,7 @@ export interface Point {
   input?: number;
   output?: number;
   model?: string;
+  why?: string;
 }
 
 export type Recorder = (p: Point) => void;
@@ -69,7 +73,7 @@ export function analytics(dataset: AnalyticsEngineDataset | undefined): Recorder
     try {
       dataset.writeDataPoint({
         indexes: [p.kind],
-        blobs: [p.kind, p.what, p.route ?? '', languageOf(p.language), targetOf(p.target), p.model ?? ''],
+        blobs: [p.kind, p.what, p.route ?? '', languageOf(p.language), targetOf(p.target), p.model ?? '', p.why ?? ''],
         doubles: [p.lines ?? 0, p.ms ?? 0, p.input ?? 0, p.output ?? 0],
       });
     } catch (e) {

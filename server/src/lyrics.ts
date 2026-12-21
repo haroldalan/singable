@@ -41,6 +41,13 @@ const SEARCH_LIMIT = 10;
 /** A song's lyrics larger than this are no song's (bytes, roughly). */
 const MAX_LRC = 100_000;
 const TIMEOUT_MS = 8000;
+/**
+ * A request that fails this soon was turned away, not lost: it is asked once more, after a
+ * pause. A slow failure isn't, since the extension stops waiting after 12 s.
+ */
+export const QUICK_MS = 2000;
+export const PAUSE_MS = 400;
+const RETRY_TIMEOUT_MS = 4000;
 
 /** The question, or null when it isn't one: a title, an artist (may be empty), a length in whole seconds. */
 export function parseAsk(url: URL): LyricsAsk | null {
@@ -87,25 +94,58 @@ interface LyricAnswer {
   lrc?: { lyric?: string };
 }
 
-/** A NetEase request failed (unreachable, refused, not JSON): the answer is "try later", not "none". */
-export class UpstreamFailed extends Error {}
+/**
+ * A NetEase request failed (unreachable, refused, not JSON): the answer is "try later", not
+ * "none". `why` is what the counts keep (stats.ts): the step and the cause, never the song.
+ */
+export class UpstreamFailed extends Error {
+  constructor(readonly why: string) {
+    super(`NetEase: ${why}`);
+  }
+}
+
+/** Told of every request that failed, also when asking again then worked. */
+export type OnFailure = (why: string) => void;
 
 const BASE = 'https://music.163.com/api';
 const HEADERS = { 'user-agent': 'Mozilla/5.0', referer: 'https://music.163.com/' };
 
-async function getJson<T>(url: string, fetchImpl: typeof fetch): Promise<T> {
+async function getOnce<T extends { code?: number }>(step: 'search' | 'lyrics', url: string, fetchImpl: typeof fetch, timeoutMs: number): Promise<T> {
+  const timedOut = (e: unknown) => (e as Error)?.name === 'TimeoutError';
   let res: Response;
   try {
-    res = await fetchImpl(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetchImpl(url, { headers: HEADERS, signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
-    throw new UpstreamFailed(`NetEase unreachable: ${String((e as Error)?.message || e)}`);
+    throw new UpstreamFailed(`${step} ${timedOut(e) ? 'timeout' : 'unreachable'}`);
   }
-  if (!res.ok) throw new UpstreamFailed(`NetEase HTTP ${res.status}`);
+  if (!res.ok) throw new UpstreamFailed(`${step} http ${res.status}`);
+  let body: T;
   try {
-    return (await res.json()) as T;
-  } catch {
-    throw new UpstreamFailed('NetEase answered something other than JSON');
+    body = (await res.json()) as T;
+  } catch (e) {
+    throw new UpstreamFailed(`${step} ${timedOut(e) ? 'timeout' : 'not json'}`);
   }
+  if (!body || typeof body !== 'object') throw new UpstreamFailed(`${step} not json`);
+  // NetEase also refuses with HTTP 200 and a code of its own in the answer.
+  if (typeof body.code === 'number' && body.code !== 200) throw new UpstreamFailed(`${step} code ${body.code}`);
+  return body;
+}
+
+/** One NetEase request, asked once more when it fails quickly. */
+async function getJson<T extends { code?: number }>(step: 'search' | 'lyrics', url: string, fetchImpl: typeof fetch, onFailure: OnFailure): Promise<T> {
+  const attempt = (timeoutMs: number) =>
+    getOnce<T>(step, url, fetchImpl, timeoutMs).catch((e: unknown) => {
+      if (e instanceof UpstreamFailed) onFailure(e.why);
+      throw e;
+    });
+  const started = Date.now();
+  try {
+    return await attempt(TIMEOUT_MS);
+  } catch (e) {
+    if (Date.now() - started > QUICK_MS) throw e;
+  }
+  await new Promise((r) => setTimeout(r, PAUSE_MS));
+  return attempt(RETRY_TIMEOUT_MS);
 }
 
 /** Whether LRC text has timed lines with words (not only "[00:00] 纯音乐，请欣赏" or nothing). */
@@ -115,10 +155,9 @@ const hasTimedWords = (lrc: string) => (lrc.match(/^\[\d{1,3}:\d{1,2}(?:[.:]\d{1
  * NetEase's songs for the question, near its length, with their lyrics: none is an answer
  * (NetEase doesn't have it); a failed request throws UpstreamFailed.
  */
-export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch = fetch): Promise<Candidate[]> {
+export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch = fetch, onFailure: OnFailure = () => {}): Promise<Candidate[]> {
   const q = new URLSearchParams({ s: searchQuery(ask.title, ask.artist), type: '1', limit: String(SEARCH_LIMIT) });
-  const found = await getJson<{ code?: number; result?: { songs?: Song[] } }>(`${BASE}/cloudsearch/pc?${q}`, fetchImpl);
-  if (found.code !== undefined && found.code !== 200) throw new UpstreamFailed(`NetEase search code ${found.code}`);
+  const found = await getJson<{ code?: number; result?: { songs?: Song[] } }>('search', `${BASE}/cloudsearch/pc?${q}`, fetchImpl, onFailure);
   const singer = loose(ask.artist);
   const askedInstrumental = isInstrumental(ask.title);
   const near = (found.result?.songs ?? [])
@@ -129,7 +168,15 @@ export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch 
     .sort((a, b) => Number(b.own) - Number(a.own) || a.i - b.i)
     .slice(0, MAX_CANDIDATES)
     .map((x) => x.s);
-  const lyrics = await Promise.all(near.map((s) => getJson<LyricAnswer>(`${BASE}/song/lyric?id=${s.id}&lv=1`, fetchImpl).catch(() => null)));
+  let lost: unknown;
+  const lyrics = await Promise.all(
+    near.map((s) =>
+      getJson<LyricAnswer>('lyrics', `${BASE}/song/lyric?id=${s.id}&lv=1`, fetchImpl, onFailure).catch((e: unknown) => {
+        lost = e;
+        return null;
+      }),
+    ),
+  );
   const out: Candidate[] = [];
   near.forEach((s, i) => {
     const l = lyrics[i];
@@ -139,7 +186,7 @@ export async function neteaseCandidates(ask: LyricsAsk, fetchImpl: typeof fetch 
   });
   // A lyrics request failed and none of the others has the song: NetEase is down, or the one that
   // failed was the song, not "NetEase has none" (that answer is kept a day).
-  if (!out.length && lyrics.some((l) => l === null)) throw new UpstreamFailed('NetEase lyrics unreachable');
+  if (!out.length && lost) throw lost;
   return out;
 }
 

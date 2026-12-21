@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../src/env';
 import { handle } from '../src/http';
-import { MAX_CANDIDATES, isInstrumental, neteaseCandidates, parseAsk, searchQuery, type Candidate, type LyricsEdge } from '../src/lyrics';
+import { MAX_CANDIDATES, QUICK_MS, isInstrumental, neteaseCandidates, parseAsk, searchQuery, type Candidate, type LyricsEdge } from '../src/lyrics';
 import type { Point } from '../src/stats';
 
 const lrc = (n = 6) => ['[00:00.00] 作词 : someone', '[00:01.00] 作曲 : someone', ...Array.from({ length: n }, (_, i) => `[00:${String(10 + i * 3).padStart(2, '0')}.00]line ${i + 1}`)].join('\n');
@@ -104,24 +104,74 @@ describe('NetEase', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('fails, rather than says none, when NetEase cannot be reached', async () => {
-    const down = vi.fn(async () => { throw new TypeError('network'); }) as unknown as typeof fetch;
-    await expect(neteaseCandidates(ask, down)).rejects.toThrow(/unreachable/);
-    const refused = vi.fn(async () => new Response('busy', { status: 503 })) as unknown as typeof fetch;
-    await expect(neteaseCandidates(ask, refused)).rejects.toThrow(/503/);
-    // Every lyrics request failing is NetEase down too, not a song without lyrics.
-    const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204)], { 1: new TypeError('network') });
-    await expect(neteaseCandidates(ask, fetchImpl)).rejects.toThrow(/unreachable/);
+  /** The answer, without waiting for the pause before a request is asked again. */
+  const settled = async <T>(run: () => Promise<T>): Promise<T> => {
+    vi.useFakeTimers();
+    try {
+      const p = run();
+      p.catch(() => {});
+      await vi.runAllTimersAsync();
+      return await p;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  /** A fetch giving these answers in turn, the last one from then on. */
+  const inTurn = (...answers: (() => Response)[]) => {
+    let i = 0;
+    return vi.fn(async () => answers[Math.min(i++, answers.length - 1)]!()) as unknown as typeof fetch;
+  };
+  const throws = (e: Error) => () => { throw e; };
+
+  it('fails, rather than says none, when NetEase cannot be reached, and says why', async () => {
+    const cases: [() => Response, string][] = [
+      [throws(new TypeError('network')), 'search unreachable'],
+      [throws(new DOMException('too slow', 'TimeoutError')), 'search timeout'],
+      [() => new Response('busy', { status: 503 }), 'search http 503'],
+      [() => new Response('<html>'), 'search not json'],
+      [() => Response.json(null), 'search not json'],
+      [() => Response.json({ code: -460 }), 'search code -460'],
+    ];
+    for (const [answer, why] of cases) {
+      const failed: string[] = [];
+      const fetchImpl = inTurn(answer);
+      await expect(settled(() => neteaseCandidates(ask, fetchImpl, (w) => failed.push(w)))).rejects.toMatchObject({ why });
+      // Asked twice, never more.
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(failed).toEqual([why, why]);
+    }
+  });
+
+  it('asks once more after a quick failure, and gives that answer', async () => {
+    const failed: string[] = [];
+    const fetchImpl = inTurn(
+      () => new Response('', { status: 503 }),
+      () => Response.json({ code: 200, result: { songs: [song(1, 'Yume Oyogi', 'JELEE', 204)] } }),
+      () => Response.json({ code: -460 }),
+      () => Response.json({ code: 200, lrc: { lyric: lrc() } }),
+    );
+    expect(await settled(() => neteaseCandidates(ask, fetchImpl, (w) => failed.push(w)))).toHaveLength(1);
+    expect(failed).toEqual(['search http 503', 'lyrics code -460']);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not ask again after a slow failure', async () => {
+    const fetchImpl = vi.fn(() => new Promise<Response>((_, no) => setTimeout(() => no(new DOMException('too slow', 'TimeoutError')), QUICK_MS + 1))) as unknown as typeof fetch;
+    await expect(settled(() => neteaseCandidates(ask, fetchImpl))).rejects.toMatchObject({ why: 'search timeout' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('fails when a lyrics request fails and no other has the song (never kept as none)', async () => {
-    const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204), song(2, 'Yume Oyogi', 'JELEE', 204)], { 1: new TypeError('network'), 2: { nolyric: true } });
-    await expect(neteaseCandidates(ask, fetchImpl)).rejects.toThrow(/unreachable/);
+    // Unreachable, or refused with a code of NetEase's own.
+    for (const [lost, why] of [[new TypeError('network'), 'lyrics unreachable'], [{ code: -460 }, 'lyrics code -460']] as const) {
+      const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204), song(2, 'Yume Oyogi', 'JELEE', 204)], { 1: lost, 2: { nolyric: true } });
+      await expect(settled(() => neteaseCandidates(ask, fetchImpl))).rejects.toMatchObject({ why });
+    }
   });
 
   it('keeps the others when one lyrics request fails', async () => {
     const { fetchImpl } = stub([song(1, 'Yume Oyogi', 'JELEE', 204), song(2, 'Yume Oyogi', 'JELEE', 204)], { 1: new TypeError('network') });
-    expect(await neteaseCandidates(ask, fetchImpl)).toHaveLength(1);
+    expect(await settled(() => neteaseCandidates(ask, fetchImpl))).toHaveLength(1);
   });
 });
 
@@ -151,7 +201,7 @@ describe('GET /v1/lyrics', () => {
     expect(await first.res.json()).toEqual({ candidates: found });
     expect(first.res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
     expect(first.point).toMatchObject({ route: 'lyrics', what: 'found' });
-    expect(netease).toHaveBeenCalledWith({ title: 'Yume Oyogi', artist: 'JELEE', durationS: 204 });
+    expect(netease).toHaveBeenCalledWith({ title: 'Yume Oyogi', artist: 'JELEE', durationS: 204 }, expect.any(Function));
     const again = await run(get(), { lyricsEdge: edge, netease });
     expect(await again.res.json()).toEqual({ candidates: found });
     expect(again.res.headers.get('x-source')).toBe('edge');
@@ -172,10 +222,16 @@ describe('GET /v1/lyrics', () => {
   it('says 502 and keeps nothing when NetEase fails, so the next listener asks again', async () => {
     const { UpstreamFailed } = await import('../src/lyrics');
     const edge = memoryEdge();
-    const { res, point } = await run(get(), { lyricsEdge: edge, netease: async () => { throw new UpstreamFailed('NetEase HTTP 503'); } });
+    const { res, point } = await run(get(), { lyricsEdge: edge, netease: async (_, failed) => { failed('search http 503'); throw new UpstreamFailed('search http 503'); } });
     expect(res.status).toBe(502);
-    expect(point.what).toBe('upstream-failed');
+    expect(point).toMatchObject({ what: 'upstream-failed', why: 'search http 503' });
     expect(edge.store.size).toBe(0);
+  });
+
+  it('counts a failure that asking again made good, with the answer', async () => {
+    const { res, point } = await run(get(), { lyricsEdge: null, netease: async (_, failed) => { failed('search http 503'); return found; } });
+    expect(res.status).toBe(200);
+    expect(point).toMatchObject({ what: 'found', why: 'search http 503' });
   });
 
   it('refuses websites, bad questions and other methods before asking NetEase', async () => {
