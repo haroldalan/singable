@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Settings } from './types';
+import { DEFAULT_SETTINGS, EXTRA_LANGS_MAX, type Settings } from './types';
 import { LANGUAGES } from './languages';
 import { uiLanguage } from './i18n';
 
@@ -59,9 +59,14 @@ export function settingsFrom(stored: unknown): Settings {
     on[mode] = true;
     allLines = on.original && on.romanized && on.translated;
   }
+  const targetLang = typeof s.targetLang === 'string' && s.targetLang ? s.targetLang : d.targetLang;
+  const codes = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => LANGUAGES.some(([c]) => c === x)))] : []);
+  const extraLangs = codes(s.extraLangs).filter((c) => c !== targetLang).slice(0, EXTRA_LANGS_MAX);
   return {
     mode,
-    targetLang: typeof s.targetLang === 'string' && s.targetLang ? s.targetLang : d.targetLang,
+    targetLang,
+    extraLangs,
+    translitLangs: codes(s.translitLangs).filter((c) => c === targetLang || extraLangs.includes(c)),
     twoLines: typeof s.twoLines === 'boolean' ? s.twoLines : d.twoLines,
     allLines,
     showPill: typeof s.showPill === 'boolean' ? s.showPill : d.showPill,

@@ -1,3 +1,4 @@
+// /home/zaya/Downloads/singable/src/content/lineStore.ts
 // The songs whose lyrics we have seen, with their processed versions. Results belong to
 // their song: a lyrics list on screen is matched to the song it shares the most lines with
 // (View), and decorated from that song only, so an identical line in another song (a
@@ -8,6 +9,7 @@ import { hash } from '../shared/hash';
 import { unswap } from '../shared/align';
 import { normalizeLine } from '../shared/fingerprint';
 import { songScript } from '../shared/scripts';
+import { hasTranslit } from '../shared/languages';
 import { englishShare } from '../shared/english';
 
 export { normalizeLine };
@@ -118,6 +120,8 @@ export interface LineInfo {
   romanized?: string | null;
   /** By target language. */
   translated?: Record<string, string | null>;
+  /** Those translations in Latin letters, by language. */
+  translit?: Record<string, string | null>;
 }
 
 type State = 'no' | 'pending' | 'done' | 'failed';
@@ -138,6 +142,9 @@ export interface Song {
   translateState: Record<string, State>;
   /** The AI translation server's translations, by target language: shown over Google's. */
   ai: Record<string, (string | null)[]>;
+  /** Transliterations by language, keyed by the translated line (Google's or the AI's). */
+  translit?: Record<string, Map<string, string | null>>;
+  translitState?: Record<string, 'pending' | 'failed'>;
   aiState: Record<string, State>;
   /** Lines with words the AI gave nothing for, by target language (unknown: taken as some). */
   aiGaps: Record<string, number>;
@@ -450,6 +457,10 @@ export class LineStore {
         info.translated![lang] = tr[i] ?? info.translated![lang] ?? null;
       }
     }
+    for (const [lang, tr] of Object.entries(info.translated!)) {
+      const latin = tr ? song.translit?.[lang]?.get(tr) : null;
+      if (latin) (info.translit ??= {})[lang] = latin;
+    }
     return { song, original: song.lines[i], aliased, info };
   }
 
@@ -556,6 +567,7 @@ export class LineStore {
     else song.aiGaps[target] = gaps;
     song.aiState[target] = 'done';
     this.changed();
+    this.askTranslit(song, false);
   }
 
   /**
@@ -574,6 +586,8 @@ export class LineStore {
    * which runs on every pass over the page and would ask again and again.
    */
   private ask(song: Song, retry = true) {
+    this.askExtras(song, retry);
+    this.askTranslit(song, retry);
     const want = this.wants();
     const romanize = want.romanize && (song.romanizeState === 'no' || (retry && (song.romanizeState === 'failed' || !!song.stopgap)));
     const had = want.translateTo ? song.translateState[want.translateTo] : undefined;
@@ -610,6 +624,7 @@ export class LineStore {
         if ((translateTo && !p.translated) || p.incomplete) this.scheduleRetry(song);
         else this.retries.delete(song.key);
         this.changed();
+        this.askTranslit(song, false);
       },
       (e) => {
         if (romanize) song.romanizeState = song.romanized ? 'done' : 'failed';
@@ -619,6 +634,65 @@ export class LineStore {
         this.changed();
       },
     );
+  }
+
+  /**
+   * The further languages, from Google, one request at a time (a burst gets Google to block).
+   * Only for songs on screen.
+   */
+  private askExtras(song: Song, retry: boolean) {
+    const want = this.wants();
+    if (!want.translateTo || this.stopped || !song.onScreen) return;
+    const extras = this.settings.extraLangs.filter((l) => l !== want.translateTo);
+    if (extras.some((l) => song.translateState[l] === 'pending')) return;
+    const lang = extras.find((l) => song.translateState[l] === undefined || (retry && song.translateState[l] === 'failed'));
+    if (!lang) return;
+    song.translateState[lang] = 'pending';
+    const failed = () => {
+      song.translateState[lang] = 'failed';
+      this.scheduleRetry(song);
+    };
+    this.process({ lines: song.lines, language: song.language, romanize: false, translateTo: lang }).then(
+      (p) => {
+        if (p.translated) song.translated[lang] = p.translated;
+        if (p.translateError) failed();
+        else song.translateState[lang] = 'done';
+        this.changed();
+        this.askTranslit(song, false);
+        this.askExtras(song, false);
+      },
+      () => {
+        failed();
+        this.askExtras(song, false);
+      },
+    );
+  }
+
+  /** Transliterates the translated lines that don't have it yet, by the lyrics' own romanizers. */
+  private askTranslit(song: Song, retry: boolean) {
+    const want = this.wants();
+    if (!want.translateTo || this.stopped || !song.onScreen) return;
+    const chosen = [want.translateTo, ...this.settings.extraLangs];
+    for (const lang of this.settings.translitLangs) {
+      if (!chosen.includes(lang) || !hasTranslit(lang)) continue;
+      const state = (song.translitState ??= {});
+      if (state[lang] === 'pending' || (state[lang] === 'failed' && !retry)) continue;
+      const done = ((song.translit ??= {})[lang] ??= new Map());
+      const all = [...(song.translated[lang] ?? []), ...(song.ai[lang] ?? [])];
+      const missing = [...new Set(all.filter((l): l is string => !!l && !done.has(l)))];
+      if (!missing.length) continue;
+      state[lang] = 'pending';
+      this.process({ lines: missing, language: lang, romanize: true, translateTo: null }).then(
+        (p) => {
+          if (p.romanized) missing.forEach((l, i) => done.set(l, p.romanized![i] ?? null));
+          if (!p.romanized || p.incomplete) state[lang] = 'failed';
+          else delete state[lang];
+          this.changed();
+          if (!state[lang]) this.askTranslit(song, false);
+        },
+        () => { state[lang] = 'failed'; },
+      );
+    }
   }
 
   /**

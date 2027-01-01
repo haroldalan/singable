@@ -1,3 +1,4 @@
+// /home/zaya/Downloads/singable/src/content/litLine.ts
 // Which lyric line is lit, by the song's own clock, while lines are swept word by word.
 //
 // Spotify lights a line by its own reckoning of where the song is, which is off from the audio

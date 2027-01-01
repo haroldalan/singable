@@ -1,8 +1,8 @@
-import { LANGUAGES, intlCode, nativeName, rankByQuery } from '../../src/shared/languages';
+import { LANGUAGES, hasTranslit, intlCode, nativeName, rankByQuery } from '../../src/shared/languages';
 import { call } from '../../src/shared/messages';
 import { loadRecentLanguages, loadSettings, onSettingsChanged, rememberLanguage, resetSettings, saveSettings } from '../../src/shared/settings';
 import { MODE_COMMANDS, needsRomanizing, shortcutsInBrief, yourLanguages } from './lists';
-import type { Mode, Settings } from '../../src/shared/types';
+import { EXTRA_LANGS_MAX, type Mode, type Settings } from '../../src/shared/types';
 import type { PageRequest, PageStatus } from '../../src/content/main';
 import { AI_SERVER } from '../../src/shared/ai';
 import { DEVKIT } from '../../src/devkit/protocol';
@@ -42,6 +42,10 @@ const search = $<HTMLInputElement>('#lang-search');
 const list = $<HTMLUListElement>('#lang-list');
 let current = 'en';
 let active = -1;
+/** The list was opened by "Add language", not to change the main one. */
+let adding = false;
+const addButton = $<HTMLButtonElement>('#lang-add');
+const inPicker = (n: Node) => panel.contains(n) || langButton.contains(n) || addButton.contains(n);
 /** The languages chosen lately, most recent first (settings.ts). */
 let recent: string[] = [];
 void loadRecentLanguages().then((r) => { recent = r; });
@@ -150,11 +154,17 @@ function openLanguages(open: boolean, refocus = true) {
     search.value = '';
     fillLanguages();
     search.focus();
-  } else if (refocus) langButton.focus();
+  } else if (refocus) (adding && !addButton.hidden ? addButton : langButton).focus();
 }
 
 function choose(code: string | undefined) {
   if (!code) return;
+  if (adding) {
+    if (settings && code !== current) void saveSettings({ extraLangs: [...settings.extraLangs, code] });
+    void rememberLanguage(code).then((r) => { recent = r; }, () => {});
+    openLanguages(false);
+    return;
+  }
   const left = current;
   current = code;
   langName.textContent = labelOf(code);
@@ -163,7 +173,8 @@ function choose(code: string | undefined) {
   openLanguages(false);
 }
 
-langButton.addEventListener('click', () => openLanguages(panel.hidden));
+langButton.addEventListener('click', () => { adding = false; openLanguages(panel.hidden); });
+addButton.addEventListener('click', () => { adding = true; openLanguages(panel.hidden); });
 search.addEventListener('input', fillLanguages);
 search.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') setActive(active + 1);
@@ -174,18 +185,49 @@ search.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 // Focus leaving the language picker (Tab, a click elsewhere) closes it.
-for (const el of [panel, langButton]) {
+for (const el of [panel, langButton, addButton]) {
   el.addEventListener('focusout', (e) => {
     const to = (e as FocusEvent).relatedTarget as Node | null;
-    if (!panel.hidden && !(to && (panel.contains(to) || langButton.contains(to)))) openLanguages(false, false);
+    if (!panel.hidden && !(to && inPicker(to))) openLanguages(false, false);
   });
 }
 list.addEventListener('click', (e) => choose((e.target as HTMLElement).closest<HTMLElement>('li[role="option"]')?.dataset.code));
 // A click anywhere else closes the list (and leaves the focus where the click put it).
 document.addEventListener('mousedown', (e) => {
   const t = e.target as Node;
-  if (!panel.hidden && !panel.contains(t) && !langButton.contains(t)) openLanguages(false, false);
+  if (!panel.hidden && !inPicker(t)) openLanguages(false, false);
 });
+
+/** A row per further language (and the main one, when it can be transliterated). */
+function renderExtras(s: Settings) {
+  const rows = [s.targetLang, ...s.extraLangs].filter((c) => c !== s.targetLang || hasTranslit(c)).map((code) => {
+    const row = document.createElement('div');
+    row.className = 'lang-row';
+    const name = document.createElement('span');
+    name.textContent = labelOf(code);
+    row.append(name);
+    const add = (label: string, run: () => Partial<Settings>) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () => { if (settings) void saveSettings(run()); });
+      row.append(b);
+      return b;
+    };
+    if (hasTranslit(code)) {
+      const on = s.translitLangs.includes(code);
+      add(t('translit'), () => ({ translitLangs: on ? s.translitLangs.filter((c) => c !== code) : [...s.translitLangs, code] }))
+        .setAttribute('aria-pressed', String(on));
+    }
+    if (code !== s.targetLang) {
+      const remove = add('×', () => ({ extraLangs: s.extraLangs.filter((c) => c !== code) }));
+      remove.ariaLabel = remove.title = t('removeLanguage', nameOf(code));
+    }
+    return row;
+  });
+  $('#lang-extra').replaceChildren(...rows);
+  addButton.hidden = s.extraLangs.length >= EXTRA_LANGS_MAX;
+}
 
 // ── Switches ──
 const twoLines = $<HTMLInputElement>('#two-lines');
@@ -233,6 +275,7 @@ function render(s: Settings) {
   allLines.checked = s.allLines;
   ai.checked = s.aiTranslations;
   askAiServes(s.targetLang);
+  renderExtras(s);
   aiDescription.textContent = aiUnserved.has(s.targetLang)
     ? t('aiNotInto', nameOf(s.targetLang))
     // Not an error: Google's translations show meanwhile, and the server is asked again on its own.

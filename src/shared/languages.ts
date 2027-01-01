@@ -59,3 +59,12 @@ export function nativeName(code: string): string | null {
     return null;
   }
 }
+
+/** Written in a script other than Latin: its translation can be transliterated. */
+export function hasTranslit(code: string): boolean {
+  try {
+    return new Intl.Locale(intlCode(code)).maximize().script !== 'Latn';
+  } catch {
+    return false;
+  }
+}
