@@ -250,3 +250,12 @@ button.link:focus-visible, .links button:focus-visible, a:focus-visible { border
    are filled in (see reveal in main.ts), so nothing slides or grows into place. */
 html.loading body { visibility: hidden; }
 html.loading *, html.loading *::before, html.loading *::after { transition: none !important; }
+
+/* Further languages: a row each, with transliteration and remove. */
+.lang-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; }
+.lang-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lang-row button { font: inherit; font-size: 12px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.lang-row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.lang-row button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#lang-add { font-size: 12px; }
+#lang-add[hidden] { display: none; }

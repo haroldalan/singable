@@ -433,5 +433,8 @@
   "miniInstrumental": {
     "message": "Instrumental",
     "description": "Mini player: the song is an instrumental, so there are no lines to show"
-  }
+  },
+  "addLanguage": {"message": "Adicionar idioma"},
+  "translit": {"message": "Transliteração"},
+  "removeLanguage": {"message": "Remover {1}"}
 }

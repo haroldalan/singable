@@ -160,6 +160,17 @@ export function decoration(original: string, info: LineInfo | undefined, s: Sett
   const tr = translated && !sameWords(translated, original) ? matchLineEnd(original, translated) : null;
   const big: 'O' | 'R' | 'T' =
     s.mode === 'translated' ? (tr ? 'T' : rom ? 'R' : 'O') : s.mode === 'romanized' && rom ? 'R' : 'O';
+  // Further rows beneath the translation: its transliteration, then the other languages.
+  const rows: string[] = [];
+  if (s.mode === 'translated' || s.allLines) {
+    for (const lang of [s.targetLang, ...s.extraLangs]) {
+      const text = lang === s.targetLang ? tr : info?.translated?.[lang];
+      if (!text || sameWords(text, original)) continue;
+      if (lang !== s.targetLang && !(tr && sameWords(text, tr))) rows.push(matchLineEnd(original, text));
+      const latin = s.translitLangs.includes(lang) ? info?.translit?.[lang] : null;
+      if (latin && !sameWords(latin, original)) rows.push(latin);
+    }
+  }
   // The original is on screen as the main line, or beneath it with two lines (or all three) on.
   // Romanization and translation join it beneath only when all three lines are on.
   const showO = big === 'O' || s.twoLines || s.allLines;
@@ -170,11 +181,17 @@ export function decoration(original: string, info: LineInfo | undefined, s: Sett
   const showT = !!tr && (big === 'T' || (s.allLines && !same));
   const bigText = big === 'R' ? rom! : big === 'T' ? tr! : original;
   // The original counts even when hidden: it is still the line's text, which dir="auto" goes by.
-  const rtl = RTL.test(original) || (showR && RTL.test(rom!)) || (showT && RTL.test(tr!));
+  const rtl = RTL.test(original) || (showR && RTL.test(rom!)) || (showT && RTL.test(tr!)) || rows.some((x) => RTL.test(x));
   const dir = rtl ? (readsRtl(bigText) ? 'rtl' : 'ltr') : null;
   const b = showT ? tr : null;
   if (!aliased) {
-    if (big === 'O' && !showR && !showT) return NONE;
+    if (big === 'O' && !showR && !showT && !rows.length) return NONE;
+    if (rows.length) {
+      // A main translation moves to ::before, so that ::after can hold all the rows beneath.
+      const under = [big !== 'T' ? b : null, ...rows].filter(Boolean).join('\n');
+      if (big === 'T') return { a: tr, b: [showR ? rom : null, under].filter(Boolean).join('\n'), big: 'a', hide: !showO, alias: false, dir };
+      return { a: showR ? rom : null, b: under, big: big === 'O' ? 'c' : 'a', hide: !showO, alias: false, dir };
+    }
     return { a: showR ? rom : null, b, big: big === 'O' ? 'c' : big === 'R' ? 'a' : 'b', hide: !showO, alias: false, dir };
   }
   // Spotify's text on screen is its romanization of the line (a copy put over Spotify's lines).
@@ -186,11 +203,14 @@ export function decoration(original: string, info: LineInfo | undefined, s: Sett
       showO && big !== 'O' ? original : null,
       showR && big !== 'R' ? rom : null,
       showT && big !== 'T' ? tr : null,
+      ...rows,
     ].filter((x): x is string => !!x);
     return { a: main, b: beneath.length ? beneath.join('\n') : null, big: 'a', hide: true, alias: false, dir };
   }
   // Ours isn't ready: Spotify's romanization stands in, the original script in ::before.
-  if (big === 'R' && !showO && !showT) return NONE;
+  if (big === 'R' && !showO && !showT && !rows.length) return NONE;
+  if (rows.length && big === 'T') return { a: tr, b: [showO ? original : null, ...rows].filter(Boolean).join('\n'), big: 'a', hide: !showR, alias: false, dir };
+  if (rows.length) return { a: showO ? original : null, b: [b, ...rows].filter(Boolean).join('\n'), big: big === 'O' ? 'a' : 'c', hide: !showR, alias: true, dir };
   return { a: showO ? original : null, b, big: big === 'O' ? 'a' : big === 'R' ? 'c' : 'b', hide: !showR, alias: true, dir };
 }
 

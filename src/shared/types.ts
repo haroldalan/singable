@@ -6,6 +6,10 @@ export interface Settings {
   mode: Mode;
   /** BCP-47 primary tag Google Translate understands, e.g. 'en', 'hi', 'zh-CN'. */
   targetLang: string;
+  /** More languages shown beneath the translation (Google's), at most EXTRA_LANGS_MAX. */
+  extraLangs: string[];
+  /** Chosen languages whose translation is also shown in Latin letters. */
+  translitLangs: string[];
   /**
    * On: the original beneath the main line (Romanized, Translated). Off: the main line alone.
    * (Original mode is Spotify as it is either way.) Kept as set while all three lines are on.
@@ -25,9 +29,13 @@ export interface Settings {
 }
 
 /** Finding missing lyrics and restoring the original script are always on. */
+export const EXTRA_LANGS_MAX = 2;
+
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'romanized',
   targetLang: 'en',
+  extraLangs: [],
+  translitLangs: [],
   twoLines: true,
   allLines: false,
   showPill: true,
